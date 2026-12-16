@@ -193,6 +193,17 @@ export function markGiven(rxId: string, at = Date.now()): Prescription | null {
   const list = loadPrescriptions()
   const rx = list.find(p => p.id === rxId)
   if (!rx) return null
+  // 一天只能记「该喂的顿数」次：一天 2 次的药点出 3 次打卡，是误触/重复，
+  // 不能进病历（iOS 复验：「可重复记录超过每日 2 次」）。多猫多药取最大顿数。
+  const need = Math.max(0, ...(rx.items || [])
+    .filter((i: any) => i.kind === 'medicine' && i.confirmed)
+    .map((i: any) => freqPerDay(i.freq)))
+  if (need > 0) {
+    const d0 = new Date(at); d0.setHours(0, 0, 0, 0)
+    const from = d0.getTime(), to = from + 86400000
+    const cnt = (rx.givenLog || []).filter((t: number) => t >= from && t < to).length
+    if (cnt >= need) return null
+  }
   const log = Array.isArray(rx.givenLog) ? rx.givenLog.slice() : []
   // 补记会插入一个**过去**的时刻，不能直接 push：
   // 「上次喂药」取的是最后一条，append 会让 14:00 补记的排在 09:00 之后。
@@ -453,7 +464,7 @@ export async function buildReminders(rxId: string): Promise<number> {
       const mk = (rTitle: string, at: number): Reminder => ({
         id: 'r_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
         title: rTitle,
-        originalText: (it.text || '').trim() || rTitle,
+        originalText: ((it as any).raw || it.text || '').trim() || rTitle,
         // 带日期：只写 09:00 的话，列表上两条观察期结束分不出是哪天（实测 320px 只看到 09:00）
         timeText: mdh(at),
         remindAt: at,
@@ -481,11 +492,15 @@ export async function buildReminders(rxId: string): Promise<number> {
            现在改成带上这张单的主药名；日期由 timeText（12/23 09:00）和列表行展示。 */
         const medItem = rx.items.find(i => i.kind === 'medicine' && !!(i.drug || '').trim())
         const srcDrug = medItem && medItem.drug ? medItem.drug.trim() : ''
-        const title = srcDrug
-          ? t('rxIn.watchFinishSrc', [srcDrug, String(it.days)])
-          : (it.watchItems && it.watchItems.length
-            ? t('rxIn.watchFinishNamed', [it.days, it.watchItems.join('、')])
-            : t('rxIn.watchFinish', [it.days]))
+        // 药名 + 观察项都要在标题里：只有药名，两条同药不同症状的单子还是分不出
+        const wi = (it.watchItems || []).join('、')
+        const title = (srcDrug && wi)
+          ? t('rxIn.watchFinishSrcItems', [srcDrug, wi, String(it.days)])
+          : srcDrug
+            ? t('rxIn.watchFinishSrc', [srcDrug, String(it.days)])
+            : (wi
+              ? t('rxIn.watchFinishNamed', [it.days, wi])
+              : t('rxIn.watchFinish', [it.days]))
         const r = mk(title, endAt)
         list.push(r)
         await scheduleReminder(r).catch(() => {})

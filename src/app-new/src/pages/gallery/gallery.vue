@@ -940,11 +940,14 @@ const rxSlots = computed(() => {
 function addSlot(hour: number) {
   const p = curRx.value
   if (!p) return
-  if (hour > new Date().getHours()) {
-    showToast(say('gallery.rxSlotNotYetTip'))
-    return
-  }
-  commitGiven(p)
+  /* 按「顿」打卡写的是这一顿的计划时刻（DOSE_SLOTS 已与 timesForPerDay 统一成
+     09:00/21:00，和待办提醒同一套）。上一版写成点击时刻(Date.now())，
+     21:25 点「早」会按时间归进「晚」顿——iOS 复验立刻报「点早记到晚」。
+     打卡界面就是要表示「哪一顿」，时间统一为计划钟点。 */
+  const d = new Date()
+  d.setHours(hour, 0, 0, 0)
+  if (d.getTime() > Date.now()) { showToast(say('gallery.rxSlotNotYetTip')); return }
+  commitGiven(p, d.getTime())
 }
 
 /* 撤销这一顿要"点两次"：第一下把格子变成「撤销？」，第二下才真删。

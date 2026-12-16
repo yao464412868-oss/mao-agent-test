@@ -736,6 +736,7 @@ export default {
     watchFinish: '觀察期結束 · 記下這 {0} 天',
     watchFinishNamed: '觀察期結束 · {1}（{0} 天）',
     watchFinishSrc: '觀察期結束 · {0}（{1} 天）',
+    watchFinishSrcItems: '觀察期結束 · {0} · {1}（{2} 天）',
     watchRemind: '觀察 · {0}',
     draftOtherCat: '這張草稿屬於「{0}」，要切過去才能繼續',
     draftSwitch: '切過去',

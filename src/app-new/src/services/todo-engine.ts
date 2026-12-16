@@ -287,9 +287,10 @@ export function quickScreenTodo(text: string): { likely: boolean; timeHit?: stri
   const time = matchChineseColloquial(text, new Date());
 
   // 去掉时间后的残余太短（如“明天吧”“知道了”）→ 不是新待办
-  const rest = (time ? text.split(time.text).join(' ') : text)
-    .replace(/[，。！？、；：,.!?;:\s]/g, '');
-  if (rest.length < 2 && !strongIntent) return { likely: false };
+  // 小数点不能当句号切：2.5mg / 0.5ml 会被切成两段（iOS 复验 2.5mg→2）
+  const kept = protectDecimals(time ? text.split(time.text).join(' ') : text)
+  const rest = kept.replace(/[，。！？、；：,;:\s]|\.(?!\d)/g, '');
+  if (restoreDecimals(rest).length < 2 && !strongIntent) return { likely: false };
 
   // 只有时间（「明天」「下周」）不算待办 —— 必须还有动作或明确意图。
   // 之前是 (kw && time) 就成立，导致「明天要早起赶飞机」这种纯陈述被当成"记住这事"，
@@ -298,16 +299,23 @@ export function quickScreenTodo(text: string): { likely: boolean; timeHit?: stri
   return { likely, timeHit: time ? time.text : undefined };
 }
 
+/* 小数点保护：2.5mg 的「.」不是句号 */
+const DEC_DOT = '\u0001'
+function protectDecimals(s: string): string { return s.replace(/(\d)\.(\d)/g, `$1${DEC_DOT}$2`) }
+function restoreDecimals(s: string): string { return s.split(DEC_DOT).join('.') }
+
 /* ==================== 事项抽取 / 分类 ==================== */
 
 function extractTitle(text: string, timeText: string): string {
-  let core = timeText ? text.split(timeText).join(' ') : text;
-  core = core.replace(/[，。！？、；：,.!?;:]/g, ' ');
+  // 先保护小数点（2.5mg/0.5ml），再按标点切；否则剂量被切成两截、标题只剩前半
+  let core = protectDecimals(timeText ? text.split(timeText).join(' ') : text);
+  core = core.replace(/[，。！？、；：,!?;:]|\.(?!\d)/g, ' ');
   // split 掉时间片段后句首常留一个空格；不去掉的话下面的 ^ 前缀剥离全部失效，
   // 结果就是「两分钟后提醒我喝水」被记成「提醒我喝水」这种半截标题。
   core = core.replace(/^[\s，。]+/, '');
   core = core.replace(/^(那个|然后|就|呆会|待会|待会儿|等下|等我|记得|提醒我|提醒我一下|提醒|别忘了|别忘|帮我|给我|我说|我跟你说|跟我说)/g, '');
   core = core.replace(/\s+/g, ' ').trim();
+  core = restoreDecimals(core);
 
   // 多片段时优先取含动作动词的那一段
   const segs = core.split(' ').filter(Boolean);
