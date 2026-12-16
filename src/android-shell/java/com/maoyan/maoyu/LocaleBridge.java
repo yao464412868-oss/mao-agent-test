@@ -44,7 +44,21 @@ public class LocaleBridge {
         if (l == null) return "";
         String lang = l.getLanguage();
         if (lang == null || lang.isEmpty()) return "";
+        // script 必须带上：系统设成 zh-Hant（无地区码）时 getCountry() 为空，
+        // 旧写法只拼 language-region 会返回裸 "zh"，繁体信息丢失 →
+        // H5 guessFromSystem() 判成简体，17 台真机里 3 台繁体设备报「首次启动仍简体」。
+        String script = "";
+        if (android.os.Build.VERSION.SDK_INT >= 21) {
+            try {
+                script = l.getScript();
+            } catch (Throwable ignored) {
+                /* 个别 ROM 不支持，退回 language-region */
+            }
+        }
         String region = l.getCountry();
-        return region == null || region.isEmpty() ? lang : lang + "-" + region;
+        StringBuilder sb = new StringBuilder(lang);
+        if (script != null && !script.isEmpty()) sb.append('-').append(script);
+        if (region != null && !region.isEmpty()) sb.append('-').append(region);
+        return sb.toString();
     }
 }

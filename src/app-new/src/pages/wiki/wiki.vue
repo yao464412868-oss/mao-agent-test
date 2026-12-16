@@ -251,20 +251,24 @@ refreshAgeReco()
 // 眉标走 i18n：简体保留设计感英文（eyebrow.*），繁体显示中文（与其它页一致）
 const EN_OF: Record<string, string> = { symptom: 'eyebrow.sick', problem: 'eyebrow.behavior', care: 'eyebrow.care', signal: 'eyebrow.bodyLanguage' }
 const HERO_IDS = ['tail_up', 'slow_blink', 'loaf', 'tail_lashing']
-const signalAll = byKind(['signal'])
-const signalTotal = signalAll.length
-const signalPick: Entry[] = (() => {
+// 这三行原来是在 setup 时一次性求值的常量：切语言后条目标题本来会跟着
+// entries() 换成繁体，但这里留的还是旧语言的 Entry 对象 → 首页 4 个肢体语言
+// 标签永远是简体，同页其它内容却是繁体（17 台实测「简繁混排」的根因）。
+// 改成 computed 依赖 currentLocale()，切语言即刷新。
+const signalAll = computed(() => byKind(['signal']))
+const signalTotal = computed(() => signalAll.value.length)
+const signalPick = computed<Entry[]>(() => {
   const out: Entry[] = []
   for (const id of HERO_IDS) {
     const e = getEntry(id)
     if (e && out.length < 4) out.push(e)
   }
-  for (const e of signalAll) {
+  for (const e of signalAll.value) {
     if (out.length >= 4) break
     if (!out.some(x => x.id === e.id)) out.push(e)
   }
   return out
-})()
+})
 const HOME_GROUPS = computed(() =>
   ['symptom', 'problem', 'care'].map((key) => {
     const c = CATEGORIES.find(x => x.key === key)!

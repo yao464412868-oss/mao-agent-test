@@ -81,7 +81,23 @@ const tops = ref<number[]>([0, 0, 0])
 const pad2 = (n: number) => (n < 10 ? '0' + n : String(n))
 const daysIn = (y: number, m: number) => new Date(y, m, 0).getDate()
 const yearOf = (label: string) => Number(String(label).replace(/[^\d]/g, ''))
-const itemPx = () => uni.upx2px(ITEM_RPX)
+/**
+ * 一项在真机上的像素高。
+ *
+ * 不能只用 uni.upx2px：CSS 里的 88rpx 在 H5 构建后被编译成 `2.75rem`
+ * （88/32，按 html font-size 算），而 uni.upx2px 在 >750px 的平板/折叠屏上
+ * 仍按 375 基准钳成 44px。App.vue 又把大屏 html font-size 抬到了 17.5/18.5px，
+ * 于是 CSS 实际 48/51px、计算只有 44px → 滚轮 scroll-top 错位，
+ * 展开屏选「就诊日期」直接跳到列表末尾的 2036 年（17 台实测抓到的）。
+ * 按根字号换算（和 CSS 同一来源）就始终对得上。
+ */
+const itemPx = () => {
+  if (typeof document !== 'undefined') {
+    const fs = parseFloat(getComputedStyle(document.documentElement).fontSize || '')
+    if (fs > 0) return (ITEM_RPX / 32) * fs
+  }
+  return uni.upx2px(ITEM_RPX)
+}
 
 /** 月份 1-12 固定；日列随年月变 */
 function dayLabels(y: number, m: number): string[] {
