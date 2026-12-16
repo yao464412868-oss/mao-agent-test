@@ -11,6 +11,7 @@
  */
 
 import { scheduleReminder } from './reminder-scheduler'
+import { t } from '../locale'
 import { activePetId } from './store'
 import type { Entry } from './wiki'
 
@@ -30,28 +31,30 @@ export function draftFromEntry(e: Entry, now = Date.now()): WikiTodoDraft | null
   if (e.triage !== 'L1' && e.triage !== 'L2') return null
 
   // 标题只用「去看医生」这个动作 + 词条标题作对象，不写病名结论、不写药
+  // 文案走 i18n：原来硬编码简体，繁体下百科文章主按钮显示成「安排一次就诊」，
+  // 与繁体标题混排（17 台实测 full_tablet_hant major）。
   const title = e.triage === 'L1'
-    ? '带它去医院 · 别等'
-    : '安排一次就诊 · ' + e.title
+    ? t('wiki.wtdL1')
+    : t('wiki.wtdL2', [e.title])
 
   // L1：2 小时内；L2：今天 18:00（过了就明早 9:00）
   let remindAt: number
   let timeText: string
   if (e.triage === 'L1') {
     remindAt = now + 2 * 60 * 60 * 1000
-    timeText = '2 小时内'
+    timeText = t('wiki.wtd2h')
   } else {
     const today6 = new Date(now)
     today6.setHours(18, 0, 0, 0)
     if (today6.getTime() > now) {
       remindAt = today6.getTime()
-      timeText = '今天 18:00'
+      timeText = t('wiki.wtdToday')
     } else {
       const tomorrow9 = new Date(now)
       tomorrow9.setDate(tomorrow9.getDate() + 1)
       tomorrow9.setHours(9, 0, 0, 0)
       remindAt = tomorrow9.getTime()
-      timeText = '明天 09:00'
+      timeText = t('wiki.wtdTomorrow')
     }
   }
 
