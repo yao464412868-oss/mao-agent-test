@@ -1,0 +1,97 @@
+{
+    "name" : "猫语手记",
+    "appid" : "",
+    "description" : "打开摄像头对着真猫说话，它当场回嘴，对话自动存成视频。娱乐工具，非真实翻译。",
+    "versionName" : "1.0.1",
+    "versionCode" : "101",
+    "transformPx" : false,
+    /* 5+App特有相关 */
+    "app-plus" : {
+        "usingComponents" : true,
+        "nvueStyleCompiler" : "uni-app",
+        "compilerVersion" : 3,
+        /* ===== 平板尺寸基准 =====
+         * 默认超过 960px 才封顶，等于 iPad(834/1024) 仍按屏宽放大：
+         * 28rpx 正文变 38px、300rpx 的主视觉变 333px。
+         * 这里改成 750(设计稿宽度)：任何比手机更宽的设备一律按 375 基准算，
+         * 字号与 44px 触区在平板上保持物理正确，宽度交给页面外壳的 max-width。
+         */
+        "rpxCalcMaxDeviceWidth" : 750,
+        "rpxCalcBaseDeviceWidth" : 375,
+        "splashscreen" : {
+            "alwaysShowBeforeRender" : true,
+            "waiting" : true,
+            "autoclose" : true,
+            "delay" : 0
+        },
+        /* 模块配置 */
+        "modules" : {},
+        /* 应用发布信息 */
+        "distribute" : {
+            /* 应用图标：由 android-shell/make_icon.py 生成，换图重跑那个脚本即可。
+               android-shell 里的测试壳走自适应图标，这里给 HBuilderX 打包用同一套。 */
+            "icons" : {
+                "android" : {
+                    "hdpi" : "static/icons/android-72.png",
+                    "xhdpi" : "static/icons/android-96.png",
+                    "xxhdpi" : "static/icons/android-144.png",
+                    "xxxhdpi" : "static/icons/android-192.png"
+                }
+            },
+            /* 权限只保留「最小必要」9 条，与 android-shell/AndroidManifest.xml 对齐。
+               原清单 16 条里有四个高危/废弃项会直接影响上架审核：
+                 READ_LOGS              Android 9+ 已废弃，Google Play 直接拒
+                 WRITE_SETTINGS         高危，国内商店重点审查
+                 READ_PHONE_STATE       隐私敏感项，需说明业务必要性，本 App 不需要
+                 GET_ACCOUNTS /
+                 MOUNT_UNMOUNT_FILESYSTEMS  均已废弃
+               另有 FLASHLIGHT / CHANGE_WIFI_STATE / CHANGE_NETWORK_STATE /
+               ACCESS_WIFI_STATE 本 App 用不到，一并去掉。
+               两份清单必须保持一致，否则换打包方式就会带入多余权限。 */
+            "android" : {
+                "permissions" : [
+                    "<uses-permission android:name=\"android.permission.INTERNET\"/>",
+                    "<uses-permission android:name=\"android.permission.ACCESS_NETWORK_STATE\"/>",
+                    "<uses-permission android:name=\"android.permission.VIBRATE\"/>",
+                    "<uses-permission android:name=\"android.permission.CAMERA\"/>",
+                    "<uses-permission android:name=\"android.permission.RECORD_AUDIO\"/>",
+                    "<uses-permission android:name=\"android.permission.MODIFY_AUDIO_SETTINGS\"/>",
+                    "<uses-permission android:name=\"android.permission.POST_NOTIFICATIONS\"/>",
+                    "<uses-permission android:name=\"android.permission.SCHEDULE_EXACT_ALARM\"/>",
+                    "<uses-permission android:name=\"android.permission.RECEIVE_BOOT_COMPLETED\"/>",
+                    "<uses-permission android:name=\"android.permission.WAKE_LOCK\"/>",
+                    "<uses-feature android:name=\"android.hardware.camera\" android:required=\"false\"/>",
+                    "<uses-feature android:name=\"android.hardware.camera.autofocus\" android:required=\"false\"/>",
+                    "<uses-feature android:name=\"android.hardware.microphone\" android:required=\"false\"/>"
+                ]
+            },
+            /* ios打包配置 */
+            "ios" : {},
+            /* SDK配置 */
+            "sdkConfigs" : {}
+        }
+    },
+    /* 快应用特有相关 */
+    "quickapp" : {},
+    /* 小程序特有相关 */
+    "mp-weixin" : {
+        "appid" : "",
+        "setting" : {
+            "urlCheck" : false
+        },
+        "usingComponents" : true
+    },
+    "mp-alipay" : {
+        "usingComponents" : true
+    },
+    "mp-baidu" : {
+        "usingComponents" : true
+    },
+    "mp-toutiao" : {
+        "usingComponents" : true
+    },
+    "uniStatistics": {  
+        "enable": false
+    },
+    "vueVersion" : "3"
+}

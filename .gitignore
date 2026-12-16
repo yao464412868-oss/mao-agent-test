@@ -1,0 +1,7 @@
+node_modules/
+*.apk
+.stale/
+src/android-shell/build/
+src/android-shell/out/
+src/android-shell/.stale/
+results/*/*.png

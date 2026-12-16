@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.maoyan.maoyu"
+    android:versionCode="101"
+    android:versionName="1.0.1">
+
+    <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="35" />
+
+    <!-- 访问电脑上的本地模型（localhost:8788）与 TTS（8789） -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- H5 的 getUserMedia 在 WebView 里仍需系统运行期授权 -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <!-- 本机备份：Android 9 及以下要把快照写进公共文档目录才需要这个权限；
+         Android 10 起走 MediaStore，不再需要任何存储权限。 -->
+    <uses-permission
+        android:name="android.permission.WRITE_EXTERNAL_STORAGE"
+        android:maxSdkVersion="28" />
+
+    <!-- ===== 到点提醒 =====
+         POST_NOTIFICATIONS：Android 13+ 发通知必须运行期授权，不声明的话
+           系统连申请框都不弹，提醒会被静默拦掉（1.0.0 就是这么废掉的）。
+         SCHEDULE_EXACT_ALARM：Android 12+ 精确闹钟要用户允许；被拒时我们降级为
+           允许空闲唤醒的模糊闹钟（可能晚几分钟，但不会丢）。
+         RECEIVE_BOOT_COMPLETED：关机/重启会清空所有闹钟，开机必须重排。 -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- 用标准弹窗请求"忽略电池优化"必须声明这一条，否则系统直接拒绝，
+         只能把用户丢进设置列表里自己找（体验差很多）。 -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
+
+    <!-- 只声明 icon：再给 roundIcon 一个 PNG，系统会当成「旧式图标」，
+         在外面套一圈配色圆环（模拟器上实测是黄圈）。自适应图标自己会随
+         启动器的形状（圆/方圆/方）裁剪，不需要第二个入口。 -->
+    <application
+        android:debuggable="true"
+        android:label="@string/app_name"
+        android:icon="@mipmap/ic_launcher"
+        android:usesCleartextTraffic="true"
+        android:hardwareAccelerated="true"
+        android:allowBackup="true"
+        android:fullBackupContent="@xml/backup_rules"
+        android:dataExtractionRules="@xml/data_extraction_rules">
+
+        <!-- 闹钟到点：接收器不能设 exported，只由本应用的 PendingIntent 触发 -->
+        <receiver
+            android:name=".ReminderReceiver"
+            android:exported="false" />
+
+        <!-- 开机重排：必须 exported=true 才能收到系统广播；只处理三个指定 action -->
+        <receiver
+            android:name=".BootReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.QUICKBOOT_POWERON" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout|uiMode"
+            android:windowSoftInputMode="adjustResize"
+            android:theme="@android:style/Theme.DeviceDefault.Light.NoActionBar">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- 前置相机：从页面的 📷 进入，拍完把 JPEG 放进 cache，
+             H5 通过 http://app.local/__shot/<名字> 读回去。
+             全屏黑底主题：相机界面不该带标题栏，取景画面要铺到边。 -->
+        <activity
+            android:name=".SelfieCamera"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen" />
+    </application>
+</manifest>

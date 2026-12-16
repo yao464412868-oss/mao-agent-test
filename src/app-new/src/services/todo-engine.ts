@@ -1,0 +1,396 @@
+/**
+ * todo-engine.ts —— 待办识别引擎（P0）
+ *
+ * 设计依据：方案文档 2B.4 / 2B.5（两段式判定 + 中文时间补丁）。
+ * 当前实现：纯 TypeScript 规则层，零依赖、零联网、离线可用。
+ *
+ * TODO（未装依赖，预留接口，见文件末尾）：
+ *   1) chrono-node 中文强化 fork 接入 parseNaturalTime()
+ *   2) LLM 结构化抽取 extractTodoByLLM()（复用现有对话引擎，但用独立抽取 prompt）
+ *   3) 规则 + LLM 融合决策
+ */
+
+export type TodoExtraction = {
+  is_todo: boolean;
+  title: string;
+  time_text: string;
+  remind_at: number | null;
+  category: 'care' | 'buy' | 'medical' | 'other';
+  confidence: number;
+};
+
+/* ==================== 中文数字 / 星期 ==================== */
+
+const CN_DIGITS: Record<string, number> = {
+  '零': 0, '〇': 0, '一': 1, '二': 2, '两': 2, '三': 3, '四': 4,
+  '五': 5, '六': 6, '七': 7, '八': 8, '九': 9
+};
+
+const WEEKDAY: Record<string, number> = {
+  '一': 1, '二': 2, '三': 3, '四': 4, '五': 5, '六': 6, '日': 0, '天': 0
+};
+
+function parseCNNum(s: string): number | null {
+  if (!s) return null;
+  if (/^\d+$/.test(s)) {
+    const n = parseInt(s, 10);
+    return Number.isFinite(n) ? n : null;
+  }
+  if (CN_DIGITS[s] != null) return CN_DIGITS[s];
+  if (s === '十') return 10;
+  let m = /^十([零一二三四五六七八九])$/.exec(s);
+  if (m) return 10 + CN_DIGITS[m[1]];
+  m = /^([二三四五六七八九])十([零一二三四五六七八九])?$/.exec(s);
+  if (m) return CN_DIGITS[m[1]] * 10 + (m[2] ? CN_DIGITS[m[2]] : 0);
+  return null;
+}
+
+function startOfDay(d: Date): Date {
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, 0, 0, 0);
+}
+
+/* ==================== 日期补丁 ==================== */
+
+type DateHit = { date: Date; text: string; index: number };
+type TimeHit = { hour: number; minute: number; text: string; index: number };
+
+function matchDatePart(text: string, now: Date): DateHit | null {
+  const base = startOfDay(now);
+  const addDays = (n: number): Date => {
+    const d = new Date(base);
+    d.setDate(d.getDate() + n);
+    return d;
+  };
+  /** weekOffset: 0=本周 1=下周 2=下下周；返回该周最近的未来目标日 */
+  const weekDay = (target: number, weekOffset: number): Date => {
+    const cur = base.getDay();
+    const diff = (target - cur + 7) % 7;
+    const d = new Date(base);
+    d.setDate(d.getDate() + diff + weekOffset * 7);
+    return d;
+  };
+  const pick = (re: RegExp, fn: (m: RegExpExecArray) => Date | null): DateHit | null => {
+    const m = re.exec(text);
+    if (!m) return null;
+    const d = fn(m);
+    if (!d) return null;
+    return { date: d, text: m[0], index: m.index };
+  };
+
+  // 1) 大后天 / 后天 / 明天 / 今天
+  let hit = pick(/(大后天|后天|明天|今天)/, (m) => {
+    const map: Record<string, number> = { '今天': 0, '明天': 1, '后天': 2, '大后天': 3 };
+    return addDays(map[m[0]]);
+  });
+  if (hit) return hit;
+
+  // 2) 周末 / 周未 → 本周六（方案 2B.5；时刻由时间补丁补 09:00）
+  hit = pick(/周末|周未/, () => weekDay(6, 0));
+  if (hit) return hit;
+
+  // 3) 下下周X / 下周X / 这周X / 本周X
+  hit = pick(/(下下周|下周|这周|本周|这|本)周?([一二三四五六日天])/, (m) => {
+    const offset = m[1] === '下下周' ? 2 : m[1] === '下周' ? 1 : 0;
+    return weekDay(WEEKDAY[m[2]], offset);
+  });
+  if (hit) return hit;
+
+  // 4) 单独“周X” → 最近的未来周X
+  hit = pick(/周([一二三四五六日天])/, (m) => weekDay(WEEKDAY[m[1]], 0));
+  if (hit) return hit;
+
+  // 5) X天后 / X周后
+  hit = pick(/(\d+|[零一二三四五六七八九十两]{1,3})天后/, (m) => {
+    const n = parseCNNum(m[1]);
+    return n == null ? null : addDays(n);
+  });
+  if (hit) return hit;
+  hit = pick(/(\d+|[零一二三四五六七八九十两]{1,3})周后/, (m) => {
+    const n = parseCNNum(m[1]);
+    return n == null ? null : addDays(n * 7);
+  });
+  if (hit) return hit;
+
+  // 6) 月底 / 月初
+  hit = pick(/月底/, () => new Date(base.getFullYear(), base.getMonth() + 1, 0));
+  if (hit) return hit;
+  hit = pick(/月初/, () => new Date(base.getFullYear(), base.getMonth() + 1, 1));
+  if (hit) return hit;
+
+  // 7) M月D日 / M/D（方案示例 “12/10 10:00”）
+  hit = pick(/(\d{1,2})月(\d{1,2})[日号]?/, (m) => {
+    const mo = parseInt(m[1], 10), da = parseInt(m[2], 10);
+    if (mo < 1 || mo > 12 || da < 1 || da > 31) return null;
+    const d = new Date(base.getFullYear(), mo - 1, da);
+    return d < base ? new Date(base.getFullYear() + 1, mo - 1, da) : d;
+  });
+  if (hit) return hit;
+  hit = pick(/(\d{1,2})\/(\d{1,2})/, (m) => {
+    const mo = parseInt(m[1], 10), da = parseInt(m[2], 10);
+    if (mo < 1 || mo > 12 || da < 1 || da > 31) return null;
+    const d = new Date(base.getFullYear(), mo - 1, da);
+    return d < base ? new Date(base.getFullYear() + 1, mo - 1, da) : d;
+  });
+  if (hit) return hit;
+
+  return null;
+}
+
+/* ==================== 时刻补丁 ==================== */
+
+function matchTimePart(text: string): TimeHit | null {
+  // 1) HH:MM
+  const colon = /(\d{1,2}):(\d{2})/.exec(text);
+  if (colon) {
+    const h = parseInt(colon[1], 10), mi = parseInt(colon[2], 10);
+    if (h >= 0 && h <= 23 && mi >= 0 && mi <= 59) {
+      return { hour: h, minute: mi, text: colon[0], index: colon.index };
+    }
+  }
+
+  // 2) 上午/下午/晚上 + 数字点（含“3点半 / 三点十五分”）
+  const clock = /(上午|早上|早晨|中午|下午|傍晚|晚上|夜里|晚)?\s*(\d{1,2}|[零一二三四五六七八九十两]{1,3})\s*[点时](\d{1,2}|[零一二三四五六七八九十两]{1,3})?\s*(分|半)?/.exec(text);
+  if (clock) {
+    let h = parseCNNum(clock[2]);
+    if (h == null) return null;
+    let mi = clock[3] ? (parseCNNum(clock[3]) ?? 0) : 0;
+    if (clock[4] === '半') mi = 30;
+    const period = clock[1];
+    if ((period === '下午' || period === '傍晚' || period === '晚上' || period === '夜里' || period === '晚') && h < 12) h += 12;
+    if (period === '中午' && h < 11) h += 12;
+    if (h > 23) h %= 24;
+    if (mi > 59) mi = 0;
+    return { hour: h, minute: mi, text: clock[0], index: clock.index };
+  }
+
+  // 3) 只有时段词 → 合理默认值
+  const p = /(上午|早上|早晨|中午|下午|傍晚|晚上|夜里|晚)/.exec(text);
+  if (p) {
+    const defaults: Record<string, [number, number]> = {
+      '上午': [9, 0], '早上': [9, 0], '早晨': [9, 0],
+      '中午': [12, 0], '下午': [14, 0], '傍晚': [18, 0],
+      '晚上': [20, 0], '夜里': [21, 0], '晚': [20, 0]
+    };
+    const hit = defaults[p[1]] || [9, 0];
+    return { hour: hit[0], minute: hit[1], text: p[0], index: p.index };
+  }
+
+  return null;
+}
+
+/**
+ * 中文口语时间 → 绝对时刻（规则补丁，零依赖）。
+ * 例：周末→本周六09:00；明天下午3点→明天15:00；下周三→下周三09:00。
+ */
+
+/**
+ * 相对时间：「两分钟后」「半个小时以后」「3 小时后」「明天」「下午三点」里，
+ * 前三种不是"日期 + 时刻"，而是"从现在起偏移多少"——必须单独处理。
+ *
+ * 为什么加这条：用户实测说的就是「两分钟后提醒我喝水」，
+ * 旧的 matchChineseColloquial 只认日期/整点，直接漏了，猫回一句「嗯？」，
+ * 提醒根本没建。日常口语里"X 分钟后"是最自然的说法之一。
+ */
+function matchRelativeOffset(text: string, now: Date): { date: Date; text: string } | null {
+  const cn: Record<string, number> = {
+    '零': 0, '一': 1, '两': 2, '二': 2, '三': 3, '四': 4, '五': 5,
+    '六': 6, '七': 7, '八': 8, '九': 9, '十': 10, '半': 0.5,
+  }
+  const num = (raw: string): number => {
+    if (!raw) return 0
+    if (/^\d+(\.\d+)?$/.test(raw)) return Number(raw)
+    if (raw === '半个' || raw === '半') return 0.5
+    if (raw.indexOf('十') === 0) {
+      const tail = raw.slice(1)
+      return 10 + (tail ? (cn[tail] ?? 0) : 0)
+    }
+    if (raw.indexOf('十') === 10 || /^[一二两三四五六七八九]十/.test(raw)) {
+      const head = cn[raw[0]] ?? 1
+      const tail = raw.slice(2)
+      return head * 10 + (tail ? (cn[tail] ?? 0) : 0)
+    }
+    return cn[raw] ?? NaN
+  }
+
+  // 分钟：两分钟后 / 半小时后 / 30 分钟以后
+  const mMin = /(半个?|[0-9]+|[零一两二三四五六七八九十]+)\s*分钟?(?:以)?后/.exec(text)
+  if (mMin) {
+    const n = num(mMin[1])
+    if (Number.isFinite(n) && n > 0) return { date: new Date(now.getTime() + n * 60000), text: mMin[0] }
+  }
+
+  // 小时：一小时后 / 1.5 小时后 / 两个钟头后
+  const mHour = /(半个?|[0-9]+(?:\.[0-9]+)?|[零一两二三四五六七八九十]+)\s*(?:个)?\s*(?:小时|钟头)(?:以)?后/.exec(text)
+  if (mHour) {
+    const n = num(mHour[1])
+    if (Number.isFinite(n) && n > 0) return { date: new Date(now.getTime() + n * 3600000), text: mHour[0] }
+  }
+
+  // 天：三天后（"明天"等走日期分支，不在这里）
+  const mDay = /([0-9]+|[零一两二三四五六七八九十]+)\s*天(?:以)?后/.exec(text)
+  if (mDay) {
+    const n = num(mDay[1])
+    if (Number.isFinite(n) && n > 0) return { date: new Date(now.getTime() + n * 86400000), text: mDay[0] }
+  }
+
+  return null
+}
+
+/**
+ * 口语时间解析：先试相对偏移（X 分钟后），再试"日期 + 时刻"的组合。
+ */export function matchChineseColloquial(text: string, now: Date): { date: Date; text: string } | null {
+  if (!text || !now) return null;
+  const rel = matchRelativeOffset(text, now);
+  if (rel) return rel;
+  const dHit = matchDatePart(text, now);
+  const tHit = matchTimePart(text);
+  if (!dHit && !tHit) return null;
+
+  const base = dHit ? dHit.date : startOfDay(now);
+  const hour = tHit ? tHit.hour : 9;
+  const minute = tHit ? tHit.minute : 0;
+  const date = new Date(base.getFullYear(), base.getMonth(), base.getDate(), hour, minute, 0, 0);
+
+  // 只给时刻没给日期（如“下午3点”），且今天已过 → 顺延到明天
+  if (!dHit && tHit && date.getTime() <= now.getTime()) {
+    date.setDate(date.getDate() + 1);
+  }
+
+  // 按原文顺序拼接命中的时间片段，作为 time_text
+  const parts = [dHit, tHit].filter(Boolean) as Array<{ text: string; index: number }>;
+  parts.sort((a, b) => a.index - b.index);
+  return { date, text: parts.map(p => p.text).join('') };
+}
+
+/* ==================== 规则快筛 ==================== */
+
+const TODO_KEYWORDS = [
+  '记得', '提醒', '别忘了', '别忘', '待会', '一会儿', '待会儿',
+  '周末', '周未', '明天', '后天', '下周', '这周', '本周', '改天',
+  '约了', '要去', '得去', '记得买', '得', '该'
+  // 刻意不放「带它」「给它」：实测「我还给它换了个大盆」会被判成待办，
+  // 猫回「啥时候啊？给个准话。」—— 主人只是在说一件事。
+];
+
+/**
+ * 第一层：规则快筛。判断这句话是否“可能”是待办，并预提取时间。
+ * likely = 命中关键词且（明确意图/动作/时间）或（时间词 + 动作词，如“晚上8点喂猫”）
+ */
+export function quickScreenTodo(text: string): { likely: boolean; timeHit?: string } {
+  if (!text) return { likely: false };
+  const kw = TODO_KEYWORDS.some(k => text.indexOf(k) >= 0);
+
+  const strongIntent = /记得|提醒|别忘了|别忘|我要|要去|得去|约了/.test(text);
+  // 动作表不能只收"买/去/看"这类，还得覆盖日常安排；
+  // 但也绝不能宽到「赶」「起」这种 —— 那会把「明天要早起赶飞机」判成待办。
+  const action = /买|去|看|洗|打|带|约|交|拿|取|送|寄|喂|换|修|做|办|收拾|遛|剪|医院|猫粮|罐头|开会|上班|上课|面试|见面|聚餐|出差|搬家|体检|挂号|报名|缴费/.test(text);
+  const time = matchChineseColloquial(text, new Date());
+
+  // 去掉时间后的残余太短（如“明天吧”“知道了”）→ 不是新待办
+  const rest = (time ? text.split(time.text).join(' ') : text)
+    .replace(/[，。！？、；：,.!?;:\s]/g, '');
+  if (rest.length < 2 && !strongIntent) return { likely: false };
+
+  // 只有时间（「明天」「下周」）不算待办 —— 必须还有动作或明确意图。
+  // 之前是 (kw && time) 就成立，导致「明天要早起赶飞机」这种纯陈述被当成"记住这事"，
+  // 猫回一句「行，我记着了。」，驴唇不对马嘴。
+  const likely = (kw && (strongIntent || action)) || (!!time && action);
+  return { likely, timeHit: time ? time.text : undefined };
+}
+
+/* ==================== 事项抽取 / 分类 ==================== */
+
+function extractTitle(text: string, timeText: string): string {
+  let core = timeText ? text.split(timeText).join(' ') : text;
+  core = core.replace(/[，。！？、；：,.!?;:]/g, ' ');
+  // split 掉时间片段后句首常留一个空格；不去掉的话下面的 ^ 前缀剥离全部失效，
+  // 结果就是「两分钟后提醒我喝水」被记成「提醒我喝水」这种半截标题。
+  core = core.replace(/^[\s，。]+/, '');
+  core = core.replace(/^(那个|然后|就|呆会|待会|待会儿|等下|等我|记得|提醒我|提醒我一下|提醒|别忘了|别忘|帮我|给我|我说|我跟你说|跟我说)/g, '');
+  core = core.replace(/\s+/g, ' ').trim();
+
+  // 多片段时优先取含动作动词的那一段
+  const segs = core.split(' ').filter(Boolean);
+  if (segs.length > 1) {
+    const withAction = segs.find(s => /买|去|看|洗|打|带|约|交|拿|取|送|寄|喂|换|修|做|办|收拾|遛|剪|医院|猫粮|罐头/.test(s));
+    if (withAction) core = withAction;
+  }
+  core = core.replace(/^(帮我|给我|把)/, '').slice(0, 24).trim();
+  return core || text.slice(0, 12);
+}
+
+function classifyCategory(text: string): TodoExtraction['category'] {
+  if (/医院|看病|看医生|医|打针|体检|吃药|疫苗|药/.test(text)) return 'medical';
+  if (/买|购|下单|粮|罐|采购|快递|取件/.test(text)) return 'buy';
+  if (/洗|喂|铲|猫砂|带它|遛|陪|抱|剪|清洁|梳|擦/.test(text)) return 'care';
+  return 'other';
+}
+
+/**
+ * 主力抽取：纯规则实现。命中待办关键词即 is_todo=true；
+ * 时间缺失时 remind_at=null，由对话页反问补全（方案 2B.4）。
+ */
+export function extractTodoByRules(userText: string, now?: Date): TodoExtraction | null {
+  const at = now || new Date();
+  const screen = quickScreenTodo(userText);
+  if (!screen.likely) return null;
+
+  const time = matchChineseColloquial(userText, at);
+  const remind_at = time ? time.date.getTime() : null;
+  const title = extractTitle(userText, time ? time.text : '');
+  const category = classifyCategory(userText);
+
+  let confidence = time ? 0.9 : 0.72;
+  if (/记得|提醒|别忘了|别忘|要去|得去|带它/.test(userText)) {
+    confidence = Math.min(0.98, Math.round((confidence + 0.05) * 100) / 100);
+  }
+
+  return {
+    is_todo: true,
+    title,
+    time_text: time ? time.text : (screen.timeHit || ''),
+    remind_at,
+    category,
+    confidence
+  };
+}
+
+/* ==================== TODO：将来接入 chrono 中文 fork + LLM 精判 ====================
+ *
+ * 1) chrono 集成（本机未安装，切勿 import，否则编译失败）：
+ *      import * as chrono from 'chrono-node'
+ *      const results = chrono.parse(text, { instant: now, timezone: '+08:00' },
+ *                                   { forwardDate: true })
+ *      if (results.length) {
+ *        return { date: results[0].start.date(), matchedText: results[0].text,
+ *                 source: 'chrono' }
+ *      }
+ *    规则补丁（matchChineseColloquial）仍作为 chrono 的前置补丁保留。
+ *
+ * 2) LLM 精判：复用现有对话引擎链路（本地模型优先），但必须用独立抽取 prompt
+ *    （方案 2B.4），禁止污染正常对话。预留签名：
+ *      export async function extractTodoByLLM(
+ *        userText: string, nowISO: string,
+ *        engine: 'local' | 'cloud' | 'preset'
+ *      ): Promise<TodoExtraction | null>
+ *
+ * 3) 融合决策（拍板）：
+ *      - 规则.likely && LLM.is_todo && LLM.confidence >= 0.6  → 入库（双确认）
+ *      - 规则.likely && !LLM.is_todo                          → 不入库（防误打扰）
+ *      - !规则.likely && LLM.is_todo && LLM.confidence >= 0.85 → 入库（抓隐性待办）
+ *      - 规则/chrono 与 LLM 时间不一致                        → 以规则/chrono 为准
+ *      - remind_at 为空                                       → 不入库，猫反问补全
+ *                                                                （当前 index.vue 已实现）
+ *
+ * 现阶段 extractTodoByRules 纯规则即主力，覆盖方案 2B.4 的 80% 典型表达。
+ */
+
+export function parseNaturalTime(
+  text: string,
+  now: Date
+): { date: Date | null; matchedText: string; source: 'rule' | 'llm' } {
+  // TODO: 将来优先 chrono 中文 fork，失败再回落 LLM；现在只用规则补丁。
+  const patch = matchChineseColloquial(text, now);
+  if (patch) return { date: patch.date, matchedText: patch.text, source: 'rule' };
+  return { date: null, matchedText: '', source: 'llm' };
+}

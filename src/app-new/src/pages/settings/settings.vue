@@ -1,0 +1,2945 @@
+<template>
+  <view class="page">
+    <!-- 原刊头已删；这里原本写死的「本期主笔 · 橘座」还是错数据 -->
+
+    <!-- ============ 栏目头：只留一句定位，标题交给导航栏 ============ -->
+    <view class="section-head">
+      <text class="section-desc">{{$t('settings.t01')}}</text>
+    </view>
+
+    <!-- ============ 内容 ============ -->
+    <scroll-view scroll-y class="content" :scroll-into-view="scrollInto" scroll-with-animation>
+      <!-- 吸顶区块导航：整页 3 屏出头，靠它直达，不让用户从上拉到下。
+           只在设置页出现——这一页区块多且互相独立，跳比滚有效。 -->
+      <view class="secnav">
+        <scroll-view scroll-x class="secnav-scroll" :show-scrollbar="false">
+          <view class="secnav-inner">
+            <view
+              v-for="n in NAVS" :key="n.id"
+              class="navchip" :class="{ on: activeNav === n.id }"
+              @tap="jumpTo(n.id)"
+              role="tab" :aria-selected="activeNav === n.id"
+            ><text>{{ $t(n.key) }}</text></view>
+          </view>
+        </scroll-view>
+      </view>
+
+      <!-- ① 对话引擎（本页主操作） -->
+      <view id="card-engine" class="card glass">
+        <view class="section-head-inner head-tap" @tap="engineOpen = !engineOpen" :aria-expanded="engineOpen">
+          <view>
+            <text class="section-en">ENGINE</text>
+            <text class="card-title">{{$t('settings.t02')}}</text>
+          </view>
+          <view class="head-right">
+            <text class="card-rule">{{ curEngineName }}</text>
+            <view class="chev fold-caret" :class="{ on: engineOpen }" aria-hidden="true" />
+          </view>
+        </view>
+        <text v-if="!engineOpen" class="fold-hint">{{ engineHint }}</text>
+
+        <block v-if="engineOpen">
+
+        <view
+          v-for="e in engines"
+          :key="e.id"
+          class="engine-item"
+          :class="{ active: engine === e.id }"
+          @tap="chooseEngine(e.id)"
+          role="radio" :aria-checked="engine === e.id"
+        >
+          <view class="engine-icon" :class="e.tone" aria-hidden="true"><text>{{ e.icon }}</text></view>
+          <view class="engine-info">
+            <view class="ename-row">
+              <text class="ename">{{ e.name }}</text>
+              <text v-if="e.recommend" class="rec">{{$t('settings.t03')}}</text>
+            </view>
+            <text class="edesc">{{ e.desc }}</text>
+          </view>
+          <view class="radio" :class="{ on: engine === e.id }" aria-hidden="true"><view class="radio-dot"></view></view>
+        </view>
+
+        <!-- 选中端侧才展开模型管理（模型随安装包内置，首次解压后长期离线） -->
+        <view v-if="engine === 'preset'" class="api-box">
+          <text class="api-label">{{ $t('settings.t89', [deviceInfo.stateLabel]) }}</text>
+          <text class="note" v-if="hasNative">{{$t('settings.t04')}}</text>
+          <text class="note" v-else>{{$t('settings.t05')}}</text>
+          <text class="note" v-if="deviceInfo.detail">{{ deviceInfo.detail }}</text>
+          <view v-if="deviceInfo.state === 'downloading' || deviceInfo.state === 'preparing'" class="dl-bar" role="progressbar" :aria-label="$t('a11y.modelProgress')">
+            <view class="dl-fill" :style="{ width: deviceInfo.progress + '%' }"></view>
+          </view>
+          <view v-if="hasNative" class="dev-actions">
+            <view v-if="deviceInfo.state === 'preparing'" class="dev-btn ghost">{{ $t('settings.t90', [deviceInfo.progress]) }}</view>
+            <view v-else-if="deviceInfo.state === 'loading'" class="dev-btn ghost">{{ $t('common.loading') }}</view>
+            <view v-else-if="deviceInfo.state === 'downloading'" class="dev-btn ghost">{{ $t('settings.t90', [deviceInfo.progress]) }}</view>
+            <view v-else-if="deviceInfo.state === 'ready'" class="dev-btn ghost" @tap="tryLoadDevice">{{ $t('settings.t91') }}</view>
+            <view v-else-if="deviceInfo.state === 'loaded' && deviceInfo.woken" class="dev-btn ghost">{{ $t('settings.t92') }}</view>
+            <view v-else-if="deviceInfo.state === 'loaded'" class="dev-btn ghost" @tap="tryLoadDevice">{{ $t('settings.t91') }}</view>
+            <view v-else class="dev-btn" @tap="tryLoadDevice">{{ $t('common.retry') }}</view>
+          </view>
+          <text v-if="deviceInfo.state === 'unsupported'" class="note warn">{{ deviceInfo.detail }}</text>
+          <text v-if="!hasNative" class="note">{{$t('settings.t06')}}</text>
+          <text v-else class="note">{{$t('settings.t07')}}</text>
+        </view>
+
+        <!-- ② 陪伴：主动行为的出口。轻打扰的前提是用户能关掉 -->
+        <view class="presence-box">
+          <!-- 关系阶段：用户应该一眼看到「我跟它到哪一步了」 -->
+          <view class="relation-row">
+            <text class="relation-day">{{ $t('settings.t93', [relation.dayN]) }}</text>
+            <text class="relation-label">{{ relation.label }}</text>
+            <text class="relation-hint">{{ relation.hint }}</text>
+          </view>
+
+          <view class="presence-head">
+            <view class="presence-texts">
+              <text class="presence-title">{{$t('settings.t08')}}</text>
+              <text class="presence-sub">{{ presenceCfg.enabled ? activeLevelText : $t('settings.t94') }}</text>
+            </view>
+            <switch
+              :checked="presenceCfg.enabled"
+              color="#b5643c"
+              @change="onPresenceToggle"
+              :aria-label="$t('settings.t08')"
+            />
+          </view>
+
+          <view v-if="presenceCfg.enabled" class="presence-levels">
+            <!-- 这行是必要的：三档是上面那个开关的"细分"，不是并列的另一件事。
+                 没有它，用户看到的是"一个开关 + 三个按钮"，会以为要各设一次。 -->
+            <text class="levels-cap">{{$t('settings.t09')}}</text>
+            <view
+              v-for="lv in presenceLevels"
+              :key="lv.id"
+              class="pl-item"
+              :class="{ on: presenceCfg.level === lv.id }"
+              @tap="setPresenceLevel(lv.id)"
+              role="radio" :aria-checked="presenceCfg.level === lv.id"
+            >
+              <text class="pl-name">{{ $t('level.' + lv.id) }}</text>
+              <text class="pl-desc">{{ $t('level.' + lv.id + '_d') }}</text>
+            </view>
+          </view>
+
+          <!-- 免打扰必须写明时段（专家约束），而不是让用户猜 -->
+          <view v-if="presenceCfg.enabled" class="quiet-row" @tap="toggleQuiet" role="switch" :aria-checked="presenceCfg.quiet" :aria-label="$t('settings.t10')">
+            <view class="quiet-info">
+              <text class="quiet-title">{{$t('settings.t10')}}</text>
+              <text class="quiet-sub">{{$t('settings.t11')}}</text>
+            </view>
+            <view class="quiet-check" :class="{ on: presenceCfg.quiet }" aria-hidden="true"><view class="quiet-dot"></view></view>
+          </view>
+        </view>
+
+        <!-- 进阶：默认收起。普通用户看不到 API，也就不会被"必须配 Key"绑住 -->
+        <view v-if="!advanced" class="adv-row" @tap="enableAdvanced">
+          <view class="adv-info">
+            <text class="adv-title">{{$t('settings.t12')}}</text>
+            <text class="adv-sub">{{$t('settings.t13')}}</text>
+          </view>
+          <text class="adv-arrow">›</text>
+        </view>
+
+        <view v-else class="api-box">
+          <view class="adv-head">
+            <text class="api-label">{{$t('settings.t14')}}</text>
+            <text class="adv-close" @tap="disableAdvanced">{{$t('settings.t15')}}</text>
+          </view>
+          <text class="note">{{$t('settings.t16')}}</text>
+
+          <!-- 攻略入口：会配 API 的人不需要，不会配的人必须看到 -->
+          <view class="guide-entry" @tap="openApiGuide">
+            <text class="guide-entry-mark">?</text>
+            <view class="guide-entry-info">
+              <text class="guide-entry-title">{{$t('settings.t17')}}</text>
+              <text class="guide-entry-sub">{{$t('settings.t18')}}</text>
+            </view>
+            <text class="adv-arrow">›</text>
+          </view>
+
+          <input v-model="apiKey" class="input" type="password" :placeholder="$t('settings.t95')" @blur="saveEngineCfg" />
+          <!-- 原来只写"Key 不上传"，读起来像整个功能都不联网。
+               事实是：开启后对话正文会发给这个服务商，选 OpenAI 就是发到境外。
+               隐私政策里也写了同一条，两处必须一致。 -->
+          <text class="note">{{$t('settings.t19')}}</text>
+          <input v-model="cloudBase" class="input" placeholder="https://api.openai.com/v1" @blur="onCfgBlur" />
+          <input v-model="cloudModel" class="input" placeholder="gpt-4o-mini" @blur="onCfgBlur" />
+
+          <!-- 连接状态条：填完 Key 之后，用户唯一还想知道的就是"到底通没通"。
+               连接中 / 成功 / 失败 三种状态共用一个位置——不弹窗、不打断输入，
+               点条子本身可以重测。原来这块只能靠"发一句话看看它答不答"来猜。 -->
+          <view class="conn" :class="connState" @tap="testCloud" role="status" aria-live="polite" :aria-label="$t('a11y.connStatus')">
+            <view class="conn-dot"></view>
+            <view class="conn-info">
+              <text class="conn-title">{{ connTitle }}</text>
+              <text class="conn-sub">{{ connSub }}</text>
+            </view>
+            <text v-if="connState !== 'testing'" class="conn-act">{{ connAct }}</text>
+          </view>
+
+          <!-- 总开关：把「用哪颗大脑」这件事从上面的引擎三选里提出来，
+               做成一个能一眼看懂开/关的开关。 -->
+          <view class="set-row tight">
+            <view class="set-info">
+              <text class="set-name">{{$t('settings.t20')}}</text>
+              <text class="set-sub">{{ cloudOn ? $t('settings.t96') : $t('settings.t97') }}</text>
+            </view>
+            <view class="switch" :class="{ on: cloudOn }" @tap="toggleCloudBrain" role="switch" :aria-checked="cloudOn" :aria-label="$t('settings.t20')">
+              <view class="switch-dot"></view>
+            </view>
+          </view>
+
+          <view class="set-row tight">
+            <view class="set-info">
+              <text class="set-name">{{$t('settings.t21')}}</text>
+              <text class="set-sub">{{$t('settings.t22')}}</text>
+            </view>
+            <view class="switch" :class="{ on: allowCloudFallback }" @tap="toggleCloudFallback" role="switch" :aria-checked="allowCloudFallback" :aria-label="$t('settings.t21')">
+              <view class="switch-dot"></view>
+            </view>
+          </view>
+        </view>
+        </block>
+      </view>
+
+      <!-- ② 语言：放在第二张，首屏可见又不会挤掉主操作（对话引擎）。
+           只有两档时不值得做子页面，用滚轮就地选 -->
+      <view id="card-lang" class="card glass">
+        <view class="section-head-inner">
+          <view>
+            <text class="section-en">LANGUAGE</text>
+            <text class="card-title">{{$t('settings.t23')}}</text>
+          </view>
+          <text class="card-rule">02</text>
+        </view>
+
+        <view class="set-row link" @tap="langOpen = true">
+          <view class="set-info">
+            <text class="set-name">{{$t('settings.t24')}}</text>
+            <text class="set-sub">{{$t('settings.t25')}}</text>
+          </view>
+          <text class="row-value">{{ localeName }}</text>
+          <text class="row-arrow">›</text>
+        </view>
+      </view>
+
+      <!-- ③ 声音与通知 -->
+      <!-- ② 声音与通知：原来这一张卡里还塞着"我的猫""换性格""两份法律文本""清空数据"，
+           五件不相干的事挤在 901px 里。现在只留"听"和"响"，其余各自独立成卡 -->
+      <view id="card-voice" class="card glass">
+        <view class="section-head-inner">
+          <view>
+            <text class="section-en">VOICE · NOTICE</text>
+            <text class="card-title">{{$t('settings.t26')}}</text>
+          </view>
+          <text class="card-rule">03</text>
+        </view>
+
+        <view class="set-row">
+          <view class="set-info">
+            <text class="set-name">{{$t('settings.t27')}}</text>
+            <text class="set-sub">{{$t('settings.t28')}}</text>
+          </view>
+          <view class="switch" :class="{ on: voiceOn }" @tap="toggleVoice" role="switch" :aria-checked="voiceOn" :aria-label="$t('settings.t27')">
+            <view class="switch-dot"></view>
+          </view>
+        </view>
+
+        <!-- 音色：换的是"谁在说话"，不是开关。点一下当场试听。
+             默认收起——9 个音色块铺开要 120px，而配好之后基本不会再动 -->
+        <view class="voice-block">
+          <view class="voice-head head-tap" @tap="voiceOpen = !voiceOpen" :aria-expanded="voiceOpen">
+            <text class="voice-title">{{$t('settings.t29')}}</text>
+            <text class="voice-hint">{{ $t('voice.' + curVoice.id) }}{{ voiceOpen ? '' : ' · ' + $t('settings.voiceSwap') }}</text>
+            <view class="chev fold-caret" :class="{ on: voiceOpen }" aria-hidden="true" />
+          </view>
+          <block v-if="voiceOpen">
+            <view class="voice-grid">
+            <view
+              v-for="v in voices"
+              :key="v.id"
+              class="voice-chip" role="radio" :aria-checked="v.id === voiceId"
+              :class="{ on: v.id === voiceId }"
+              @tap="pickVoice(v.id)"
+            >
+              <text class="vc-name">{{ $t('voice.' + v.id) }}</text>
+              <text class="vc-sex">{{ v.gender === 'female' ? $t('settings.t98') : $t('settings.t99') }}</text>
+            </view>
+          </view>
+          <text class="voice-desc">{{ $t('voice.' + curVoice.id + '_d') }}</text>
+          <!-- 没连 tts-server 不等于没声音：系统朗读一直能用。
+               原来这里只写「连不上 xx」，用户会以为朗读坏了 -->
+          <text v-if="ttsDown" class="voice-warn" @tap="editTtsBase">{{ nativeVoice ? $t('settings.t134') : $t('settings.t100', [ttsBaseUrl]) }}</text>
+          </block>
+        </view>
+
+        <view class="set-row">
+          <view class="set-info">
+            <text class="set-name">{{$t('settings.t30')}}</text>
+            <text class="set-sub">{{$t('settings.t31')}}</text>
+          </view>
+          <view class="switch" :class="{ on: notifyEnabled }" @tap="toggleNotify" role="switch" :aria-checked="notifyEnabled" :aria-label="$t('settings.t30')">
+            <view class="switch-dot"></view>
+          </view>
+        </view>
+
+        <!-- 提醒准时响：国产 ROM 的"自启动/后台运行/省电策略"默认对我们不利，
+             实测华为息屏后会把闹钟推到 5 天后。这里给按品牌定制的三步引导。 -->
+        <view class="set-row link" @tap="openOem">
+          <view class="set-info">
+            <text class="set-name">{{ $t('oem.title') }}</text>
+            <text class="set-sub">{{ batteryOk ? $t('oem.stateOn') : $t('oem.stateOff') }}</text>
+          </view>
+          <text class="row-arrow">›</text>
+        </view>
+      </view>
+
+      <!-- ③ 我的猫：从「通知与隐私」里拆出来。切猫和换性格跟"声音/通知"没关系 -->
+      <view id="card-cats" class="card glass">
+        <view class="section-head-inner">
+          <view>
+            <text class="section-en">MY CATS</text>
+            <text class="card-title">{{$t('settings.t32')}}</text>
+          </view>
+          <text class="card-rule">04</text>
+        </view>
+
+        <view class="set-row link" @tap="openPets">
+          <view class="set-info">
+            <text class="set-name">{{$t('settings.t33')}}</text>
+            <text class="set-sub">{{$t('settings.t34')}}</text>
+          </view>
+          <text class="row-arrow">›</text>
+        </view>
+
+        <view class="set-row link" @tap="changeCat">
+          <view class="set-info">
+            <text class="set-name">{{$t('settings.t35')}}</text>
+            <text class="set-sub">{{$t('settings.t36')}}</text>
+          </view>
+          <text class="row-arrow">›</text>
+        </view>
+      </view>
+
+      <!-- ④ 声明与数据：法律文本 + 危险操作收在一处。
+           原来"隐私政策/用户协议/清空数据"混在声音卡里，而这张卡又链了一次隐私政策，
+           同一件事在两处出现，用户不知道该点哪个。 -->
+      <view id="card-notice" class="card glass">
+        <view class="section-head-inner">
+          <view>
+            <text class="section-en">NOTICE · DATA</text>
+            <text class="card-title">{{$t('settings.t37')}}</text>
+          </view>
+          <text class="card-rule">05</text>
+        </view>
+
+        <view class="set-row link" @tap="openSheet('compliance')">
+          <view class="set-info">
+            <text class="set-name">{{$t('settings.t38')}}</text>
+            <text class="set-sub">{{$t('settings.t39')}}</text>
+          </view>
+          <text class="row-arrow">›</text>
+        </view>
+
+        <view class="set-row link" @tap="goLegal('privacy')">
+          <view class="set-info">
+            <text class="set-name">{{$t('settings.t40')}}</text>
+            <text class="set-sub">{{$t('settings.t41')}}</text>
+          </view>
+          <text class="row-arrow">›</text>
+        </view>
+
+        <view class="set-row link" @tap="goLegal('terms')">
+          <view class="set-info">
+            <text class="set-name">{{$t('settings.t42')}}</text>
+            <text class="set-sub">{{$t('settings.t43')}}</text>
+          </view>
+          <text class="row-arrow">›</text>
+        </view>
+
+        <view class="set-row link danger" @tap="openSheet('clear')">
+          <view class="set-info">
+            <text class="set-name">{{$t('settings.t44')}}</text>
+            <text class="set-sub">{{$t('settings.t45')}}</text>
+          </view>
+          <text class="row-arrow">›</text>
+        </view>
+      </view>
+
+      <!-- ⑤ 存储管理：不设条数上限，让用户看见占用、自己决定删什么 -->
+      <view id="card-storage" class="card glass">
+        <view class="section-head-inner">
+          <view>
+            <text class="section-en">STORAGE</text>
+            <text class="card-title">{{$t('settings.t46')}}</text>
+          </view>
+          <text class="card-rule">06</text>
+        </view>
+
+        <view class="storage-stat">
+          <view>
+            <text class="storage-num">{{ momentN }}</text>
+            <text class="storage-unit">{{$t('settings.t47')}}</text>
+          </view>
+          <view class="storage-size">
+            <text class="storage-num">{{ storageText }}</text>
+            <text class="storage-unit">{{$t('settings.t48')}}</text>
+          </view>
+        </view>
+
+        <view class="set-row link" @tap="onReleaseFull">
+          <view class="set-info">
+            <text class="set-name">{{$t('settings.t49')}}</text>
+            <text class="set-sub">{{$t('settings.t50')}}</text>
+          </view>
+          <text class="row-arrow">›</text>
+        </view>
+        <view class="storage-note">{{ $t('settings.t101') }}</view>
+      </view>
+
+      <!-- ⑤ 备份：卸载会把数据一起清掉，这里给一条回来的路 -->
+      <view id="card-backup" class="card glass">
+        <view class="section-head-inner">
+          <view>
+            <text class="section-en">BACKUP</text>
+            <text class="card-title">{{$t('settings.t51')}}</text>
+          </view>
+          <text class="card-rule">07</text>
+        </view>
+
+        <text class="bk-lead">{{$t('settings.t52')}}</text>
+
+        <view class="bk-stat">
+          <view>
+            <text class="bk-num">{{ bkTimeText }}</text>
+            <text class="bk-unit">{{$t('settings.t53')}}</text>
+          </view>
+          <view>
+            <text class="bk-num">{{ bkCount }}</text>
+            <text class="bk-unit">{{$t('settings.t54')}}</text>
+          </view>
+        </view>
+
+        <view class="bk-note">{{ $t('settings.t102', [bkAutoText]) }}</view>
+        <view class="bk-note">{{ $t('settings.t103', [bkArchiveText]) }}</view>
+
+        <view class="set-row link" @tap="doBackupNow">
+          <view class="set-info">
+            <text class="set-name">{{$t('settings.t55')}}</text>
+            <text class="set-sub">{{ bkNative ? bkWhere : $t('settings.t104') }}</text>
+          </view>
+          <text class="row-arrow">›</text>
+        </view>
+        <view class="set-row link" @tap="openBackup">
+          <view class="set-info">
+            <text class="set-name">{{$t('settings.t56')}}</text>
+            <text class="set-sub">{{$t('settings.t57')}}</text>
+          </view>
+          <text class="row-arrow">›</text>
+        </view>
+        <view class="bk-note">{{ $t('settings.t105') }}</view>
+
+        <!-- 卸载前处理：系统不给"卸载时"的机会，只能把选择权提前摆出来 -->
+        <view class="set-row link" @tap="openLeave">
+          <view class="set-info">
+            <text class="set-name">{{ $t('settings.t136') }}</text>
+            <text class="set-sub">{{ $t('settings.t137') }}</text>
+          </view>
+          <text class="row-arrow">›</text>
+        </view>
+      </view>
+
+      <!-- ⑥ 反馈：底部留一个真人邮箱，客户有话说能直接落到作者手里 -->
+      <view id="card-feedback" class="card glass">
+        <view class="section-head-inner">
+          <view>
+            <text class="section-en">FEEDBACK</text>
+            <text class="card-title">{{$t('settings.t58')}}</text>
+          </view>
+          <text class="card-rule">08</text>
+        </view>
+
+        <text class="fb-lead">{{$t('settings.t59')}}</text>
+
+        <view class="fb-mail" @tap="openFeedback">
+          <view class="fb-mail-info">
+            <text class="fb-mail-label">{{$t('settings.t60')}}</text>
+            <text class="fb-mail-addr">{{ SUPPORT_EMAIL || $t('settings.t106') }}</text>
+          </view>
+          <text class="fb-mail-go">{{$t('settings.t61')}}</text>
+        </view>
+
+        <text class="fb-note">{{$t('settings.t62')}}</text>
+      </view>
+
+      <!-- ⑦ 关于：版本 + 数据承诺。上架审核要找得到这些，用户也该找得到 -->
+      <view id="card-about" class="card glass">
+        <view class="section-head-inner">
+          <view>
+            <text class="section-en">ABOUT</text>
+            <text class="card-title">{{$t('settings.t63')}}</text>
+          </view>
+          <text class="card-rule">09</text>
+        </view>
+        <view class="set-row link" @tap="aboutOpen = true">
+          <view class="set-info">
+            <text class="set-name">{{$t('settings.t64')}}</text>
+            <text class="set-sub">{{ $t('settings.t107', [APP_VERSION]) }}</text>
+          </view>
+          <text class="row-arrow">›</text>
+        </view>
+
+        <!-- 备案号：工信部要求应用内可查，小米等商店会逐项核对。
+             APP_ICP 为空时整行不渲染，避免出现"陕ICP备"这种半截文案。 -->
+        <view v-if="APP_ICP" class="set-row">
+          <view class="set-info">
+            <text class="set-name">{{$t('settings.t135')}}</text>
+            <text class="set-sub">{{ APP_ICP }}</text>
+          </view>
+        </view>
+
+        <!-- 开源许可：Apache-2.0 要求再分发时保留署名，用户和审核都要能找到 -->
+        <view class="set-row link" @tap="goLicenses">
+          <view class="set-info">
+            <text class="set-name">{{$t('settings.t65')}}</text>
+            <text class="set-sub">{{$t('settings.t66')}}</text>
+          </view>
+          <text class="row-arrow">›</text>
+        </view>
+      </view>
+    </scroll-view>
+
+    <!-- 关于弹层：不用外链、不写法律套话，直接说清"数据在哪" -->
+    <!-- ============ 让提醒准时响：按品牌给三步，并给一键跳转 ============ -->
+    <view v-if="oemOpen" class="sheet-mask" @tap="oemOpen = false" role="dialog" aria-modal="true">
+      <view class="sheet glass" :class="{ dragging: oemDrag.dragging }" :style="oemDrag.style" @tap.stop>
+        <view class="drag-handle" @touchstart="oemDrag.start" @touchmove.stop="oemDrag.move" @touchend="oemDrag.end" @touchcancel="oemDrag.end"></view>
+        <text class="sheet-en">BACKGROUND</text>
+        <text class="sheet-title">{{ $t('oem.title') }}</text>
+        <text class="sheet-body">{{ $t('oem.intro') }}</text>
+        <text class="oem-state" :class="{ on: batteryOk }">{{ batteryOk ? $t('oem.stateOn') : $t('oem.stateOff') }}</text>
+        <text class="oem-brand">{{ $t(oemStep.nameKey) }}</text>
+        <view class="oem-steps">
+          <view v-for="(k, i) in oemStep.steps" :key="k" class="oem-step">
+            <text class="oem-num">{{ i + 1 }}</text>
+            <text class="oem-txt">{{ $t(k) }}</text>
+          </view>
+        </view>
+        <!-- 诚实的兜底说明：华为/部分 ROM 会拒绝第三方拉起系统管理页（实测报
+             SecurityException: requires com.huawei.permission.external_app_settings.USE_COMPONENT），
+             按钮点了可能没反应。与其让用户以为坏了，不如直说可以手动按上面三步设。 -->
+        <text class="oem-tip">{{ $t('oem.tipManual') }}</text>
+        <view class="sheet-actions">
+          <view class="sheet-btn" @tap="goAutoStart"><text>{{ $t('oem.goAutoStart') }}</text></view>
+          <view class="sheet-btn ghost" @tap="goBatteryOpt"><text>{{ $t('oem.goBattery') }}</text></view>
+          <view class="sheet-btn ghost" @tap="recheckOem"><text>{{ $t('oem.recheck') }}</text></view>
+        </view>
+      </view>
+    </view>
+
+    <view v-if="aboutOpen" class="sheet-mask" @tap="aboutOpen = false" role="dialog" aria-modal="true">
+      <view class="sheet glass" :class="{ dragging: aboutDrag.dragging }" :style="aboutDrag.style" @tap.stop>
+        <view class="drag-handle" @touchstart="aboutDrag.start" @touchmove.stop="aboutDrag.move" @touchend="aboutDrag.end" @touchcancel="aboutDrag.end"></view>
+        <text class="sheet-en">ABOUT</text>
+        <text class="sheet-title">{{ $t('settings.t108', [APP_VERSION]) }}</text>
+        <text class="sheet-body">{{$t('settings.t67')}}</text>
+        <text class="sheet-body">{{$t('settings.t68')}}</text>
+        <text class="sheet-body">{{$t('settings.t69')}}</text>
+        <view class="sheet-actions">
+          <view class="sheet-btn ghost" @tap="aboutOpen = false">{{ $t('common.gotit') }}</view>
+        </view>
+      </view>
+    </view>
+
+    <!-- ============ 反馈弹层：写内容 → 复制 → 发邮件 ============ -->
+    <view v-if="fbOpen" class="sheet-mask" @tap="closeFeedback" role="dialog" aria-modal="true">
+      <view class="sheet glass" :class="{ dragging: fbDrag.dragging }" :style="fbDrag.style" @tap.stop>
+        <view class="drag-handle" @touchstart="fbDrag.start" @touchmove.stop="fbDrag.move" @touchend="fbDrag.end" @touchcancel="fbDrag.end"></view>
+        <text class="sheet-en">FEEDBACK</text>
+        <text class="sheet-title">{{$t('settings.t70')}}</text>
+        <text class="sheet-body">{{$t('settings.t71')}}</text>
+
+        <view class="fb-mail-line">
+          <text class="fb-mail-addr">{{ SUPPORT_EMAIL || $t('settings.t106') }}</text>
+          <text class="fb-copy" @tap="copyEmail">{{$t('settings.t72')}}</text>
+        </view>
+
+        <textarea
+          v-model="fbText"
+          class="fb-input"
+          maxlength="600"
+          :placeholder="$t('settings.t151')"
+          placeholder-style="color:rgba(33,30,26,.32)"
+        />
+
+        <view class="sheet-actions">
+          <view class="sheet-btn ghost" @tap="closeFeedback">{{ $t('settings.t109') }}</view>
+          <view class="sheet-btn primary" @tap="sendFeedback">{{ $t('settings.t110') }}</view>
+        </view>
+      </view>
+    </view>
+
+    <!-- ============ 备份弹层：导出成一段文本 / 粘一段回来 ============ -->
+    <view v-if="bkOpen" class="sheet-mask" @tap="bkOpen = false" role="dialog" aria-modal="true">
+      <view class="sheet glass bk-sheet" :class="{ dragging: bkDrag.dragging }" :style="bkDrag.style" @tap.stop>
+        <view class="drag-handle" @touchstart="bkDrag.start" @touchmove.stop="bkDrag.move" @touchend="bkDrag.end" @touchcancel="bkDrag.end"></view>
+        <text class="sheet-en">BACKUP</text>
+        <text class="sheet-title">{{$t('settings.t73')}}</text>
+        <text class="sheet-body">{{$t('settings.t74')}}</text>
+        <!-- 照片在私有目录 / IndexedDB，不在纯文本备份里。
+             不写这一句，用户照着"换手机也能带走"操作完才发现照片全裂 —— 是最伤信任的那种落差。 -->
+        <text class="sheet-note warn">{{$t('settings.backupPhotoNote')}}</text>
+
+        <!-- 存一份：三种出口并排。术语统一成"存 / 复制 / 分享"，
+             不再出现"导出/导入/备份/恢复"四套说法混着用 -->
+        <view class="bk-actions bk-actions-3">
+          <view class="sheet-btn ghost" @tap="saveBackupFile">{{ $t('settings.t154') }}</view>
+          <view class="sheet-btn ghost" @tap="copyBackup">{{ $t('settings.t111') }}</view>
+          <view class="sheet-btn ghost" @tap="shareBackup">{{ $t('settings.t156') }}</view>
+        </view>
+
+        <textarea
+          v-model="bkText"
+          class="bk-input"
+          :maxlength="-1"
+          :placeholder="$t('settings.t152')"
+          placeholder-style="color:rgba(33,30,26,.32)"
+        />
+
+        <text v-if="bkTip" class="bk-tip">{{ bkTip }}</text>
+
+        <!-- 找回：粘一段，或选一个文件 -->
+        <view class="bk-actions">
+          <view class="sheet-btn ghost" @tap="pullFromPhone">{{ $t('settings.t112') }}</view>
+          <view class="sheet-btn primary" @tap="restoreBackup">{{ $t('settings.t114') }}</view>
+        </view>
+        <view class="sheet-actions">
+          <view class="sheet-btn ghost" @tap="bkOpen = false">{{ $t('settings.t113') }}</view>
+        </view>
+      </view>
+    </view>
+
+    <!-- ============ 接 API 教学：三步 + 常见厂商一键填 ============ -->
+    <view v-if="apiGuideOpen" class="sheet-mask" @tap="apiGuideOpen = false" role="dialog" aria-modal="true">
+      <view class="sheet glass guide-sheet" :class="{ dragging: apiGuideDrag.dragging }" :style="apiGuideDrag.style" @tap.stop>
+        <view class="drag-handle" @touchstart="apiGuideDrag.start" @touchmove.stop="apiGuideDrag.move" @touchend="apiGuideDrag.end" @touchcancel="apiGuideDrag.end"></view>
+        <view class="guide-scroll">
+          <text class="sheet-en">SETUP GUIDE</text>
+          <text class="sheet-title">{{$t('settings.t75')}}</text>
+          <text class="sheet-body">{{$t('settings.t76')}}</text>
+
+          <view class="guide-steps">
+            <view class="guide-step">
+              <text class="guide-num">1</text>
+              <view class="guide-text">
+                <text class="guide-h">{{$t('settings.t77')}}</text>
+                <text class="guide-p">{{$t('settings.t78')}}</text>
+              </view>
+            </view>
+            <view class="guide-step">
+              <text class="guide-num">2</text>
+              <view class="guide-text">
+                <text class="guide-h">{{$t('settings.t79')}}</text>
+                <text class="guide-p">{{$t('settings.t80')}}</text>
+              </view>
+            </view>
+            <view class="guide-step">
+              <text class="guide-num">3</text>
+              <view class="guide-text">
+                <text class="guide-h">{{$t('settings.t81')}}</text>
+                <text class="guide-p">{{$t('settings.t82')}}</text>
+              </view>
+            </view>
+          </view>
+
+          <text class="guide-h2">{{$t('settings.t83')}}</text>
+          <view class="provider-list">
+            <view
+              v-for="p in API_PROVIDERS" :key="p.id"
+              class="provider-row"
+              :class="{ on: cloudBase === p.base }"
+              @tap="applyProvider(p)"
+            >
+              <view class="provider-main">
+                <view class="provider-title-row">
+                  <text class="provider-name">{{ p.name }}</text>
+                  <text v-if="cloudBase === p.base" class="provider-tag">{{$t('settings.t84')}}</text>
+                </view>
+                <text class="provider-model">{{ p.model }}</text>
+              </view>
+              <text class="provider-site" @tap.stop="copyProviderSite(p)">{{$t('settings.t85')}}</text>
+            </view>
+          </view>
+
+          <text class="guide-foot">{{$t('settings.t86')}}</text>
+        </view>
+
+        <!-- 反馈条放在滚动区外，永远贴着按钮，滚到哪儿都看得见 -->
+        <text v-if="guideTip" class="guide-tip">{{ guideTip }}</text>
+
+        <view class="sheet-actions">
+          <view class="sheet-btn primary" @tap="apiGuideOpen = false">{{ $t('common.gotit') }}</view>
+        </view>
+      </view>
+    </view>
+
+    <!-- ============ 页面内玻璃弹层：隐私 / 合规 / 清空 ============ -->
+    <view v-if="sheet" class="sheet-mask" @tap="closeSheet" role="dialog" aria-modal="true">
+      <view class="sheet glass" :class="{ dragging: sheetDrag.dragging }" :style="sheetDrag.style" @tap.stop>
+        <view class="drag-handle" @touchstart="sheetDrag.start" @touchmove.stop="sheetDrag.move" @touchend="sheetDrag.end" @touchcancel="sheetDrag.end"></view>
+        <text class="sheet-en">{{ sheet.en }}</text>
+        <text class="sheet-title">{{ sheet.title }}</text>
+        <text class="sheet-body">{{ sheet.body }}</text>
+        <view v-if="sheet.lines" class="sheet-lines">
+          <view v-for="(line, i) in sheet.lines" :key="i" class="sheet-line"><text>{{ line }}</text></view>
+        </view>
+
+        <view class="sheet-actions">
+          <view v-if="sheet.kind === 'clear'" class="sheet-btn ghost" @tap="closeSheet">{{ $t('settings.t115') }}</view>
+          <view class="sheet-btn primary" @tap="onSheetPrimary">{{ sheet.primary }}</view>
+        </view>
+      </view>
+    </view>
+
+    <!-- ============ 卸载前处理：三选一，把"数据留在哪"讲清楚 ============ -->
+    <view v-if="leaveOpen" class="sheet-mask" @tap="leaveOpen = false" role="dialog" aria-modal="true">
+      <view class="sheet glass" :class="{ dragging: leaveDrag.dragging }" :style="leaveDrag.style" @tap.stop>
+        <view class="drag-handle" @touchstart="leaveDrag.start" @touchmove.stop="leaveDrag.move" @touchend="leaveDrag.end" @touchcancel="leaveDrag.end"></view>
+        <text class="sheet-en">BEFORE UNINSTALL</text>
+        <text class="sheet-title">{{ $t('settings.t138') }}</text>
+        <text class="sheet-body">{{ $t('settings.t139') }}</text>
+
+        <view class="leave-opts">
+          <view class="leave-opt" @tap="leaveKeepBackup">
+            <view class="leave-head">
+              <text class="leave-name">{{ $t('settings.t140') }}</text>
+              <text class="leave-tag">{{ $t('settings.t141') }}</text>
+            </view>
+            <text class="leave-sub">{{ $t('settings.t142') }}</text>
+          </view>
+
+          <view class="leave-opt danger" @tap="leaveWipe">
+            <view class="leave-head">
+              <text class="leave-name">{{ $t('settings.t143') }}</text>
+            </view>
+            <text class="leave-sub">{{ $t('settings.t144') }}</text>
+          </view>
+
+          <view class="leave-opt" @tap="leaveOpen = false">
+            <view class="leave-head">
+              <text class="leave-name">{{ $t('settings.t145') }}</text>
+            </view>
+            <text class="leave-sub">{{ $t('settings.t146') }}</text>
+          </view>
+        </view>
+
+        <view class="leave-foot" @tap="leaveUninstall">
+          <text>{{ $t('settings.t147') }}</text>
+        </view>
+
+        <view class="sheet-actions">
+          <view class="sheet-btn primary" @tap="leaveOpen = false">{{ $t('common.done') }}</view>
+        </view>
+      </view>
+    </view>
+
+    <!-- ============ 我的猫：真多猫列表（切换 / 新增 / 改名 / 归档） ============ -->
+    <view v-if="petsOpen" class="sheet-mask" @tap="petsOpen = false" role="dialog" aria-modal="true">
+      <view class="sheet glass pet-sheet" :class="{ dragging: petsDrag.dragging }" :style="petsDrag.style" @tap.stop>
+        <view class="drag-handle" @touchstart="petsDrag.start" @touchmove.stop="petsDrag.move" @touchend="petsDrag.end" @touchcancel="petsDrag.end"></view>
+        <text class="sheet-en">MY CATS</text>
+        <text class="sheet-title">{{$t('settings.t32')}}</text>
+        <text class="sheet-body">{{$t('settings.t87')}}</text>
+
+        <view class="pet-list">
+          <view
+            v-for="p in cats" :key="p.id"
+            class="pet-item" :class="{ on: p.id === activeId }"
+            @tap="pickCat(p.id)"
+          >
+            <view class="pet-dot"></view>
+            <view class="pet-meta">
+              <text class="pet-name">{{ p.name }}</text>
+              <text class="pet-sub">{{ p.id === activeId ? $t('settings.t116') : (p.isLegacy ? $t('settings.t117') : $t('settings.t118')) }}</text>
+            </view>
+            <text v-if="p.id === activeId" class="pet-check">✓</text>
+            <text v-else class="pet-go">›</text>
+          </view>
+          <view v-if="!cats.length" class="pet-empty"><text>{{$t('settings.t88')}}</text></view>
+        </view>
+
+        <view class="pet-add-row">
+          <input
+            v-model="newCatName" class="pet-input" maxlength="12"
+            :placeholder="$t('settings.t153')" placeholder-style="color:rgba(33,30,26,.35)"
+            @confirm="addCat"
+          />
+          <view class="pet-add-btn" @tap="addCat">{{ $t('settings.t119') }}</view>
+        </view>
+        <view v-if="cats.length > 1" class="pet-foot" @tap="archiveCurrent">{{ $t('settings.t120') }}</view>
+
+        <view class="sheet-actions">
+          <view class="sheet-btn primary" @tap="petsOpen = false">{{ $t('settings.t121') }}</view>
+        </view>
+      </view>
+    </view>
+
+    <!-- 浮层提示（全局 .toast 样式，调用逻辑本页独立） -->
+    <view class="toast" :class="{ on: !!toastText }"><text>{{ toastText }}</text></view>
+
+    <!-- 自绘确认/输入框：替代 uni.showModal 的系统白底弹窗 -->
+    <AppDialog ref="dlg" />
+
+    <!-- 语言选择：复用医嘱页那个滚轮，视觉和其他弹层一致 -->
+    <WheelPicker
+      :visible="langOpen"
+      type="range"
+      :title="$t('lang.picker')"
+      :items="langItems"
+      :value="localeName"
+      @cancel="langOpen = false"
+      @confirm="onLangConfirm"
+    />
+  </view>
+</template>
+
+<script setup lang="ts">
+import { useToast } from '../../composables/useToast'
+import { useSheetDrag } from '../../composables/useSheetDrag'
+import { applyChrome, say } from '../../locale'
+import { hasNativeVoice } from '../../services/native-voice'
+import {
+  OEM_STEPS, hasPowerBridge, oemBrand, batteryState,
+  openOemAutoStart, openBatteryOptimizations,
+} from '../../services/oem-power'
+import { ref, computed, onUnmounted, nextTick } from 'vue'
+// 自绘确认框：系统 showModal 的白底 + 系统蓝按钮和这套米纸界面不搭
+import AppDialog from '../../components/app-dialog/app-dialog.vue'
+import WheelPicker from '../../components/wheel-picker/wheel-picker.vue'
+import { LOCALES, currentLocale, setLocale, t, type LocaleId } from '../../locale'
+import { onLoad, onShow } from '@dcloudio/uni-app'
+import {
+  clearMoments, momentCount, storageInfo, releaseFullImages
+} from '../../services/moments'
+import { loadPersonaId, rotatePersonaId } from '../../domain/persona'
+import { clearAvatar } from '../../services/avatar'
+import { isVoiceOn, setVoiceOn, previewVoice } from '../../services/voice'
+import {
+  readPresenceCfg, writePresenceCfg, LEVEL_LIMIT, relationStage,
+  type PresenceLevel
+} from '../../services/presence'
+
+/** 主动行为的开关与打扰程度。轻打扰的前提是用户随时能关 */
+const presenceCfg = ref(readPresenceCfg())
+const presenceLevels: { id: PresenceLevel; name: string; desc: string }[] = [
+  { id: 'rare', name: '偶尔', desc: '久别才开口' },
+  { id: 'normal', name: '正常', desc: '日常问候' },
+  { id: 'clingy', name: '黏人', desc: '天天要你陪' }
+]
+/** 关系阶段：第几天、到哪一步了。要跟档案页用同一套（时间 ∩ 亲密度） */
+const relation = computed(() => relationStage(undefined, readIntimacyFor(activePetId())))
+
+/**
+ * 读某只猫的亲密度（与档案页、对话页同一套 key 规则）。
+ * 设置页只是展示关系阶段，不需要写，所以这里只读不写。
+ */
+function readIntimacyFor(petId: string | undefined): number {
+  if (!petId) return 0
+  try {
+    const store = (globalThis as any).localStorage
+    // legacy 猫用裸 key，其余带 id 后缀（与 index.vue 的 petKey 规则一致）
+    const raw = store && (store.getItem('cat_intimacy_v1_' + petId) ?? store.getItem('cat_intimacy_v1'))
+    const n = Number(raw)
+    if (Number.isFinite(n)) return Math.max(0, Math.min(100, n))
+  } catch { /* 隐私模式 */ }
+  return 0
+}
+/** 开关下方那行字要随档位变化，让用户知道选了会发生什么 */
+const activeLevelText = computed(() => {
+  const n = LEVEL_LIMIT[presenceCfg.value.level]
+  const scene = presenceCfg.value.level === 'rare' ? '只在久别重逢时开口'
+    : presenceCfg.value.level === 'clingy' ? '催你睡、也会要吃的'
+      : '久没来、饭点会问候'
+  return `${scene} · 每天最多 ${n} 次`
+})
+function toggleQuiet() {
+  presenceCfg.value = { ...presenceCfg.value, quiet: !presenceCfg.value.quiet }
+  writePresenceCfg(presenceCfg.value)
+}
+function onPresenceToggle(e: any) {
+  presenceCfg.value = { ...presenceCfg.value, enabled: !!e?.detail?.value }
+  writePresenceCfg(presenceCfg.value)
+}
+function setPresenceLevel(id: PresenceLevel) {
+  presenceCfg.value = { ...presenceCfg.value, level: id }
+  writePresenceCfg(presenceCfg.value)
+}
+import { VOICES, getVoiceId, setVoiceId, ttsBase, setTtsBase, ttsReady } from '../../services/tts'
+import {
+  listPets, addPet, renamePet, archivePet, activePetId, type Pet
+} from '../../services/store'
+import { rawGet as readStore, rawSet as writeStore } from '../../services/store'
+import { SUPPORT_EMAIL, APP_VERSION, APP_ICP } from '../../config/support'
+import {
+  backupStat, exportText, restoreFromText, saveToPhone, readFromPhone, pickFromPhone,
+  markManualBackup, requestTree, treeReady
+} from '../../services/backup'
+
+/* ===== 数据备份：本机自动快照 + 一段文本带走 ===== */
+const bkOpen = ref(false)
+/** 关于弹层：版本 + 数据承诺 */
+const aboutOpen = ref(false)
+/* ===== 让提醒准时响：品牌检测 + 三步引导 + 跳转 ===== */
+const oemOpen = ref(false)
+const batteryOk = ref(true)
+const oemStep = computed(() => OEM_STEPS[oemBrand()] || OEM_STEPS.other)
+function refreshBattery() {
+  const st = batteryState()
+  batteryOk.value = st === 'ignoring'
+}
+function openOem() {
+  refreshBattery()
+  oemOpen.value = true
+}
+function goAutoStart() {
+  // 逐级兜底在原生里做：品牌页 → 标准后台优化 action → 电池优化页 → 应用详情
+  openOemAutoStart()
+}
+function goBatteryOpt() { openBatteryOptimizations() }
+function recheckOem() {
+  refreshBattery()
+  showToast(batteryOk.value ? say('oem.stateOn') : say('oem.stateOff'))
+}
+onShow(() => { if (hasPowerBridge()) refreshBattery() })
+
+const oemDrag = useSheetDrag({ onDismiss: () => { oemOpen.value = false } })
+const aboutDrag = useSheetDrag({ onDismiss: () => { aboutOpen.value = false } })
+// 反馈弹层有 textarea：填了内容时拦下滑，避免一滑丢字（和提醒表单同一原则）
+const fbDrag = useSheetDrag({ onDismiss: () => { if (fbText.value) return false; closeFeedback() } })
+const bkDrag = useSheetDrag({ onDismiss: () => { bkOpen.value = false } })
+const apiGuideDrag = useSheetDrag({ onDismiss: () => { apiGuideOpen.value = false } })
+const sheetDrag = useSheetDrag({ onDismiss: closeSheet })
+const leaveDrag = useSheetDrag({ onDismiss: () => { leaveOpen.value = false } })
+const petsDrag = useSheetDrag({ onDismiss: () => { petsOpen.value = false } })
+
+const bkText = ref('')
+const bkTip = ref('')
+const bkCount = ref(0)
+const bkAt = ref(0)
+const bkManualAt = ref(0)
+const bkArchiveAt = ref(0)
+const bkNative = ref(false)
+/** 备份目录是否已授权。未授权时"上次备份/位置"都得改口径，否则会骗人 */
+const bkTreeReady = ref(false)
+const bkWhere = computed(() => bkTreeReady.value ? '文档/猫言猫语/' : '还没选位置，点一下选')
+
+function refreshBackup(): void {
+  try {
+    const s = backupStat()
+    bkCount.value = s.count
+    bkAt.value = s.at
+    bkManualAt.value = s.manualAt
+    bkArchiveAt.value = s.archiveAt
+    bkNative.value = s.native
+    bkTreeReady.value = treeReady()
+  } catch { /* 隐私模式读不到就算了 */ }
+}
+
+const bkTimeText = computed(() => {
+  // 这里显示"你上次主动备份"的时间，不显示自动落盘的时间：
+  // 自动备份每次聊天都跑，用它算出来永远是"刚刚"，既看不出问题，
+  // 也跟首页那条"七天没备份"的提醒对不上。
+  if (!bkTreeReady.value) return '还没选位置'
+  if (!bkManualAt.value) return '还没备份'
+  const d = new Date(bkManualAt.value)
+  const p = (n: number) => (n < 10 ? '0' + n : String(n))
+  return `${d.getMonth() + 1}月${d.getDate()}日 ${p(d.getHours())}:${p(d.getMinutes())}`
+})
+
+/** 自动备份（每次聊天后落盘）的最近时间，只用来告诉用户"自动那套还活着" */
+const bkAutoText = computed(() => {
+  if (!bkAt.value) return '还没跑过'
+  const d = new Date(bkAt.value)
+  const p = (n: number) => (n < 10 ? '0' + n : String(n))
+  return `${p(d.getHours())}:${p(d.getMinutes())}`
+})
+
+/** 最近一次周归档的时间，没有就直说，别拿"已开启"糊弄用户 */
+const bkArchiveText = computed(() => {
+  if (!bkArchiveAt.value) return '还没到一周'
+  const d = new Date(bkArchiveAt.value)
+  return `${d.getMonth() + 1}月${d.getDate()}日`
+})
+
+async function doBackupNow(): Promise<void> {
+  let r = saveToPhone()
+  // 第一次用、或重装后授权被收回：先让用户选一次备份位置，再写
+  if (!r.ok && r.needTree) {
+    const ok = await requestTree()
+    if (!ok) { showToast(say('toast.t127')); return }
+    r = saveToPhone()
+  }
+  if (!r.ok) {
+    bkTip.value = r.msg
+    bkOpen.value = true
+    showToast(r.msg)
+    return
+  }
+  refreshBackup()
+  showToast(say('toast.t114', [bkCount.value]))
+}
+
+function openBackup(): void {
+  bkTip.value = ''
+  refreshBackup()
+  bkOpen.value = true
+}
+
+/** 弹层里的「存到手机」：和设置页那个按钮同一个动作，只是不关弹层 */
+async function saveBackupFile(): Promise<void> {
+  bkTip.value = ''
+  await doBackupNow()
+}
+
+/**
+ * 分享备份文本。
+ *
+ * 走 text/plain：微信、QQ、备忘录、邮件都接得住。
+ * 不发 .json 文件是因为这套壳没有 FileProvider（无 gradle 依赖），
+ * SAF 的 content:// 交给微信不一定认；文本虽然长，但一定送得到。
+ */
+function shareBackup(): void {
+  const text = exportText()
+  if (!text) { showToast(say('toast.t132')); return }
+  const s = (globalThis as any).NativeShare
+  if (!s || typeof s.shareText !== 'function') {
+    showToast(say('toast.t131'))
+    return
+  }
+  let r = ''
+  try { r = String(s.shareText(text, t('settings.t157')) || '') } catch { r = '' }
+  if (r !== 'ok') showToast(say('toast.t132'))
+}
+
+async function copyBackup(): Promise<void> {
+  bkText.value = exportText()
+  const ok = await copyText(bkText.value)
+  if (ok) {
+    // 复制出去=用户手上真有一份了，七天提醒的计时从这里重新开始
+    markManualBackup()
+    refreshBackup()
+  }
+  bkTip.value = ok
+    ? '已复制 ' + bkText.value.length + ' 个字符，存进备忘录或发给自己'
+    : '复制失败 · 长按输入框全选后手动复制'
+}
+
+async function pullFromPhone(): Promise<void> {
+  // 这个按钮的语义就是"去文件里挑一份"，所以先开选择器：
+  // 直接读 MediaStore 只会读到当前这次安装自己写的那份（重装后往往还是空的），
+  // 真正要找回的是上一次安装留下的、只有用户点得开的那份。
+  bkTip.value = '正在打开文件选择器…'
+  let raw = await pickFromPhone()
+  if (!raw) raw = readFromPhone()
+  if (!raw) {
+    bkTip.value = '没读到备份。可以到「文档/猫言猫语」里看看那份 json 还在不在'
+    return
+  }
+  bkText.value = raw
+  bkTip.value = '已读入 ' + raw.length + ' 个字符，点「恢复这段」写进去'
+}
+
+async function restoreBackup(): Promise<void> {
+  const text = String(bkText.value || '').trim()
+  if (!text) { bkTip.value = '先把备份文本粘进上面的框'; return }
+  const ok = await dlg.value?.ask({
+    en: 'FROM BACKUP',
+    title: '恢复备份？',
+    content: '备份里的猫和聊天记录会盖掉现在的内容。',
+    confirmText: '恢复',
+    cancelText: '取消'
+  })
+  if (!ok) return
+  const r = restoreFromText(text)
+  if (!r.ok) { bkTip.value = r.msg; return }
+  saveToPhone(true)
+  bkTip.value = '已恢复 ' + r.count + ' 项，正在重开…'
+  setTimeout(() => { try { (globalThis as any).location?.reload() } catch { /* 忽略 */ } }, 900)
+}
+
+/* ===== 群成员：多猫共用一个聊天室，每只猫有自己的名字和性格 ===== */
+const petsOpen = ref(false)
+const cats = ref<Pet[]>([])
+const activeId = ref('')
+const newCatName = ref('')
+function refreshPets() {
+  cats.value = listPets()
+  activeId.value = activePetId()
+}
+function openPets() { refreshPets(); petsOpen.value = true }
+// 群聊里「当前猫」只决定档案页默认显示谁，不再切换对话流（所有人都在一个群里）
+function pickCat(id: string) {
+  // 改名入口：点非当前猫先改名，点当前猫只提示
+  const p = cats.value.find(x => x.id === id)
+  if (!p) return
+  if (id === activeId.value) { showToast(say('toast.t098')); return }
+  renamePet(id, p.name)
+  showToast(say('toast.t046'))
+}
+function addCat() {
+  const name = newCatName.value.trim()
+  if (!name) { showToast(say('toast.t008')); return }
+  addPet(name)
+  newCatName.value = ''
+  refreshPets()
+  showToast(say('toast.t115', [name]))
+}
+function archiveCurrent() {
+  if (cats.value.length <= 1) { showToast(say('toast.t076')); return }
+  const cur = cats.value.find(x => x.id === activeId.value)
+  archivePet(activeId.value)
+  refreshPets()
+  showToast(say('toast.t118', [cur ? cur.name : say('toast.t119')]))
+}
+
+/* ===== ① 对话引擎 ===== */
+import { loadEngine, saveEngine, type EngineId } from '../../services/ai-engine'
+import { isH5 } from '../../services/platform'
+
+const initialEngine = loadEngine()
+const engine = ref<EngineId>(initialEngine.engine)
+const apiKey = ref(initialEngine.apiKey)
+const cloudBase = ref(initialEngine.cloudBase)
+const cloudModel = ref(initialEngine.model)
+const allowCloudFallback = ref(initialEngine.allowCloudFallback)
+/** 进阶设置默认收起：默认版只给"本机模型"，不逼用户配 Key */
+const advanced = ref(initialEngine.engine === 'cloud' || initialEngine.engine === 'preset' || !!initialEngine.apiKey)
+
+/**
+ * 选择「云端 AI」要二次确认。
+ *
+ * 这是《个人信息保护法》要求的"单独同意"：默认不联网，一旦开启就是新的
+ * 数据外发场景，必须单独告知接收方、数据类型、是否出境，并取得明确同意，
+ * 不能混在通用隐私政策里一带而过。
+ */
+const CLOUD_ACK_KEY = 'cat_cloud_ack_v1'
+function cloudAcked(): boolean {
+  try { return localStorage.getItem(CLOUD_ACK_KEY) === '1' } catch { return false }
+}
+
+async function confirmCloudUse(onOk: () => void) {
+  if (cloudAcked()) { onOk(); return }
+  const host = (() => {
+    try { return new URL(cloudBase.value.trim() || 'https://api.openai.com/v1').host } catch { return '该服务商' }
+  })()
+  const abroad = /openai\.com|anthropic|googleapis/.test(host)
+  const detail = [
+    '开启后，你的对话文本会发送到 ' + host + ' 处理。',
+    abroad ? '该服务在境外，属于个人信息出境。' : '该服务在境内，由服务商按其隐私政策处理。',
+    '照片、视频、设备标识不会发送。随时可以关掉这个开关停止外发。'
+  ].join('\n')
+  const ok = await dlg.value?.ask({
+    en: 'CLOUD AI',
+    title: '要开启云端 AI 吗',
+    content: detail,
+    confirmText: '同意并开启',
+    cancelText: '先不开'
+  })
+  if (!ok) return
+  try { localStorage.setItem(CLOUD_ACK_KEY, '1') } catch { /* 隐私模式 */ }
+  onOk()
+}
+
+function applyEngine() {
+  saveEngine({
+    engine: engine.value,
+    apiKey: apiKey.value.trim(),
+    cloudBase: cloudBase.value.trim() || 'https://api.openai.com/v1',
+    model: cloudModel.value.trim() || 'gpt-4o-mini',
+    allowCloudFallback: allowCloudFallback.value
+  })
+}
+
+function saveEngineCfg() { applyEngine() }
+function chooseEngine(id: string) {
+  engine.value = id as EngineId
+  applyEngine()
+  refreshDeviceInfo()
+  if (id !== 'cloud') return
+  // 选了云端必须让他看到输入框，否则攻略教他"粘到设置页那两栏"却找不到那两栏
+  advanced.value = true
+  // 还没 Key：直接把攻略推到面前，省得盯着空输入框发呆。
+  // 只在本次进页面第一次弹，关掉再点不会反复糊脸。
+  // 注意这里**不弹同意**：选引擎不等于开始外发，同意在打开「用云端大脑」时取（见 toggleCloudBrain）
+  if (!apiKey.value.trim() && !guideShownForCloud) {
+    guideShownForCloud = true
+    openApiGuide()
+  }
+}
+function enableAdvanced() {
+  advanced.value = true
+}
+function disableAdvanced() {
+  advanced.value = false
+  // 收起重进阶时不能把用户留在"云端"却没有入口，退回本机模型
+  if (engine.value === 'cloud' || engine.value === 'preset') {
+    engine.value = 'local-device'
+    saveEngineCfg()
+  }
+}
+function toggleCloudFallback() {
+  allowCloudFallback.value = !allowCloudFallback.value
+  saveEngineCfg()
+  showToast(allowCloudFallback.value ? say('toast.t061') : say('toast.t018'))
+}
+
+/* ===== 云端连接：总开关 + 状态条 ===== */
+type ConnState = 'idle' | 'testing' | 'ok' | 'fail'
+const connState = ref<ConnState>('idle')
+const connMsg = ref('')
+const connDetail = ref('')
+/** 总开关 = 引擎是不是 cloud。用一个 computed 顶着，免得两处状态各说各话 */
+const cloudOn = computed(() => engine.value === 'cloud')
+
+const connTitle = computed(() => {
+  if (connState.value === 'testing') return '连接中…'
+  if (connState.value === 'ok') return '连接成功'
+  if (connState.value === 'fail') return '连接失败'
+  return '还没测过'
+})
+const connSub = computed(() => {
+  if (connState.value === 'ok') return connDetail.value
+  if (connState.value === 'fail') return connMsg.value
+  if (connState.value === 'testing') return '正在请求 ' + hostOf(cloudBase.value) + ' · 最多等 12 秒'
+  return apiKey.value.trim()
+    ? '点右边测一下 ' + hostOf(cloudBase.value)
+    : '先填 Key · 没有 Key 测不了'
+})
+const connAct = computed(() => (connState.value === 'idle' ? '测一下' : '重测'))
+
+/** 补协议、去尾斜杠：用户常把 https:// 漏掉，或者从文档里带着 / 一起粘进来 */
+function normalizeBase(b: string): string {
+  let s = (b || '').trim().replace(/\/+$/, '')
+  if (!s) s = 'https://api.openai.com/v1'
+  if (!/^https?:\/\//i.test(s)) s = 'https://' + s
+  return s
+}
+function hostOf(b: string): string {
+  try { return normalizeBase(b).replace(/^https?:\/\//, '').split('/')[0] || '这个地址' } catch { return '这个地址' }
+}
+
+let connAbort: AbortController | null = null
+let connSeq = 0
+
+/**
+ * 用一次 max_tokens=1 的最小对话确认"这个名字真能用"。
+ * 存在的意义只有一个：/models 列表里没有，不代表不能用——
+ * DeepSeek 的 deepseek-chat 就是老别名，列表里只给 deepseek-flash / deepseek-v4-pro，
+ * 真发一句它照样答。拿列表当唯一证据会给出假警报。
+ */
+async function probeChat(base: string, key: string, model: string, signal: AbortSignal): Promise<'ok' | 'nomodel' | 'auth' | number> {
+  try {
+    const r = await fetch(base + '/chat/completions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key },
+      body: JSON.stringify({ model, messages: [{ role: 'user', content: 'hi' }], max_tokens: 1 }),
+      signal
+    })
+    if (r.ok) return 'ok'
+    if (r.status === 401 || r.status === 403) return 'auth'
+    if (r.status === 404 || r.status === 400) return 'nomodel'
+    return r.status
+  } catch { return 'nomodel' }
+}
+
+/**
+ * 真的发一次请求，而不是"看起来在测"。
+ *
+ * 先打 GET /models：不计费、不产生聊天记录，Key 对就 200。
+ * 有些兼容端点不给 /models（404/405），或者列表里没有用户填的模型名，
+ * 这时退一步发一次最小对话——花几十个 token 换一个确定的答案，
+ * 比让用户对着一个"可能通可能不通"的条子猜要好。
+ */
+async function testCloud() {
+  if (connState.value === 'testing') return
+  const key = apiKey.value.trim()
+  const base = normalizeBase(cloudBase.value)
+  const model = cloudModel.value.trim() || 'gpt-4o-mini'
+  if (!key) {
+    connState.value = 'fail'
+    connMsg.value = '还没填 Key · 上面点「不会填？看攻略」拿一个'
+    return
+  }
+  if (connAbort) { try { connAbort.abort() } catch { /* 忽略 */ } }
+  const ctrl = new AbortController()
+  connAbort = ctrl
+  const seq = ++connSeq
+  const timer = setTimeout(() => { try { ctrl.abort() } catch { /* 忽略 */ } }, 12000)
+
+  connState.value = 'testing'
+  connMsg.value = ''
+  connDetail.value = ''
+
+  const done = (s: ConnState, detail: string) => {
+    // 12 秒里连点几次时，只认最后一次的结果
+    if (seq !== connSeq) return
+    clearTimeout(timer)
+    connState.value = s
+    if (s === 'ok') connDetail.value = detail
+    else connMsg.value = detail
+  }
+
+  try {
+    const resp = await fetch(base + '/models', {
+      method: 'GET',
+      headers: { Authorization: 'Bearer ' + key },
+      signal: ctrl.signal
+    })
+    if (resp.status === 401 || resp.status === 403) {
+      done('fail', 'Key 不对或已过期（' + resp.status + '）· 去官网重新复制一次')
+      return
+    }
+    if (resp.ok) {
+      let ids: string[] = []
+      try {
+        const d = await resp.json()
+        ids = Array.isArray(d?.data) ? d.data.map((x: any) => String(x?.id || '')) : []
+      } catch { /* 有些端点返回空体，也算通 */ }
+      if (!ids.length || ids.includes(model)) {
+        done('ok', model + ' 可用')
+        return
+      }
+      // 名字不在列表里：先当成别名，实测一次再下结论
+      const p = await probeChat(base, key, model, ctrl.signal)
+      if (p === 'ok') { done('ok', model + ' 可用'); return }
+      if (p === 'auth') { done('fail', 'Key 不对或没有权限 · 去官网重新复制'); return }
+      if (p === 'nomodel') {
+        done('fail', '这个地址没有「' + model + '」· 列表里有 ' + ids.slice(0, 2).join(' / '))
+        return
+      }
+      done('fail', '对方返回 HTTP ' + p + ' · 稍后再试')
+      return
+    }
+    if (resp.status === 404 || resp.status === 405) {
+      // 不提供 /models 的端点：同样用一次最小对话确认
+      const p = await probeChat(base, key, model, ctrl.signal)
+      if (p === 'ok') { done('ok', model + ' 可用'); return }
+      if (p === 'auth') { done('fail', 'Key 不对或没有权限 · 去官网重新复制'); return }
+      if (p === 'nomodel') { done('fail', '没有这个模型「' + model + '」· 检查第三栏'); return }
+      done('fail', '对方返回 HTTP ' + p + ' · 稍后再试')
+      return
+    }
+    if (resp.status === 429) { done('fail', '被限流了（429）· 等一下再测'); return }
+    if (resp.status >= 500) { done('fail', '对方服务器出错（' + resp.status + '）· 不是你的问题'); return }
+    done('fail', '对方返回 HTTP ' + resp.status + ' · 检查地址与 Key')
+  } catch (e: any) {
+    clearTimeout(timer)
+    const aborted = e && (e.name === 'AbortError' || String(e).indexOf('abort') >= 0)
+    done('fail', aborted
+      ? '超时了（12 秒）· 检查网络'
+      : '连不上 ' + hostOf(base) + ' · 地址写错，或该接口不允许网页直连')
+  }
+}
+
+function onCfgBlur() {
+  saveEngineCfg()
+  // 改完地址/模型顺手重测：用户改它就是为了"让它通"
+  if (apiKey.value.trim()) void testCloud()
+  else { connState.value = 'idle' }
+}
+
+function toggleCloudBrain() {
+  if (cloudOn.value) {
+    engine.value = 'local-device'
+    saveEngineCfg()
+    connState.value = 'idle'
+    showToast(say('toast.t034'))
+    return
+  }
+  if (!apiKey.value.trim()) {
+    showToast(say('toast.t009'))
+    return
+  }
+  // 这一次点击才是真正的"开始外发"，单独同意就挂在这儿：
+  // 挂在前面的"选引擎"上是错的——选了引擎但开关没开，一个字节都没出去，
+  // 那时候弹同意反而像在吓人。
+  confirmCloudUse(() => {
+    engine.value = 'cloud'
+    saveEngineCfg()
+    showToast(say('toast.t040'))
+    void testCloud()
+  })
+}
+
+/* ===== 接 API 教学 ===== */
+const apiGuideOpen = ref(false)
+/** 本次进页面是否已经因为"选云端没 Key"弹过一次 */
+let guideShownForCloud = false
+/** 弹层内的行内反馈：不依赖 toast，弹层开着也一定看得见 */
+const guideTip = ref('')
+
+function openApiGuide() {
+  guideTip.value = ''
+  apiGuideOpen.value = true
+}
+
+/**
+ * 常见的 OpenAI 兼容服务商。
+ * 只填地址和模型名，不碰 Key——Key 必须用户自己去官网领，
+ * 我们不代注册、不代传，也不做任何账号跳转（WebView 里跳外部链接会白屏）。
+ */
+const API_PROVIDERS = [
+  { id: 'deepseek', name: 'DeepSeek', base: 'https://api.deepseek.com/v1', model: 'deepseek-chat', site: 'https://platform.deepseek.com' },
+  { id: 'qwen', name: '通义千问', base: 'https://dashscope.aliyuncs.com/compatible-mode/v1', model: 'qwen-plus', site: 'https://bailian.console.aliyun.com' },
+  { id: 'kimi', name: 'Kimi', base: 'https://api.moonshot.cn/v1', model: 'moonshot-v1-8k', site: 'https://platform.moonshot.cn' },
+  { id: 'openai', name: 'OpenAI', base: 'https://api.openai.com/v1', model: 'gpt-4o-mini', site: 'https://platform.openai.com' }
+]
+
+function applyProvider(p: typeof API_PROVIDERS[number]) {
+  cloudBase.value = p.base
+  cloudModel.value = p.model
+  saveEngineCfg()
+  guideTip.value = '✓ 地址和模型已填好，把 ' + p.name + ' 的 Key 粘进设置页那两栏'
+  showToast(say('toast.t116', [p.name]))
+}
+
+/** 官网只复制不跳：壳里没有系统浏览器接手，location.href 会把页面顶白 */
+async function copyProviderSite(p: typeof API_PROVIDERS[number]) {
+  const ok = await copyText(p.site)
+  guideTip.value = ok
+    ? '✓ 官网地址已复制：' + p.site
+    : '复制失败 · 可长按选中：' + p.site
+  showToast(ok ? say('toast.t032') : say('toast.t025'))
+}
+
+/* ===== 端侧模型状态 ===== */
+import {
+  getDeviceModelState, checkDeviceSupport, hasNativeRuntime, isModelLoaded, isDeviceWoken,
+  downloadModel, loadDeviceModel, findInstalledModel, BUNDLED_MODEL_FLAG, DEVICE_MODEL
+} from '../../services/device-llm'
+
+/** 设备上已经放好模型时，状态直接算"就绪"，不用再走一遍 1GB 下载 */
+let installedProbe = ''
+try { installedProbe = findInstalledModel() } catch { installedProbe = '' }
+
+/** localStorage 不是响应式的，靠这个 tick 手动触发重算（准备/加载时轮询刷新进度） */
+const deviceTick = ref(0)
+
+const deviceInfo = computed(() => {
+  void deviceTick.value
+  // 每次重算都实地问一次原生层：准备完成后能从 '@asset' 变成真实路径，界面才跟得上
+  let probe = installedProbe
+  try { probe = findInstalledModel() } catch { /* 保持旧值 */ }
+  const bundled = probe === BUNDLED_MODEL_FLAG
+
+  let st: any = getDeviceModelState()
+  // 进程重启后原生内存里其实没有模型，localStorage 里的 "loaded" 不可信
+  if (st.state === 'loaded' && !isModelLoaded()) {
+    st = { state: 'ready', path: st.path, progress: 100 }
+  }
+  // 有可用文件就至少是"就绪"；正在准备/加载/已加载时以真实状态为准
+  if (probe && st.state !== 'preparing' && st.state !== 'loading'
+      && st.state !== 'loaded' && st.state !== 'unsupported') {
+    st = { state: 'ready', path: bundled ? BUNDLED_MODEL_FLAG : probe, progress: 100 }
+  }
+
+  // "文件已内置"和"模型已唤醒"是两回事：进程重启后文件还在，但原生内存里没有。
+  // 用原生真实状态分开表述，别再说一句"已就绪"却配一个"立即加载"按钮。
+  const woken = isDeviceWoken()
+  const labels: Record<string, string> = {
+    not_downloaded: '未配置', downloading: '准备中', preparing: '准备中',
+    ready: bundled ? '已内置 · 未唤醒' : '已就绪 · 未唤醒',
+    loading: '唤醒中', loaded: woken ? '已唤醒' : '已就绪 · 未唤醒',
+    unsupported: '设备不支持', error: '不可用'
+  }
+  let detail = ''
+  if (st.state === 'not_downloaded') detail = ''
+  else if (st.state === 'downloading') detail = '请保持 App 在前台'
+  else if (st.state === 'preparing') detail = '内置模型解压到手机，约 10-30 秒，只需一次'
+  else if (st.state === 'ready') detail = bundled
+    ? '模型已随安装包装好 · 首次对话时唤醒，全程离线'
+    : '已存到手机 · 首次对话时唤醒，全程离线'
+  else if (st.state === 'loading') detail = '正在唤醒到本地推理引擎，首次约 10-30 秒'
+  else if (st.state === 'loaded') detail = woken
+    ? '已唤醒，聊天直接离线生成'
+    : '已就绪 · 下次对话时自动唤醒，全程离线'
+  else if (st.state === 'unsupported') detail = st.reason || '设备不满足要求'
+  else if (st.state === 'error') detail = st.error || '端侧模型出错，先用本机台词'
+  return {
+    state: st.state,
+    stateLabel: labels[st.state] || st.state,
+    detail,
+    progress: st.progress || 0,
+    bundled,
+    woken
+  }
+})
+function refreshDeviceInfo() { deviceTick.value++ }
+/** 打包时是否带上了 DeviceLLM 原生插件；没有就不显示"下载模型"，免得点了必然失败 */
+const hasNative = hasNativeRuntime()
+
+async function downloadDeviceModel() {
+  if (!hasNativeRuntime()) {
+    showToast(say('toast.t057'))
+    return
+  }
+  const unsupported = checkDeviceSupport()
+  if (unsupported) { showToast(unsupported); return }
+  showToast(say('toast.t048'))
+  const st = await downloadModel()
+  showToast(st.state === 'ready' ? say('toast.t062') : say('toast.t001'))
+}
+
+async function tryLoadDevice() {
+  const first = deviceInfo.value.bundled
+  showToast(first ? say('toast.t063') : say('toast.t015'))
+  // 准备/加载都在原生线程跑，靠轮询把进度刷到界面上
+  const timer = setInterval(refreshDeviceInfo, 400)
+  try {
+    await loadDeviceModel()
+    showToast(say('toast.t074'))
+  } catch {
+    showToast(say('toast.t016'))
+  } finally {
+    clearInterval(timer)
+    refreshDeviceInfo()
+  }
+}
+// 「AI 深度对话」(local-device) 已下线：端侧 0.6B 跑不动完整 prompt，
+// 实测只会回「哼。」「然后。」，延迟 1.2-3.3 秒。要更聪明就用云端。
+const ALL_ENGINES = [
+  { id: 'preset', name: '秒回', desc: '台词立刻回 · 模型可选补话 · 离线可用', icon: '⚡', tone: 'amber', recommend: true },
+  { id: 'cloud', name: '云端大模型', desc: '你填的 API · 效果最好 · 费用付给模型厂商', icon: '☁️', tone: 'pink', recommend: false },
+  { id: 'local', name: '开发机小模型 Qwen3', desc: '仅 H5 预览可用 · 连 localhost:8788', icon: '🧠', tone: 'amber', recommend: false }
+]
+// 默认只露出"本机"；云端/纯预设藏在进阶里，避免用户以为不填 Key 就不能用。
+// 开发机小模型只在 H5 有地址可连，放给真机用户点，点了一定失败。
+const engines = computed(() => ALL_ENGINES.filter(e => {
+  // 开发机小模型只在浏览器预览里有用；WebView 壳（真机/模拟器）里连不到 localhost，
+  // 平铺给用户只会让人误以为要自己去连 8788 —— 收到「进阶」里，默认不露。
+  if (e.id === 'local') return isH5() && !isEmbeddedWebView() && advanced.value
+  if (e.id === 'cloud' || e.id === 'preset') return advanced.value
+  return true
+}))
+
+/* ===== 本地存储小工具（与档案页同一套 localStorage） ===== */
+
+/* ===== ③ 通知与隐私 ===== */
+const voiceOn = ref(isVoiceOn())
+function toggleVoice() {
+  voiceOn.value = !voiceOn.value
+  setVoiceOn(voiceOn.value)
+  showToast(voiceOn.value ? say('toast.t072') : say('toast.t104'))
+}
+
+/* ===== 音色 ===== */
+const voices = VOICES
+const voiceId = ref(getVoiceId(loadPersonaId()))
+const ttsDown = ref(false)
+/** 系统朗读是否可用：可用时不必把「没连服务」当故障报 */
+const nativeVoice = hasNativeVoice()
+const ttsBaseUrl = ref(ttsBase())
+const curVoice = computed(() => VOICES.find(v => v.id === voiceId.value) || VOICES[0])
+
+/**
+ * 折叠状态。
+ *
+ * 设置页原来 5 屏，用户得从上拉到下。量出来的原因不是卡片多，是两张卡太长：
+ * 对话引擎 1193px（含模型状态、按钮、四段说明）、通知与隐私 901px
+ * （声音网格 + 三个开关 + 我的猫 + 两份法律文本 + 清空数据）。
+ *
+ * 这两块都是"配好一次就不动"的东西，没理由默认铺开。
+ * 折叠后首屏能看到全部区块标题。
+ */
+const engineOpen = ref(false)
+const voiceOpen = ref(false)
+const curEngineName = computed(() => {
+  const e = engines.value.find(x => x.id === engine.value)
+  return e ? e.name : '本机台词'
+})
+const engineHint = computed(() => {
+  localeNow.value // 建立语言依赖，否则切语言不会重算
+  if (engine.value === 'cloud') return t('settings.hintCloud')
+  if (engine.value === 'local-device') return t('settings.hintLocal')
+  return t('settings.hintPreset')
+})
+const voiceHint = computed(() => {
+  localeNow.value
+  if (ttsDown.value) return t('settings.voiceOffline')
+  return voiceOn.value ? t('settings.voiceTap') : t('settings.voiceMute')
+})
+
+/** 固定一句试听词：每次一样才听得出音色差别，别用随机台词 */
+const TRIAL_LINE = '就这？本喵三天没吃饭都比你精神。'
+
+async function pickVoice(id: string) {
+  voiceId.value = id
+  setVoiceId(id)
+  const ok = await previewVoice(TRIAL_LINE, id)
+  ttsDown.value = !ok
+  if (!ok) showToast(say('toast.t070'))
+  else if (!voiceOn.value) showToast(say('toast.t047'))
+}
+
+async function probeTts() {
+  ttsDown.value = !(await ttsReady())
+}
+
+/** 真机上 localhost 不通，要能改成局域网/公网地址 */
+async function editTtsBase() {
+  const v = await dlg.value?.prompt({
+    en: 'TTS ENDPOINT',
+    title: t('settings.t132'),
+    value: ttsBaseUrl.value,
+    placeholder: 'http://192.168.1.2:8000',
+    confirmText: t('common.save')
+  })
+  if (v == null) return
+  setTtsBase(String(v).trim())
+  ttsBaseUrl.value = ttsBase()
+  probeTts()
+}
+const ECHO_NOTIFY_KEY = 'cat_echo_notify_v1'
+function readEchoNotify(): boolean {
+  const raw = readStore(ECHO_NOTIFY_KEY)
+  return raw == null ? true : raw === 'true'
+}
+const notifyEnabled = ref(readEchoNotify())
+function toggleNotify() {
+  notifyEnabled.value = !notifyEnabled.value
+  writeStore(ECHO_NOTIFY_KEY, String(notifyEnabled.value))
+  showToast(notifyEnabled.value ? say('toast.t087') : say('toast.t086'))
+}
+
+/** 换一只猫：只换人格 id，记忆/照片/提醒都不动。原来藏在"连点猫头 5 次"里，会误触 */
+function changeCat() {
+  rotatePersonaId(loadPersonaId())
+  showToast(say('toast.t054'))
+}
+
+/* ===== ④ 合规说明 ===== */
+/* 付费下载版：上架时一次买断，应用内不设会员、不设解锁、不弹价格。
+   旧版本存在本地的 cat_unlocked_v1 只参与「清空本地数据」，不再控制任何功能。 */
+
+/* 清空时唯一保留的两项：
+     cat_locale_v1  —— 用户选的语言，清完还按他选的显示，否则像被重置了
+     cat_consent_v1 —— 隐私同意的留证，合规上需要保留"用户同意过"这件事
+   其余 cat_ 前缀一律清掉。
+   为什么用黑名单而不是白名单：多猫迁移把主数据搬到了 cat_xxx_v2，
+   白名单还停在 v1，结果"清空"只清掉了没人读的旧副本——这是 1.0.1 的真问题。
+   黑名单以后新增任何键都不用回来改。 */
+const KEEP_KEYS = new Set(['cat_locale_v1', 'cat_consent_v1'])
+
+async function clearLocalData() {
+  // 头像图片不在 localStorage 里（是 _doc 下的文件），得先按猫删掉再清存储，
+  // 否则清完存储那些文件就成了用户看不见、也删不掉的孤儿
+  try { listPets(true).forEach(p => clearAvatar(p.id)) } catch { /* 忽略 */ }
+
+  try {
+    const store = (globalThis as any).localStorage
+    if (store) {
+      const doomed: string[] = []
+      for (let i = 0; i < store.length; i++) {
+        const k = store.key(i)
+        if (!k || k.indexOf('cat_') !== 0) continue
+        if (KEEP_KEYS.has(k)) continue
+        doomed.push(k)
+      }
+      doomed.forEach(k => store.removeItem(k))
+    }
+  } catch { /* 隐私模式忽略 */ }
+
+  // 文档目录里的备份文件必须一起删。
+  // 只清 localStorage 的话，用户点完"清空"再卸载重装，点「从手机文件找回」
+  // 就能把刚删掉的数据原样捞回来——"删了"就成了空话。
+  let files = 0
+  try {
+    const nb = (globalThis as any).NativeBackup
+    if (nb && typeof nb.clearAll === 'function') files = Number(nb.clearAll()) || 0
+  } catch { /* 没有桥、或本来就没有文件，都不影响主流程 */ }
+
+  await clearMoments()
+  // 给自动备份留个"刚清空"的标记：否则 reload 后重建默认猫，立刻又写回一份空备份，
+  // 用户会以为"彻底清除"没生效（实测就是这么发生的）
+  try { (globalThis as any).localStorage?.setItem('cat_cleared_at', String(Date.now())) } catch { /* 忽略 */ }
+  notifyEnabled.value = true
+  closeSheet()
+  showToast(say(files > 0 ? 'toast.t124' : 'toast.t043'))
+  // 各页面的数据是 onShow 时读的快照，不重载会一直显示旧内容。
+  // 等提示露个脸再刷，别让用户点完什么都没看见就白屏一下。
+  setTimeout(() => {
+    try { (globalThis as any).location.reload() } catch { /* 忽略 */ }
+  }, 620)
+}
+
+/* ===== 卸载前处理 =====
+   Android 和 iOS 都没有"即将卸载"的回调，系统不给 App 插话的机会。
+   所以能做的只有一件：在用户点卸载之前，把三个选择摆到面前，
+   并明确告诉他"卸载不会删除文档目录里的备份"——这句是整件事的核心。 */
+const leaveOpen = ref(false)
+
+function openLeave() { leaveOpen.value = true }
+
+/** 留一份备份：立刻写一份到授权目录（没授权会先弹选择器） */
+async function leaveKeepBackup() {
+  leaveOpen.value = false
+  await doBackupNow()
+}
+
+/** 彻底清除：二次确认后走 clearLocalData —— 它已经包含"删文档目录备份"这一步 */
+async function leaveWipe() {
+  leaveOpen.value = false
+  const ok = await dlg.value?.ask({
+    en: 'WIPE',
+    title: t('settings.t148'),
+    content: t('settings.t149'),
+    confirmText: t('settings.t150'),
+    cancelText: t('common.cancel')
+  })
+  if (!ok) return
+  await clearLocalData()
+}
+
+/** 去系统卸载确认框；没有桥（H5 预览）时如实说明 */
+function leaveUninstall() {
+  leaveOpen.value = false
+  const app = (globalThis as any).NativeApp
+  if (app && typeof app.uninstallSelf === 'function') {
+    let ok = false
+    try { ok = !!app.uninstallSelf() } catch { ok = false }
+    if (!ok) showToast(say('toast.t125'))
+  } else {
+    showToast(say('toast.t125'))
+  }
+}
+
+/* ===== 页面内玻璃弹层（不用系统弹窗） ===== */
+type SheetKind = 'compliance' | 'clear'
+type SheetData = { kind: SheetKind; en: string; title: string; body: string; lines?: string[]; primary: string }
+/* 弹层文案存语言键：这一层是 script 数据，切语言时不会自动重绘，
+   所以在 openSheet() 里按当前语言展开一次 */
+type SheetDef = { en: string; tk: string; bk: string; lks?: string[]; pk: string }
+const SHEETS: Record<SheetKind, SheetDef> = {
+  compliance: {
+    en: 'NOTICE', tk: 'settings.t123', bk: 'settings.t124',
+    lks: ['settings.t125', 'settings.t126', 'settings.t127', 'settings.t128'],
+    pk: 'settings.t129'
+  },
+  clear: {
+    en: 'RESET', tk: 'settings.t130', bk: 'settings.t122',
+    pk: 'settings.t131'
+  }
+}
+const sheet = ref<SheetData | null>(null)
+function openSheet(kind: SheetKind) {
+  const d: SheetDef = SHEETS[kind]
+  sheet.value = {
+    kind, en: d.en,
+    title: t(d.tk), body: t(d.bk), primary: t(d.pk),
+    ...(d.lks ? { lines: d.lks.map(k => t(k)) } : {})
+  }
+}
+function closeSheet() { sheet.value = null }
+/** 法律文本走独立页：审核要求可独立访问，弹层放不下也复制不了 */
+function goLegal(type: 'privacy' | 'terms') {
+  uni.navigateTo({ url: '/pages/legal/legal?type=' + type })
+}
+function goLicenses() {
+  uni.navigateTo({ url: '/pages/licenses/licenses' })
+}
+function onSheetPrimary() {
+  const kind = sheet.value?.kind
+  if (kind === 'clear') { clearLocalData(); return }
+  closeSheet()
+}
+
+/* ===== 存储管理：完全不限制条数，只让用户看见占用、自己决定删什么 ===== */
+const momentN = ref(0)
+const storageBytes = ref(0)
+const storageText = computed(() => {
+  const b = storageBytes.value
+  if (!b) return '0 MB'
+  return b >= 1024 * 1024 ? (b / 1024 / 1024).toFixed(1) + ' MB' : Math.ceil(b / 1024) + ' KB'
+})
+async function refreshStorage() {
+  momentN.value = momentCount()
+  storageBytes.value = (await storageInfo()).bytes
+}
+/** 微信式：删原图、留缩略图，卡片还能看。H5 端不支持（原图和缩略图同一条记录），如实说明 */
+async function onReleaseFull() {
+  if (isH5()) { showToast(say('toast.t075')); return }
+  const freed = await releaseFullImages()
+  await refreshStorage()
+  showToast(freed ? say('toast.t117', [storageText.value]) : say('toast.t067'))
+}
+
+/* ===== ⑤ 反馈：邮箱直连作者 =====
+   不做表单提交（没有后端，也不该为一句意见要求联网），
+   统一走「复制正文 + 拉起邮件 App」，微信里打不开也有剪贴板兜底。 */
+const fbOpen = ref(false)
+const fbText = ref('')
+
+function openFeedback() {
+  if (!SUPPORT_EMAIL) { showToast(say('toast.t003')); return }
+  fbOpen.value = true
+}
+function closeFeedback() {
+  fbOpen.value = false
+}
+
+/** 正文带版本与设备，作者不用追问「你哪台机器」 */
+function feedbackBody() {
+  let device = ''
+  try {
+    const info = uni.getSystemInfoSync() as any
+    device = [info.platform, info.system, info.model].filter(Boolean).join(' · ')
+  } catch { /* 取不到就不带，不影响发送 */ }
+  const text = fbText.value.trim()
+  // 正文里附带收件地址：粘到邮件里不用再回来抄一遍
+  return [
+    text || '（在这儿写你想说的）',
+    '',
+    '——',
+    t('settings.t108', [APP_VERSION]) + (device ? ' · ' + device : ''),
+    '发到：' + SUPPORT_EMAIL
+  ].join('\n')
+}
+
+/**
+ * 自己写剪贴板，不走 uni.setClipboardData。
+ *
+ * uni 的 H5 实现会在复制后自己弹一个英文「Content copied」，
+ * 和页面里的中文提示叠在一起，两条同时出现很难看。
+ * 而且 http://app.local 不是安全上下文，navigator.clipboard 用不了，
+ * 得退到 textarea + execCommand 这条老路。
+ */
+function legacyCopy(data: string): boolean {
+  try {
+    const doc: any = (globalThis as any).document
+    const win: any = globalThis
+    if (!doc) return false
+    const ta = doc.createElement('textarea')
+    ta.value = data
+    ta.setAttribute('readonly', '')
+    // 不能扔到视口外、也不能真透明：WebView 会认定"没选中东西"而拒绝复制。
+    // 贴在左上角 1px 大小、几乎透明，才能被 execCommand 认下来。
+    ta.style.cssText =
+      'position:fixed;top:0;left:0;width:1px;height:1px;padding:0;border:0;' +
+      'outline:none;box-shadow:none;background:transparent;opacity:0.01;font-size:16px;'
+    doc.body.appendChild(ta)
+    if (typeof ta.focus === 'function') ta.focus()
+    ta.select()
+    try { ta.setSelectionRange(0, data.length) } catch { /* 部分内核不支持 */ }
+    const ok = doc.execCommand('copy')
+    doc.body.removeChild(ta)
+    if (ok && typeof win.getSelection === 'function') {
+      try { win.getSelection()?.removeAllRanges() } catch { /* 忽略 */ }
+    }
+    return ok
+  } catch { return false }
+}
+
+function copyText(data: string): Promise<boolean> {
+  return new Promise(resolve => {
+    // 原生端有真剪贴板，交给 uni 就好（showToast:false 关掉它自带的那条）
+    if (!isH5()) {
+      uni.setClipboardData({
+        data,
+        showToast: false,
+        success: () => resolve(true),
+        fail: () => resolve(false)
+      } as any)
+      return
+    }
+    try {
+      const nav: any = (globalThis as any).navigator
+      if (nav?.clipboard?.writeText && (globalThis as any).isSecureContext) {
+        nav.clipboard.writeText(data)
+          .then(() => resolve(true))
+          .catch(() => resolve(legacyCopy(data)))
+        return
+      }
+    } catch { /* 落到 legacy */ }
+    resolve(legacyCopy(data))
+  })
+}
+
+async function copyEmail() {
+  if (!SUPPORT_EMAIL) { showToast(say('toast.t003')); return }
+  const ok = await copyText(SUPPORT_EMAIL)
+  showToast(ok ? say('toast.t120', [SUPPORT_EMAIL]) : say('toast.t026'))
+}
+
+/**
+ * 只复制，不在页面里跳 mailto。
+ *
+ * WebView 里 location.href = 'mailto:…' 没有系统接手，表现为整页变白，
+ * 且回不来——壳里、App-Plus 里都是这个结果。真正的浏览器才会拉起邮件客户端，
+ * 所以只在非 WebView 环境下顺手跳一下，其余一律靠剪贴板。
+ */
+function isEmbeddedWebView() {
+  const ua = String((globalThis as any).navigator?.userAgent || '')
+  return /; wv\)/.test(ua)
+}
+
+async function sendFeedback() {
+  if (!SUPPORT_EMAIL) { showToast(say('toast.t003')); return }
+  const body = feedbackBody()
+  const ok = await copyText(body)
+  if (isH5() && !isEmbeddedWebView()) {
+    try {
+      (globalThis as any).location.href =
+        'mailto:' + SUPPORT_EMAIL +
+        '?subject=' + encodeURIComponent(t('settings.t133')) +
+        '&body=' + encodeURIComponent(body)
+    } catch { /* 拉不起来就只靠剪贴板 */ }
+  }
+  showToast(ok ? say('toast.t037') : say('toast.t026'))
+  fbOpen.value = false
+  fbText.value = ''
+}
+
+/* ===== toast ===== */
+
+/* ===== 语言 =====
+ * 只有两档，用滚轮就地选，不另开子页面。
+ *
+ * localeNow 是给「script 里算出来的文案」用的响应式锚点：
+ * 模板里的 $t() 会自动跟随 locale 重绘，但 computed 里调 t() 不会，
+ * 必须显式引用 localeNow 才能建立依赖。以后把各页文案搬进语言包时，
+ * 那些 computed 都要看一眼有没有漏了它。
+ */
+const langOpen = ref(false)
+const localeNow = ref<LocaleId>(currentLocale())
+const langItems = LOCALES.map(l => l.name)
+const localeName = computed(
+  () => LOCALES.find(l => l.id === localeNow.value)?.name || '简体中文'
+)
+
+function onLangConfirm(v: string) {
+  langOpen.value = false
+  const hit = LOCALES.find(l => l.name === v)
+  if (!hit || hit.id === localeNow.value) return
+  setLocale(hit.id)
+  localeNow.value = hit.id
+  // 给一句确认：语言这种东西切完没有明显反馈，用户会怀疑没生效
+  showToast(t('lang.switched', [hit.name]))
+}
+/** 页面内唯一的确认/输入弹窗实例，见 AppDialog */
+const dlg = ref<InstanceType<typeof AppDialog> | null>(null)
+const { text: toastText, show: showToast } = useToast(2000)
+
+onLoad(() => {
+  uni.setNavigationBarColor({ frontColor: '#000000', backgroundColor: '#f3eee4' })
+})
+/** 滚动定位：从对话页的"备份过期"条跳过来时，直接落在备份卡上 */
+const scrollInto = ref('')
+const BK_FOCUS = 'cat_bk_focus_v1'
+
+/** 吸顶导航：8 个区块的锚点。顺序与页面一致，用户点哪跳哪 */
+// 用 key 而不是中文：chip 文字要随语言切换，常量数组不会自己重算，
+// 所以模板里必须走 $t(n.key)
+const NAVS = [
+  { id: 'card-engine', key: 'settings.navEngine' },
+  { id: 'card-voice', key: 'settings.navVoice' },
+  { id: 'card-cats', key: 'settings.navCats' },
+  { id: 'card-notice', key: 'settings.navNotice' },
+  { id: 'card-storage', key: 'settings.navStorage' },
+  { id: 'card-backup', key: 'settings.navBackup' },
+  { id: 'card-feedback', key: 'settings.navFeedback' },
+  { id: 'card-about', key: 'settings.navAbout' }
+]
+const activeNav = ref('')
+function jumpTo(id: string) {
+  // 点谁亮一下：告诉用户"跳到这儿了"，滚动到位后自己退掉
+  activeNav.value = id
+  setTimeout(() => { if (activeNav.value === id) activeNav.value = '' }, 900)
+  // 先清空再赋 id：同一个值重复赋值不会触发滚动，连点第二次就失效（踩过）
+  scrollInto.value = ''
+  nextTick(() => { scrollInto.value = id })
+}
+
+onShow(() => {
+  // 导航栏标题 / tabBar 文字来自静态配置，按当前语言重设一遍
+  applyChrome()
+  probeTts(); void refreshStorage(); refreshBackup()
+  // 一进来就先看一眼通没通：只在「进阶展开 + 有 Key + 还没测过」时自动测，
+  // 免得用户以为配好了，其实是 Key 填错了。测过就保留结果，不反复打扰。
+  if (advanced.value && apiKey.value.trim() && connState.value === 'idle') void testCloud()
+  try {
+    if (localStorage.getItem(BK_FOCUS)) {
+      localStorage.removeItem(BK_FOCUS)
+      // 先清空再赋 id：同一个值重复赋值不会触发滚动，第二次就失效了
+      scrollInto.value = ''
+      nextTick(() => { scrollInto.value = 'card-backup' })
+    }
+  } catch { /* 忽略 */ }
+})
+</script>
+
+<style scoped>
+/* ============ 纸张舞台 ============ */
+.page {
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--sans);
+}
+
+/* ---------- 刊头：一行品牌 · 主笔 · 期号 ---------- */
+/* ---------- 栏目头：只剩一句定位 ---------- */
+.section-head { flex: none; padding: 14rpx 32rpx 12rpx; }
+.section-desc {
+  display: block;
+  font-size: var(--fs-caption);
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+/* ---------- 内容 ---------- */
+.content { flex: 1; min-height: 0; width: 100%; box-sizing: border-box; padding: 0 32rpx 24rpx; }
+
+/* 吸顶导航：横排胶囊，可横向滚动。背景做成纸上渐变，滚到底下时不会露出卡片 */
+.secnav {
+  position: sticky;
+  top: 0;
+  z-index: 8;
+  margin: 0 -32rpx;
+  padding: 10rpx 32rpx 12rpx;
+  background: linear-gradient(180deg, var(--paper) 74%, rgba(243, 238, 228, .86) 100%);
+}
+/* 右缘渐隐：告诉用户标签还能往右滑，别以为露出的半截是全部。
+   纯装饰 + pointer-events:none，不挡最后一颗标签的点击。 */
+.secnav::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 72rpx;
+  pointer-events: none;
+  background: linear-gradient(90deg, rgba(243, 238, 228, 0), var(--paper) 88%);
+}
+.secnav-scroll { width: 100%; white-space: nowrap; }
+.secnav-inner { display: inline-flex; gap: 12rpx; padding-right: 32rpx; }
+.navchip {
+  flex: none;
+  /* 原 64rpx(35dp) 点不准。设 46px 而不是 44：
+     2rpx 边框 + box-sizing 在 WebView 里实测会把 44 量成 43，留 2px 余量。 */
+  height: 46px;
+  box-sizing: border-box;
+  padding: 0 24rpx;
+  border-radius: 999rpx;
+  display: flex;
+  align-items: center;
+  border: 2rpx solid var(--line);
+  background: rgba(255, 255, 255, .62);
+  font: 500 max(22rpx, 10px)/1 var(--sans);
+  color: var(--muted);
+}
+.navchip:active { background: var(--rust-soft); color: var(--rust-deep); border-color: rgba(169, 80, 47, .3); }
+.navchip.on {
+  color: var(--paper);
+  background: var(--rust);
+  border-color: var(--rust);
+}
+.card {
+  position: relative;
+  margin-bottom: 24rpx;
+  padding: 32rpx;
+  border-radius: var(--r-card);
+}
+.section-head-inner {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  margin-bottom: 24rpx;
+}
+/* 可折叠的卡头：整行都能点，热区跟着卡片头走，不用再加一个小按钮 */
+.head-tap { cursor: pointer; }
+.head-tap:active { opacity: .7; }
+.head-right { display: flex; align-items: center; gap: 12rpx; }
+/* 折叠箭头用全局 .chev：默认向下 = "下面有内容"，
+   原来收起画 ›、展开画 ˅，两个语义都反了。 */
+.fold-caret { margin-left: 6rpx; }
+/* 收起后的一行说明：说清"现在是什么状态"，否则用户不知道为什么要点开 */
+.fold-hint {
+  display: block;
+  margin-top: -6rpx;
+  font: 400 max(22rpx, 10px)/1.55 var(--sans);
+  color: rgba(33, 30, 26, .5);
+}
+.section-en {
+  display: block;
+  font-family: var(--mono);
+  font-size: var(--fs-micro);
+  font-weight: 600;
+  letter-spacing: 4rpx;
+  color: var(--rust);
+}
+.card-title {
+  display: block;
+  font-family: var(--serif);
+  font-size: var(--fs-card);
+  font-weight: 700;
+  letter-spacing: 4rpx;
+  color: var(--ink);
+  margin-top: 8rpx;
+}
+.card-rule {
+  font-family: var(--mono);
+  font-size: var(--fs-caption);
+  font-weight: 600;
+  color: var(--muted);
+}
+
+/* 引擎项 */
+.engine-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 18rpx;
+  min-height: var(--tap-primary);
+  padding: 24rpx 22rpx;
+  border-radius: var(--r-card-in);
+  border: 2rpx solid var(--line);
+  background: rgba(255, 255, 255, .38);
+  margin-bottom: 16rpx;
+  overflow: hidden;
+  transition: border-color .25s ease, background .25s ease, transform .2s ease;
+}
+.engine-item:last-child { margin-bottom: 0; }
+.engine-item:active { transform: scale(.985); }
+.engine-item.active {
+  border-color: var(--rust);
+  background: linear-gradient(135deg, rgba(169, 80, 47, .14), rgba(169, 80, 47, .04));
+  box-shadow: 0 12rpx 28rpx rgba(169, 80, 47, .16), inset 0 2rpx 0 rgba(255, 255, 255, .9);
+}
+.engine-item.active::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 24rpx;
+  bottom: 24rpx;
+  width: 6rpx;
+  border-radius: 0 6rpx 6rpx 0;
+  background: var(--rust);
+}
+.engine-icon {
+  flex-shrink: 0;
+  width: 80rpx;
+  height: 80rpx;
+  border-radius: 20rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--fs-card);
+  background: rgba(33, 30, 26, .05);
+  border: 2rpx solid var(--line);
+}
+.engine-icon.purple { background: var(--rust-soft); border-color: rgba(169, 80, 47, .28); }
+.engine-icon.pink { background: rgba(169, 80, 47, .12); border-color: rgba(169, 80, 47, .3); }
+.engine-icon.amber { background: rgba(169, 80, 47, .08); border-color: rgba(169, 80, 47, .22); }
+.engine-info { flex: 1; min-width: 0; }
+.ename-row { display: flex; align-items: center; gap: 12rpx; }
+.ename {
+  display: block;
+  font-family: var(--serif);
+  font-size: var(--fs-body);
+  font-weight: 700;
+  line-height: 1.4;
+  color: var(--ink);
+}
+.rec {
+  font-family: var(--mono);
+  font-size: var(--fs-micro);
+  font-weight: 700;
+  color: var(--paper);
+  background: var(--rust);
+  padding: 4rpx 14rpx;
+  border-radius: var(--r-pill);
+}
+.edesc {
+  display: block;
+  font-size: var(--fs-micro);
+  line-height: 1.6;
+  color: var(--muted);
+  margin-top: 10rpx;
+}
+.radio {
+  flex-shrink: 0;
+  width: 36rpx;
+  height: 36rpx;
+  border-radius: 50%;
+  border: 3rpx solid rgba(33, 30, 26, .35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all .25s ease;
+}
+.radio.on { border-color: var(--rust); box-shadow: 0 0 0 6rpx rgba(169, 80, 47, .12); }
+.radio-dot { width: 18rpx; height: 18rpx; border-radius: 50%; background: transparent; transition: all .25s ease; }
+.radio.on .radio-dot { background: var(--rust); }
+
+/* 进阶入口（默认收起，点开才显示 API 相关） */
+.adv-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+  margin-top: 24rpx;
+  padding-top: 24rpx;
+  border-top: 2rpx solid var(--line);
+}
+.adv-row:active { opacity: .7; }
+.adv-info { flex: 1; min-width: 0; }
+.adv-title {
+  display: block;
+  font-size: var(--fs-body);
+  color: var(--ink-soft);
+}
+.adv-sub {
+  display: block;
+  margin-top: 6rpx;
+  font-size: var(--fs-micro);
+  color: var(--ink-faint);
+  line-height: 1.5;
+}
+.adv-arrow {
+  font-size: 40rpx;
+  color: var(--caret);
+  line-height: 1;
+}
+.adv-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.adv-close {
+  font-size: var(--fs-micro);
+  color: var(--ink-faint);
+  padding: 4rpx 8rpx;
+}
+
+/* 攻略入口：虚线框，一眼看出"点我" */
+.guide-entry {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+  margin-top: 20rpx;
+  padding: 20rpx 22rpx;
+  border-radius: var(--r-card);
+  background: rgba(169, 80, 47, .06);
+  border: 2rpx dashed rgba(169, 80, 47, .30);
+}
+.guide-entry:active { opacity: .72; }
+.guide-entry-mark {
+  flex: 0 0 auto;
+  width: 40rpx;
+  height: 40rpx;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--rust);
+  color: var(--paper);
+  font: 700 max(26rpx, 11px)/1 var(--serif);
+}
+.guide-entry-info { flex: 1; min-width: 0; }
+.guide-entry-title { display: block; font-size: var(--fs-body); color: var(--ink); }
+.guide-entry-sub {
+  display: block;
+  margin-top: 4rpx;
+  font-size: var(--fs-micro);
+  color: var(--ink-faint);
+}
+
+/* 攻略弹层：正文内部滚动，按钮固定在底部，小屏也不会把「知道了」挤出屏幕 */
+.guide-sheet {
+  display: flex;
+  flex-direction: column;
+  max-height: 82vh;
+}
+.guide-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.guide-sheet .sheet-actions { flex: 0 0 auto; }
+.guide-steps { display: flex; flex-direction: column; gap: 20rpx; margin-top: 24rpx; }
+.guide-step { display: flex; gap: 16rpx; }
+.guide-num {
+  flex: 0 0 auto;
+  width: 40rpx;
+  height: 40rpx;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  border: 2rpx solid var(--rust);
+  color: var(--rust);
+  font: 700 max(22rpx, 10px)/1 var(--mono);
+}
+.guide-text { flex: 1; min-width: 0; }
+.guide-h { display: block; font: 600 var(--fs-body)/1.4 var(--serif); color: var(--ink); }
+.guide-p {
+  display: block;
+  margin-top: 4rpx;
+  font-size: var(--fs-micro);
+  line-height: 1.65;
+  color: var(--muted);
+}
+.guide-h2 {
+  display: block;
+  margin-top: 28rpx;
+  font: 600 var(--fs-micro)/1 var(--mono);
+  letter-spacing: 2rpx;
+  color: var(--ink-faint);
+}
+.provider-list { display: flex; flex-direction: column; gap: 12rpx; margin-top: 14rpx; }
+.provider-row {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  padding: 18rpx 20rpx;
+  border-radius: var(--r-card);
+  background: rgba(255, 255, 255, .62);
+  border: 2rpx solid var(--line);
+}
+.provider-row.on { border-color: var(--rust); background: rgba(169, 80, 47, .08); }
+.provider-row:active { transform: scale(.985); }
+.provider-main { flex: 1; min-width: 0; }
+.provider-title-row { display: flex; align-items: center; gap: 10rpx; }
+.provider-tag {
+  font-size: max(20rpx, 10px);
+  line-height: 1;
+  padding: 4rpx 10rpx;
+  border-radius: 6rpx;
+  color: var(--rust);
+  background: rgba(169, 80, 47, .12);
+}
+.provider-name { display: block; font-size: var(--fs-body); color: var(--ink); }
+.provider-model {
+  display: block;
+  margin-top: 2rpx;
+  font: 500 var(--fs-micro)/1.4 var(--mono);
+  color: var(--ink-faint);
+}
+.provider-site {
+  flex: 0 0 auto;
+  padding: 8rpx 18rpx;
+  border-radius: var(--r-pill);
+  border: 2rpx solid var(--line);
+  font-size: var(--fs-micro);
+  color: var(--muted);
+}
+.guide-foot {
+  display: block;
+  margin-top: 20rpx;
+  font-size: var(--fs-micro);
+  line-height: 1.6;
+  color: var(--ink-faint);
+}
+.guide-tip {
+  display: block;
+  margin-top: 18rpx;
+  padding: 14rpx 18rpx;
+  border-radius: var(--r-card);
+  background: rgba(74, 124, 89, .10);
+  font-size: var(--fs-micro);
+  line-height: 1.55;
+  color: #3f6b4c;
+}
+
+/* 云端 API Key（同一组内展开） */
+.api-box {
+  margin-top: 24rpx;
+  padding-top: 24rpx;
+  border-top: 2rpx solid var(--line);
+}
+.api-label {
+  display: block;
+  font: 600 var(--fs-micro)/1 var(--mono);
+  letter-spacing: 3rpx;
+  color: var(--rust);
+  margin-bottom: 16rpx;
+}
+.input {
+  width: 100%;
+  box-sizing: border-box;
+  height: 80rpx;
+  padding: 0 24rpx;
+  font-size: var(--fs-body);
+  color: var(--ink);
+  border-radius: var(--r-input);
+  background: rgba(255, 255, 255, .66);
+  border: 2rpx solid var(--line);
+  box-shadow: inset 0 2rpx 0 rgba(255, 255, 255, .9);
+}
+.note {
+  display: block;
+  font-size: var(--fs-micro);
+  line-height: 1.6;
+  color: var(--muted);
+  margin-top: 18rpx;
+}
+
+/* ---------- 云端连接状态条 ----------
+   一个条子三种状态，颜色只用来报信，不用来装饰：
+   灰=没测/不知道，琥珀=正在等，鼠尾草绿=通了，铁锈红=不通。 */
+.conn {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+  margin-top: 20rpx;
+  padding: 18rpx 20rpx;
+  border-radius: var(--r-card-in);
+  border: 2rpx solid var(--line);
+  background: rgba(255, 255, 255, .5);
+  transition: border-color .2s ease, background .2s ease;
+}
+.conn-dot {
+  flex: none;
+  width: 14rpx;
+  height: 14rpx;
+  border-radius: 50%;
+  background: var(--faint);
+  box-shadow: 0 0 0 6rpx rgba(107, 99, 90, .10);
+}
+.conn-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6rpx; }
+.conn-title { font: 600 var(--fs-micro)/1.3 var(--sans); color: var(--ink); }
+.conn-sub { font: 500 var(--fs-micro)/1.4 var(--sans); color: var(--muted); word-break: break-all; }
+.conn-act {
+  flex: none;
+  padding: 10rpx 6rpx;
+  font: 600 var(--fs-micro)/1 var(--sans);
+  color: var(--rust);
+  letter-spacing: 1rpx;
+}
+.conn-act:active { opacity: .55; }
+
+.conn.testing { border-color: rgba(176, 118, 31, .34); background: rgba(176, 118, 31, .07); }
+.conn.testing .conn-dot { background: #b0761f; animation: connPulse 1.1s ease-in-out infinite; }
+.conn.testing .conn-title { color: #7d5314; }
+.conn.testing .conn-sub { color: #8a5c19; }
+
+.conn.ok { border-color: rgba(74, 122, 79, .34); background: rgba(74, 122, 79, .07); }
+.conn.ok .conn-dot { background: #4a7a4f; box-shadow: 0 0 0 6rpx rgba(74, 122, 79, .12); }
+.conn.ok .conn-title { color: #3d6641; }
+.conn.ok .conn-sub { color: #456b48; }
+
+.conn.fail { border-color: rgba(169, 80, 47, .38); background: rgba(169, 80, 47, .07); }
+.conn.fail .conn-dot { background: var(--rust); box-shadow: 0 0 0 6rpx rgba(169, 80, 47, .12); }
+.conn.fail .conn-title { color: var(--rust-deep); }
+.conn.fail .conn-sub { color: var(--rust-deep); }
+
+@keyframes connPulse {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.55); opacity: .5; }
+}
+
+/* 通知与隐私 */
+.set-row {
+  display: flex;
+  align-items: center;
+  gap: 20rpx;
+  min-height: var(--tap-primary);
+  padding: 16rpx 0;
+  border-bottom: 2rpx solid var(--line);
+}
+.set-row:last-of-type { border-bottom: none; }
+.set-row.tight { min-height: 0; padding: 20rpx 0 0; border-bottom: none; }
+.set-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8rpx; }
+.set-name { font: 600 var(--fs-body)/1.3 var(--serif); color: var(--ink); }
+.set-sub { font: 500 var(--fs-micro)/1.4 var(--sans); color: var(--muted); }
+.set-row.danger .set-name { color: var(--rust); }
+/* 15 处行尾箭头统一用 caret 色：和档案页、日程页的箭头同一个色，不再分两套 */
+.row-arrow { flex: none; font: 600 var(--caret-size)/1 var(--sans); color: var(--caret); }
+/* 行尾显示当前值（如「繁體中文」）：比纯箭头多一层信息，少一次点击 */
+.row-value {
+  flex: none;
+  margin-right: 4rpx;
+  font: 500 max(24rpx, 11px)/1 var(--sans);
+  color: var(--rust-deep);
+}
+.set-row.link:active { opacity: .7; }
+.switch {
+  flex: none;
+  position: relative;
+  width: 88rpx;
+  height: 52rpx;
+  border-radius: var(--r-pill);
+  padding: 4rpx;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  background: rgba(33, 30, 26, .16);
+  transition: background .25s ease;
+}
+/* 开关只有 45.8×27，热区上下补到 88rpx（45.8px）；同一条横排右侧只有它可点，不会误触 */
+.switch::after { content: ''; position: absolute; left: 0; right: 0; top: -18rpx; bottom: -18rpx; }
+.switch.on { justify-content: flex-end; background: var(--rust); }
+.switch-dot {
+  width: 44rpx;
+  height: 44rpx;
+  border-radius: 50%;
+  background: var(--paper);
+  box-shadow: 0 2rpx 8rpx rgba(33, 30, 26, .18);
+}
+
+/* 音色选择 */
+.voice-block {
+  padding: 20rpx 0 4rpx;
+  border-bottom: 2rpx solid var(--line);
+}
+.voice-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 16rpx;
+}
+.voice-title { font: 600 var(--fs-body)/1.3 var(--serif); color: var(--ink); }
+.voice-hint { font: 500 var(--fs-micro)/1.4 var(--sans); color: var(--muted); }
+.voice-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12rpx;
+}
+.voice-chip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6rpx;
+  min-height: 88rpx;
+  padding: 8rpx 8rpx;
+  border-radius: var(--r-pill);
+  background: rgba(255, 255, 255, .62);
+  border: 2rpx solid var(--line);
+  transition: background .2s ease, border-color .2s ease;
+}
+.voice-chip:active { opacity: .72; }
+.voice-chip.on {
+  background: var(--ink);
+  border-color: var(--ink);
+}
+.voice-chip.on .vc-name { color: var(--paper); }
+.voice-chip.on .vc-sex { color: rgba(255, 255, 255, .6); border-color: rgba(255, 255, 255, .28); }
+.vc-name { font: 600 var(--fs-micro)/1 var(--sans); color: var(--ink); }
+.vc-sex {
+  font: 500 max(18rpx, 10px)/1 var(--sans);
+  color: var(--muted);
+  padding: 3rpx 6rpx;
+  border-radius: 6rpx;
+  border: 2rpx solid var(--line);
+}
+.voice-desc {
+  display: block;
+  margin-top: 14rpx;
+  font: 500 var(--fs-micro)/1.5 var(--sans);
+  color: var(--muted);
+}
+.voice-warn {
+  display: flex;
+  align-items: center;
+  min-height: 88rpx;
+  margin-top: 4rpx;
+  font: 500 var(--fs-micro)/1.5 var(--sans);
+  color: var(--rust-deep);
+}
+
+/* 存储管理：占用可视化 */
+.storage-stat {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 18rpx 0 24rpx;
+}
+.storage-stat > view { display: flex; flex-direction: column; gap: 8rpx; }
+.storage-size { text-align: right; }
+.storage-num { font: 600 44rpx/1 var(--serif); color: var(--rust-deep); }
+.storage-unit { font: 400 max(22rpx, 10px)/1 var(--sans); color: var(--faint); }
+.storage-note {
+  padding: 16rpx 0 4rpx; font: 400 max(22rpx, 10px)/1.5 var(--sans); color: var(--faint);
+}
+.compliance-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: var(--tap-secondary);
+  margin-top: 16rpx;
+  padding-top: 16rpx;
+  border-top: 2rpx solid var(--line);
+  font: 500 var(--fs-caption)/1.4 var(--mono);
+  letter-spacing: 1rpx;
+  color: var(--muted);
+}
+.compliance-line:active { opacity: .7; }
+
+/* ---------- 页面内玻璃弹层 ---------- */
+/* 下滑关闭的拖拽把手：只这段接手势，避免和 sheet 内部滚动打架 */
+.drag-handle { display: block; padding-top: 6rpx; }
+.drag-handle::after {
+  content: ''; display: block;
+  width: 72rpx; height: 8rpx; border-radius: 4rpx;
+  margin: 0 auto;
+  background: rgba(33, 30, 26, .16);
+}
+.sheet { transition: transform .22s cubic-bezier(.22, 1, .36, 1); }
+.sheet.dragging { transition: none; }
+.sheet-mask {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  /* 原来是 100，低于 uni tabbar 的 998 —— 弹层会被底部导航栏盖住。
+     与 gallery / profile 的 .sheet-mask 统一到 1000。 */
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 32rpx;
+  background: rgba(33, 30, 26, .42);
+}
+.sheet {
+  width: 100%;
+  max-width: 620rpx;
+  padding: 40rpx 32rpx 32rpx;
+  border-radius: var(--r-card);
+  /* backwards 而非 both：见 gallery.vue 同处说明，both 会锁死 transform 让手势失效 */
+  animation: sheet-in .24s ease backwards;
+}
+.sheet-en {
+  display: block;
+  font: 600 var(--fs-micro)/1 var(--mono);
+  letter-spacing: 4rpx;
+  color: var(--rust);
+}
+.sheet-actions { flex-wrap: wrap; }
+.sheet-actions { flex-wrap: wrap; }
+.oem-state { display: block; font: 600 max(22rpx, 10px)/1.6 var(--mono); color: var(--rust-deep); margin: 4rpx 0 2rpx; }
+.oem-state.on { color: var(--ink); }
+.oem-tip { display: block; font: 400 max(20rpx, 10px)/1.6 var(--sans); color: var(--faint); margin: 2rpx 0 8rpx; }
+.oem-brand { font: 600 max(24rpx, 11px)/1.6 var(--sans); color: var(--rust-deep); margin: 10rpx 0 14rpx; }
+.oem-steps { display: flex; flex-direction: column; gap: 14rpx; margin: 6rpx 0 18rpx; }
+.oem-step { display: flex; gap: 14rpx; align-items: flex-start; }
+.oem-num {
+  flex: none; width: 34rpx; height: 34rpx; border-radius: 50%;
+  border: 2rpx solid var(--rust); color: var(--rust);
+  font: 600 max(20rpx, 10px)/30rpx var(--mono); text-align: center; margin-top: 4rpx;
+}
+.oem-txt { flex: 1; font: 400 max(24rpx, 11px)/1.6 var(--sans); color: var(--ink); }
+.sheet-title {
+  display: block;
+  font: 700 var(--fs-card)/1.2 var(--serif);
+  letter-spacing: 4rpx;
+  color: var(--ink);
+  margin-top: 10rpx;
+}
+.sheet-body {
+  display: block;
+  font: 500 var(--fs-body)/1.7 var(--serif);
+  color: var(--muted);
+  margin-top: 20rpx;
+}
+/* 照片不进备份的提示：要看得见，但别抢正文 */
+.sheet-note.warn {
+  display: block;
+  margin-top: 16rpx;
+  padding: 14rpx 18rpx;
+  border-radius: 10rpx;
+  background: rgba(214,158,46,.12);
+  color: #8A5E13;
+  font: 500 max(21rpx, 10px)/1.6 var(--sans);
+}
+.sheet-lines { display: flex; flex-direction: column; gap: 12rpx; margin-top: 20rpx; }
+.sheet-line { font: 500 var(--fs-caption)/1.6 var(--serif); color: var(--ink); }
+.sheet-actions { display: flex; gap: 16rpx; margin-top: 32rpx; }
+.sheet-btn {
+  flex: 1;
+  min-height: var(--tap-primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--r-pill);
+  font: 600 var(--fs-body)/1 var(--serif);
+  letter-spacing: 2rpx;
+}
+.sheet-btn.ghost {
+  color: var(--muted);
+  background: rgba(255, 255, 255, .6);
+  border: 2rpx solid var(--line);
+}
+.sheet-btn.primary { color: var(--paper); background: var(--rust); }
+.sheet-btn:active { transform: scale(.97); }
+
+/* ===== 群成员弹层 ===== */
+/* 卸载前处理：三张卡片，危险项用锈红区分；脚注放"去卸载"，层级低于三个选项 */
+.leave-opts { display: flex; flex-direction: column; gap: 14rpx; margin-top: 24rpx; }
+.leave-opt {
+  padding: 20rpx 22rpx; border-radius: 18rpx;
+  border: 2rpx solid var(--line); background: rgba(255,255,255,.56);
+}
+.leave-opt:active { background: rgba(33,30,26,.04); }
+.leave-head { display: flex; align-items: center; gap: 12rpx; }
+.leave-name { font: 600 max(28rpx, 12px)/1.3 var(--serif); color: var(--ink); }
+.leave-tag {
+  font: 400 max(20rpx, 10px)/1 var(--sans); color: #35706a;
+  background: rgba(126,200,184,.18); padding: 5rpx 12rpx; border-radius: 6rpx;
+}
+.leave-sub { display: block; margin-top: 8rpx; font: 400 max(23rpx, 11px)/1.55 var(--sans); color: var(--faint); }
+.leave-opt.danger { border-color: rgba(176,74,42,.34); background: rgba(176,74,42,.05); }
+.leave-opt.danger .leave-name { color: #b04a2a; }
+.leave-foot {
+  margin-top: 22rpx; text-align: center;
+  font: 400 max(23rpx, 11px)/1.6 var(--sans); color: var(--faint); text-decoration: underline;
+}
+
+.pet-sheet { max-height: 76vh; }.pet-list { display: flex; flex-direction: column; gap: 10rpx; margin-top: 24rpx; }
+.pet-item {
+  display: flex; align-items: center; gap: 16rpx;
+  min-height: 92rpx; padding: 14rpx 20rpx; border-radius: 18rpx;
+  border: 2rpx solid var(--line); background: rgba(255,255,255,.56);
+}
+.pet-item.on { border-color: rgba(169,80,47,.45); background: rgba(169,80,47,.07); }
+.pet-dot { width: 16rpx; height: 16rpx; border-radius: 50%; background: rgba(33,30,26,.22); flex: none; }
+.pet-item.on .pet-dot { background: var(--rust); }
+.pet-meta { flex: 1; display: flex; flex-direction: column; gap: 4rpx; }
+.pet-name { font: 600 max(28rpx, 12px)/1.3 var(--serif); color: var(--ink); }
+.pet-sub { font: 400 max(20rpx, 10px)/1.3 var(--sans); color: var(--faint); }
+.pet-check { color: var(--rust); font-size: max(30rpx, 12px); }
+.pet-go { color: var(--caret); font-size: 32rpx; }
+.pet-empty { padding: 28rpx; text-align: center; font: 400 max(24rpx, 11px)/1.5 var(--sans); color: var(--faint); }
+.pet-add-row { display: flex; gap: 12rpx; margin-top: 20rpx; }
+.pet-input {
+  flex: 1; min-height: 80rpx; padding: 0 20rpx; border-radius: 999rpx;
+  border: 2rpx solid var(--line); background: rgba(255,255,255,.7);
+  font: 400 max(26rpx, 11px)/1 var(--sans); color: var(--ink);
+}
+.pet-add-btn {
+  padding: 0 30rpx; min-height: 80rpx; border-radius: 999rpx;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: var(--rust); color: var(--paper); font: 600 max(26rpx, 11px)/1 var(--serif);
+}
+.pet-foot { margin-top: 18rpx; text-align: center; font: 400 max(22rpx, 10px)/1.4 var(--sans); color: var(--faint); }
+
+/* ===== 端侧模型管理 ===== */
+/* 页内 toast 默认是 absolute（挂在页面容器上），打开 .sheet-mask 后
+   层级上下文不同，会被弹层压在下面——表现就是"点了没反应"。
+   改成 fixed 直接挂视口，弹层开着也能看见。 */
+.toast { position: fixed; }
+
+.dl-bar { height: 10rpx; border-radius: 999rpx; background: rgba(33,30,26,.1); margin: 16rpx 0; overflow: hidden; }
+.dl-fill { height: 100%; background: var(--rust); border-radius: 999rpx; transition: width .2s; }
+.dev-actions { display: flex; gap: 12rpx; margin-top: 16rpx; }
+.dev-btn {
+  padding: 12rpx 28rpx; border-radius: 999rpx; background: var(--rust);
+  color: var(--paper); font: 600 max(24rpx, 11px)/1 var(--serif);
+}
+.dev-btn.ghost { background: rgba(255,255,255,.6); color: var(--muted); border: 2rpx solid var(--line); }
+.note.warn { color: var(--rust-deep); }
+
+/* 反馈：底部人味出口。邮箱用等宽字体，像印在页脚的联系方式 */
+.fb-lead { display: block; font: 500 var(--fs-caption)/1.7 var(--serif); color: var(--muted); }
+.fb-mail {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+  margin-top: 24rpx;
+  padding: 22rpx 24rpx;
+  border-radius: var(--r-card-in);
+  border: 2rpx solid var(--line);
+  background: linear-gradient(135deg, rgba(169, 80, 47, .10), rgba(255, 255, 255, .52));
+  box-shadow: inset 0 2rpx 0 rgba(255, 255, 255, .9);
+  transition: transform .2s ease;
+}
+.fb-mail:active { transform: scale(.985); }
+.fb-mail-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8rpx; }
+.fb-mail-label { font: 600 var(--fs-micro)/1 var(--mono); letter-spacing: 3rpx; color: var(--rust); }
+.fb-mail-addr {
+  font: 600 var(--fs-body)/1.3 var(--mono);
+  color: var(--ink);
+  word-break: break-all;
+}
+.fb-mail-go { flex: none; font: 600 var(--fs-sub)/1 var(--sans); color: var(--rust); }
+.fb-note { display: block; margin-top: 16rpx; font: 400 max(22rpx, 10px)/1.5 var(--sans); color: var(--faint); }
+
+/* 反馈弹层里的邮箱条与输入框 */
+.fb-mail-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+  margin-top: 24rpx;
+  padding: 18rpx 22rpx;
+  border-radius: 16rpx;
+  border: 2rpx dashed rgba(169, 80, 47, .38);
+  background: rgba(255, 255, 255, .5);
+}
+.fb-copy {
+  flex: none;
+  padding: 10rpx 18rpx;
+  border-radius: var(--r-pill);
+  background: rgba(169, 80, 47, .12);
+  font: 600 var(--fs-micro)/1 var(--serif);
+  color: var(--rust-deep);
+}
+.fb-copy:active { opacity: .7; }
+.fb-input {
+  width: 100%;
+  box-sizing: border-box;
+  height: 200rpx;
+  margin-top: 20rpx;
+  padding: 20rpx 24rpx;
+  border-radius: 18rpx;
+  border: 2rpx solid var(--line);
+  background: rgba(255, 255, 255, .74);
+  font: 400 var(--fs-body)/1.6 var(--sans);
+  color: var(--ink);
+}
+
+/* ---------- 备份卡 ---------- */
+.bk-lead { display: block; font: 500 var(--fs-caption)/1.75 var(--serif); color: var(--muted); }
+.bk-stat {
+  display: flex;
+  gap: 56rpx;
+  margin: 22rpx 0 6rpx;
+  padding: 20rpx 24rpx;
+  border-radius: 18rpx;
+  background: rgba(255, 255, 255, .52);
+  border: 2rpx solid rgba(255, 255, 255, .78);
+}
+.bk-num { display: block; font: 600 max(30rpx, 12px)/1.2 var(--serif); color: var(--ink); }
+.bk-unit { display: block; margin-top: 8rpx; font: 400 max(22rpx, 10px)/1 var(--sans); color: var(--faint); letter-spacing: 1rpx; }
+.bk-note { display: block; margin-top: 14rpx; font: 400 max(22rpx, 10px)/1.5 var(--sans); color: var(--faint); }
+
+/* 备份弹层：文本框要能装下一大段 JSON，但按钮必须留在屏幕内 */
+.bk-sheet { max-height: 82vh; display: flex; flex-direction: column; }
+.bk-input {
+  width: 100%;
+  box-sizing: border-box;
+  flex: 1 1 auto;
+  min-height: 200rpx;
+  margin-top: 18rpx;
+  padding: 18rpx 22rpx;
+  border-radius: 18rpx;
+  border: 2rpx solid var(--line);
+  background: rgba(255, 255, 255, .74);
+  font: 400 max(24rpx, 11px)/1.5 var(--mono);
+  color: var(--ink);
+}
+.bk-tip {
+  display: block;
+  margin-top: 14rpx;
+  font: 500 max(24rpx, 11px)/1.5 var(--sans);
+  color: #4a7a3d;
+}
+.bk-actions { display: flex; gap: 16rpx; margin-top: 16rpx; }
+.bk-actions .sheet-btn { flex: 1; }
+.bk-actions .sheet-btn + .sheet-btn { margin-left: 0; }
+/* 三个按钮一行：间距收紧一点，中文两字也不至于挤成竖排 */
+.bk-actions-3 { gap: 12rpx; }
+.bk-actions-3 .sheet-btn { padding-left: 8rpx; padding-right: 8rpx; font-size: var(--fs-caption); }
+
+@keyframes sheet-in {
+  from { opacity: 0; transform: translateY(32rpx) scale(.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+/* ===== 陪伴：主动行为开关 ===== */
+.presence-box {
+  margin-top: 22rpx;
+  padding: 26rpx 28rpx;
+  border-radius: 20rpx;
+  background: rgba(255, 255, 255, .55);
+  border: 2rpx solid var(--line);
+}
+.presence-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20rpx;
+}
+.presence-title {
+  display: block;
+  font: 600 max(30rpx, 12px)/1.4 var(--sans);
+  color: var(--ink);
+}
+.presence-sub {
+  display: block;
+  margin-top: 8rpx;
+  font: 400 max(23rpx, 11px)/1.5 var(--sans);
+  color: var(--muted);
+}
+.presence-levels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12rpx;
+  margin-top: 22rpx;
+}
+.levels-cap {
+  flex: 0 0 100%;
+  font: 400 max(24rpx, 11px)/1.2 var(--sans);
+  color: rgba(33, 30, 26, .5);
+  margin-bottom: 2rpx;
+}
+.pl-item {
+  flex: 1;
+  padding: 16rpx 8rpx;
+  border-radius: 14rpx;
+  border: 2rpx solid var(--line);
+  text-align: center;
+}
+.pl-item.on {
+  border-color: var(--rust);
+  background: rgba(181, 100, 60, .08);
+}
+.pl-name {
+  display: block;
+  font: 600 max(26rpx, 11px)/1.3 var(--sans);
+  color: var(--ink);
+}
+.pl-item.on .pl-name { color: var(--rust); }
+.pl-desc {
+  display: block;
+  margin-top: 4rpx;
+  font: 400 max(20rpx, 10px)/1.4 var(--sans);
+  color: var(--muted);
+}
+
+.relation-row {
+  display: flex;
+  align-items: baseline;
+  gap: 14rpx;
+  padding-bottom: 18rpx;
+  margin-bottom: 18rpx;
+  border-bottom: 2rpx solid var(--line);
+}
+.relation-day { font: 600 max(24rpx, 11px)/1.4 var(--sans); color: var(--rust); }
+.relation-label { font: 700 max(28rpx, 12px)/1.4 var(--serif); color: var(--ink); }
+.relation-hint { font: 400 max(22rpx, 10px)/1.4 var(--sans); color: var(--muted); }
+.presence-texts { flex: 1; min-width: 0; }
+.quiet-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20rpx;
+  margin-top: 20rpx;
+  padding-top: 18rpx;
+  border-top: 2rpx solid var(--line);
+}
+.quiet-title { display: block; font: 500 max(26rpx, 11px)/1.4 var(--sans); color: var(--ink); }
+.quiet-sub { display: block; margin-top: 4rpx; font: 400 max(21rpx, 10px)/1.5 var(--sans); color: var(--muted); }
+.quiet-check {
+  width: 44rpx; height: 44rpx; border-radius: 50%;
+  border: 2rpx solid var(--line); display: flex; align-items: center; justify-content: center;
+}
+.quiet-check.on { border-color: var(--rust); }
+.quiet-dot { width: 22rpx; height: 22rpx; border-radius: 50%; background: transparent; }
+.quiet-check.on .quiet-dot { background: var(--rust); }
+</style>

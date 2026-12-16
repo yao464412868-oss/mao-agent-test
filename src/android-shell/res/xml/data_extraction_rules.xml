@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Android 12+ 的规则（dataExtractionRules），分两种场景：
+    cloud-backup     —— 备份到云端，换机后系统自动恢复
+    device-transfer  —— 两台手机面对面搬家（华为/小米/OPPO 的换机工具走这条）
+
+  这里刻意把两者区别对待：
+
+    cloud-backup    一律不包含。隐私政策承诺"不会自动上传备份、没有云端副本"，
+                    一旦上云就自相矛盾；聊天与健康记录属于最敏感的个人信息，
+                    不该进厂商云。
+    device-transfer 仍然包含整个 app 根目录。换机是用户主动发起、两台设备直传，
+                    不经过云端，符合隐私承诺。
+
+  注意：WebView 的 localStorage 落在 app_webview/Default/Local Storage/，
+  不在 files/、databases/、shared_prefs/ 这些默认域里，所以必须显式
+  include domain="root"，否则 Android 12+ 换机工具只会搬走一个空壳。
+-->
+<data-extraction-rules>
+    <cloud-backup>
+        <!-- 不上云：整棵 root 排除 -->
+        <exclude domain="root" path="." />
+    </cloud-backup>
+    <device-transfer>
+        <include domain="root" path="." />
+        <exclude domain="root" path="cache/" />
+        <exclude domain="root" path="code_cache/" />
+    </device-transfer>
+</data-extraction-rules>

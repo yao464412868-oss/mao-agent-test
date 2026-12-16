@@ -1,0 +1,4200 @@
+<template>
+  <view class="page" :style="kbStyle" :class="{ 'kb-on': kbPx > 0 }">
+    <!-- 首启闸门：不先同意就不进入。盖在所有内容之上，且不参与后面的布局 -->
+    <ConsentGate v-if="needConsent" @agree="onAgree" />
+    <!-- 自绘确认/输入框：替代 uni.showModal 的系统白底弹窗 -->
+    <AppDialog ref="dlg" />
+    <!-- ============ ① 取景画面：铺满整屏，全程静止 ============
+         这里是"全屏取景"，不是"屏幕中间开一个取景窗"。
+         画面里不再放那只画的猫：它占掉近半屏、把气泡挤到下半区，
+         界面看着很挤。现在画面上只剩窗光/植物这几层极淡的环境，
+         聊天气泡直接浮在上面 —— 干净，且玻璃仍然有东西可透。
+         拍照后的照片仍然显示在这里（那是用户自己拍的，不是装饰）。 -->
+    <view class="cam">
+      <view class="cam-plant"></view>
+
+      <!-- 取景层：照片已移到最上层（见 .shot-layer），
+           这一层留着给以后的取景元素用，不再放图 -->
+      <view class="cam-stage"></view>
+
+      <view class="cam-shade"></view>
+    </view>
+
+    <!-- ============ 页眉底衬 ============
+         聊天流现在从屏幕最顶边往下滚（见 .chat-area 的负 margin）。
+         这条米色底衬压在聊天流上面（低于猫名胶囊、高于气泡），
+         滚上去的气泡从它下面滑过去就看不见了——切边因此永远发生在页眉里，
+         而不是悬在屏幕中间一截空白上。 -->
+    <view class="head-veil"></view>
+
+    <!-- ============ 顶部：只留「谁在说话」 ============
+         原来这里还有一行 SUBJECT · 猫名 的场记字幕，和胶囊说的是同一件事；
+         也把「改名」这种半年一次的操作摆在页面最贵的位置。
+         现在胶囊只显示名字（群聊时带一个 +N），点开才进改名/换猫/档案。 -->
+    <view class="topbar">
+      <view class="persona-pill" @tap="openPetSheet" role="button" :aria-label="$t('a11y.catPill', [groupCats.length > 1 ? $t('chat.groupChat') : petName])">
+        <view class="live-dot" aria-hidden="true"></view>
+        <!-- 群聊时不能写某一只的名字：5 只猫是轮值发言的，
+             写「奶糖」而实际是汤圆在说话，用户会以为认错猫。 -->
+        <text class="pp-name">{{ groupCats.length > 1 ? $t('chat.groupChat') : petName }}</text>
+        <text v-if="groupCats.length > 1" class="pp-more">{{ groupCats.length }}{{ $t('chat.unitCats') }}</text>
+      </view>
+    </view>
+
+    <!-- ============ 备份过期：一周只说一次 ============
+         比的是"上次用户主动备份"的时间。自动备份每次聊天都在跑，拿它算永远算不出天数；
+         而手机丢了、坏了、进水了，手机里那份自动备份也跟着一起没了，所以这条值得提一次。 -->
+    <view v-if="backupNagDays > 0 && !kbTyping" class="bk-nag" @tap="openBackupCard" role="button">
+      <text class="bk-nag-txt">{{ $t('chatIn.t101', [backupNagDays]) }}</text>
+      <text class="bk-nag-go">{{$t('chat.t01')}}</text>
+      <text class="bk-nag-x" @tap.stop="dismissBackupNag" role="button" :aria-label="$t('a11y.dismissNag')">✕</text>
+    </view>
+
+    <!-- ============ 首次启动提示：一句话，不再压一整张卡在猫身上 ============ -->
+    <!-- 面板展开时让位：否则「＋」九宫格会把这两行提示压掉一半 -->
+    <view v-if="isEmpty && !kbTyping && !activePanel" class="empty-hint">
+      <text class="eh-line">{{$t('chat.t02')}}</text>
+      <text class="eh-sub">{{$t('chat.t03')}}</text>
+      <text class="eh-promise">{{$t('chat.t28')}}</text>
+      <text v-if="groupCats.length > 1" class="eh-group">{{ $t('chatIn.t102', [groupCats[0].name, groupCats.length - 1]) }}</text>
+    </view>
+    <!-- 动作按钮必须独立于 .empty-hint：那层是 pointer-events:none 的纯文字层 -->
+    <view v-if="isEmpty && !kbTyping && !activePanel" class="eh-go" @tap="focusInput">
+      <text>{{$t('chat.t04')}}</text>
+    </view>
+
+    <!-- 重装过的机器：系统不让 App 静默读回卸载前的数据，这里给一个一次点击的入口，
+         省得用户翻到设置页最底下才知道能找回。
+         注意它必须放在 .empty-hint 外面 —— 那个容器是 pointer-events:none 的纯文字层，
+         里面的可点元素在 WebView 里收不到真实触摸。 -->
+    <view
+      v-if="isEmpty && !kbTyping && !activePanel && canRestoreFromPhone"
+      class="eh-restore"
+      @tap="restoreFromPhoneBackup"
+    >
+      <text class="eh-restore-txt">{{$t('chat.t05')}}</text>
+    </view>
+
+    <!-- ============ ② 微信式聊天流：全屏可滚，猫作固定背景 ============
+         T0：外面加一层 .chat-area，用 padding-top 把可视区推到舞台下缘。
+         这样气泡根本进不了猫的区域，不需要再给气泡做渐隐或压脸淡化。 -->
+    <view class="chat-area">
+    <scroll-view
+      scroll-y
+      class="chat"
+      aria-live="polite" aria-relevant="additions"
+      :class="{ 'history-mode': historyMode }"
+      :scroll-top="scrollTop"
+      @scroll="onScroll"
+    >
+      <view class="chat-inner">
+        <block v-for="m in messages" :key="m.id">
+          <!-- 微信式时间分隔 -->
+          <view v-if="m.type === 'divider'" class="divider hist-div"><text>{{ m.text }}</text></view>
+
+          <!-- 猫：左 · 头像 + 气泡 -->
+          <view
+            v-else-if="m.type === 'cat'"
+            class="row cat"
+            :class="[{ 'hist-row': isHist(m) }, 'tone-' + (m.speakerTone || 0)]"
+          >
+            <view class="avatar">
+              <image v-if="catAvatarOf(m)" class="avatar-img" :src="catAvatarOf(m)" mode="aspectFill" aria-hidden="true"></image>
+              <image v-else class="avatar-art" src="/static/cat/calm.svg" mode="aspectFit" aria-hidden="true"></image>
+            </view>
+            <view
+              class="bubble cat"
+              :class="[bubbleClasses(m), { 'is-pressing': pressingId === m.id }]"
+              @tap="onBubbleTap(m)"
+              @touchstart="onBubbleTouchStart(m, $event)"
+              @touchmove="onBubbleTouchMove($event)"
+              @touchend="onBubbleTouchEnd"
+              @touchcancel="onBubbleTouchEnd"
+            >
+              <!-- 气泡只留三样：台词、波形（它在说话的视觉锚点）、时间+情绪。
+                   删掉的两行：
+                   - 「N · 专栏 / COLUMN 03」：期号是假的、永远 03/04 递增，读者把它当页码；
+                   - 「● 它记得：金枪鱼罐头」：命中的记忆用户根本无从核对，只是噪音。 -->
+              <text class="quote"><text v-for="(seg, si) in splitSegs(m.text)" :key="si" :class="{ 'q-act': seg.act }">{{ seg.text }}</text></text>
+              <view class="wave" :class="{ playing: wavePlaying === m.id }" aria-hidden="true">
+                <text class="wave-play"></text>
+                <view v-for="n in 7" :key="n" class="wave-bar" :class="'w' + n"></view>
+              </view>
+              <view class="byline">
+                <text class="byline-l">{{ m.speakerName || petName }} · {{ m.time }}</text>
+              </view>
+              <!-- 医嘱引用：每次引用都带来源，不让模型自由发挥 -->
+              <view v-if="m.fromCard" class="card-src"><text>{{$t('chat.t06')}}</text></view>
+              <!-- 百科待办到点：点这条回原词条核对依据 -->
+              <view v-if="m.entryId" class="memo-src" @tap.stop="openEntry(m.entryId)">
+                <text>{{$t('chat.t07')}}</text>
+              </view>
+              <!-- 到点提醒：三个玻璃操作胶囊（好了 / 明天吧 / 知道了） -->
+              <view v-if="m.actions" class="rem-actions">
+                <view class="rem-pill" @tap.stop="onReminderAction(m, 'done')"><text>{{$t('chat.t08')}}</text></view>
+                <view class="rem-pill" @tap.stop="onReminderAction(m, 'snooze')"><text>{{$t('chat.t09')}}</text></view>
+                <view class="rem-pill" @tap.stop="onReminderAction(m, 'known')"><text>{{$t('chat.t10')}}</text></view>
+              </view>
+            </view>
+          </view>
+
+          <!-- 我：右 · 气泡 + 头像 -->
+          <view v-else class="row me" :class="{ 'hist-row': isHist(m) }">
+            <view class="stack">
+              <view
+                class="bubble me"
+                :class="bubbleClasses(m)"
+                @tap="onBubbleTap(m)"
+              >
+                <!-- 语音识别接上之后，说出去的话就是文字气泡，和打字没有区别。
+                     旧版本留下的语音条没有音频，只如实标一下，不再画会动的波形骗人。 -->
+                <text v-if="m.text">{{ m.text }}</text>
+                <text v-else-if="m.voice" class="voice-note">{{ $t('chatIn.t103', [m.dur || 0]) }}</text>
+              </view>
+              <!-- 这句话里带了金额（有"元/块/¥"才算）→ 给一个记账入口。
+                   点一下直达预填好的记账页，不打断对话。 -->
+              <view
+                v-if="suggestOf(m)" class="exp-hint"
+                @tap="useExpenseHint(m)" role="button"
+                :aria-label="$t('expense.title') + ' ' + suggestText(m)"
+              >
+                <text class="exp-hint-t">💰 {{ $t('expense.title') }} {{ suggestText(m) }}</text>
+              </view>
+              <text class="meta">{{ m.voice ? $t('chatIn.t01') : '' }}{{ m.voice ? ' · ' : '' }}{{ m.time }}</text>
+            </view>
+            <view class="avatar me-avatar"><text>{{$t('chat.t11')}}</text></view>
+          </view>
+        </block>
+
+        <!-- 它在想：随聊天流底部出现，回复气泡一出即消失 -->
+        <view v-if="thinking" class="think glass" :class="{ wake: firstWake }" role="status" aria-live="polite">
+          <view class="dots" aria-hidden="true">
+            <view v-for="n in 3" :key="n" class="dot" :class="'d' + n"></view>
+          </view>
+          <view class="think-txt">
+            <text>{{ firstWake ? $t('chatIn.t02') : $t('chatIn.t03') }}</text>
+            <text v-if="firstWake" class="think-sub">{{ $t('chatIn.t104', [waitSeconds]) }}</text>
+          </view>
+          <view v-if="firstWake" class="wake-bar"><view class="wake-fill"></view></view>
+        </view>
+
+        <!-- 群聊接话结束：明确告诉用户这一轮说完了，别干等下一只 -->
+        <view v-if="roundDone && !thinking" class="round-done" role="status" aria-live="polite">
+          <text>{{$t('chat.t12')}}</text>
+        </view>
+
+        <!-- 召唤反馈：贴在回复气泡下方的一行，8 秒后消失 -->
+        <view v-if="feedbackOn" class="meofb glass on">
+          <text class="meofb-q">{{ feedbackReason }}</text>
+          <view class="meofb-acts">
+            <view class="meofb-yes" @tap="onFeedback(true)"><text>{{$t('chat.t13')}}</text></view>
+            <view class="meofb-no" @tap="onFeedback(false)"><text>{{$t('chat.t14')}}</text></view>
+          </view>
+        </view>
+        <!-- 滚动锚点：贴底用 scroll-into-view，不用 scroll-top。
+             scroll-top 会被内部 clamp（加到 10000 之后再加就"没变化"，不再触发），
+             结果是停在中间、最后一条气泡被输入条切一半。 -->
+        <view id="chat-end" class="chat-end"></view>
+      </view>
+    </scroll-view>
+    </view>
+
+    <!-- 换人格的入口已挪到「设置」页里的一行，不再用盖在猫头上的透明热区（会误触） -->
+
+    <!-- 上翻历史提示 / 回到最新（仅在历史模式出现） -->
+    <view class="hismode glass" :class="{ on: historyMode }" aria-live="polite"><text>{{$t('chat.t15')}}</text></view>
+    <view class="jump glass" :class="{ on: historyMode }" @tap="scrollToBottom"><text>{{$t('chat.t16')}}</text></view>
+
+    <!-- ============ 输入区：三形态 ============ -->
+    <view class="composer">
+      <!-- 默认形态 -->
+      <view v-if="mode === 'default'" class="inputrow">
+        <view class="iconbtn" @tap="setMode('voice')" role="button" :aria-label="$t('a11y.voiceToggle')"><text aria-hidden="true">🎤</text></view>
+        <view class="field-wrap">
+          <input
+            v-model="inputText"
+            class="field"
+            :placeholder="groupCats.length > 1 ? $t('chat.phGroup') : $t('chat.phSingle')"
+            confirm-type="send"
+            cursor-spacing="24"
+            :focus="inputFocus"
+            @focus="onFieldFocus"
+            @blur="onFieldBlur"
+            @confirm="sendText"
+          />
+        </view>
+        <!-- 有文字时「发送」独占最右，相机与＋让位。
+             原来发送按钮内嵌在输入框里、常驻半透明、只有箭头：
+             看起来像输入框的一部分，且被 📷/＋ 挤在中间，拇指够不到。
+             现在发送在最右——那是右手拇指最省力的位置。 -->
+        <view v-if="hasText" class="send-btn" @tap="sendText"><text>{{$t('chat.t17')}}</text></view>
+        <block v-else>
+          <!-- 召唤已收进 ＋ 面板：一排 5 个圆钮会把输入框压到 94px，placeholder 都显示不全 -->
+          <!-- P1-3：拍主子 1 击可达，96rpx 热区 -->
+          <view class="iconbtn" @tap="takePhoto" role="button" :aria-label="$t('a11y.photoTake')"><text aria-hidden="true">📷</text></view>
+          <view class="iconbtn" :class="{ hot: activePanel === 'tools', spin: activePanel === 'tools' }" @tap="togglePanel('tools')" role="button" :aria-label="$t('a11y.moreTools')" :aria-expanded="activePanel === 'tools'"><text aria-hidden="true">＋</text></view>
+        </block>
+      </view>
+
+      <!-- 语音形态 -->
+      <view v-else class="holdrow">
+        <view class="iconbtn" @tap="setMode('default')" role="button" :aria-label="$t('a11y.backToKeyboard')"><text aria-hidden="true">⌨</text></view>
+        <view
+          class="holdtalk"
+          :class="{ press: holdPressing }"
+          role="button" :aria-label="$t('a11y.holdToTalk')"
+          @touchstart.prevent="startHold"
+          @touchend.prevent="endHold"
+          @touchcancel.prevent="cancelHold"
+        >
+          <text>{{ holdPressing ? (asrText || $t('chatIn.t04')) : $t('chatIn.t05') }}</text>
+        </view>
+      </view>
+
+      <!-- ＋号面板：6 个工具，横向滚动（窄屏放不下 6 个时滑动查看） -->
+      <view v-if="activePanel === 'tools'" class="panel">
+        <view class="tools-grid">
+          <view
+            v-for="t in tools" :key="t.key"
+            class="tool" :class="{ sep: t.sep }"
+            @tap="onTool(t.key)" role="button" :aria-label="$t(t.lk)"
+          >
+            <view class="tool-i"><text>{{ t.icon }}</text></view>
+            <text class="tool-s">{{ $t(t.lk) }}</text>
+          </view>
+        </view>
+        <!-- 「清空这段对话」已移到猫名胶囊的 ⋯ 菜单里：
+             它是没有防护的破坏性操作，原来就贴在输入框正下方，
+             误触一次整段对话就没了。现在和改名 / 删猫放在一起。 -->
+      </view>
+    </view>
+
+    <!-- 刚拍下的那张：浮在最上层，点一下收起。
+         前置自拍是为了人猫同框，拍完得让人先看清这张。 -->
+    <view v-if="shotPhoto" class="shot-layer" @tap="closeShot">
+      <image class="shot-img" :src="shotPhoto" mode="aspectFill" role="button" :aria-label="$t('a11y.photoThumb')"></image>
+      <text class="shot-tip">{{$t('chat.t19')}}</text>
+    </view>
+
+    <!-- 浮层提示 -->
+    <view class="phase" :class="{ on: !!phaseText }" role="status" aria-live="polite"><text>{{ phaseText }}</text></view>
+    <view class="toast" :class="{ on: !!toastText }" role="status" aria-live="polite"><text>{{ toastText }}</text></view>
+
+    <!-- 气泡长按：玻璃操作菜单（点空白关闭） -->
+    <view v-if="menuBubble" class="menu-mask" @tap="onMaskTap" role="dialog" aria-modal="true">
+      <view
+        class="bubble-menu glass"
+        :style="{ left: menuPos.left + 'px', top: menuPos.top + 'px' }"
+        @tap.stop
+      >
+        <view class="bm-item" @tap="copyQuote"><text>{{$t('chat.t20')}}</text></view>
+      </view>
+    </view>
+
+    <!-- 猫名胶囊点开：改名 / 档案 / 换猫。
+         原来点一下直接弹输入框，误触就打断对话；现在先给一层选择。 -->
+    <view v-if="petSheet" class="ps-mask" @tap="petSheet = false" role="dialog" aria-modal="true">
+      <view class="ps-card glass" :class="{ dragging: psDragging }" :style="psStyle" @tap.stop>
+        <view
+          class="ps-drag"
+          @touchstart="onPsDragStart" @touchmove.stop="onPsDragMove"
+          @touchend="onPsDragEnd" @touchcancel="onPsDragEnd"
+        >
+          <view class="grab" aria-hidden="true"></view>
+        </view>
+        <view class="ps-head">
+          <text class="ps-name">{{ petName }}</text>
+          <text class="ps-sub">{{ groupCats.length > 1 ? $t('chatIn.t06') + groupCats.length + $t('chatIn.t07') : $t('chatIn.t08') }}</text>
+        </view>
+        <view class="ps-item" @tap="sheetRename"><text>{{$t('chat.t23')}}</text></view>
+        <view class="ps-item" @tap="sheetProfile"><text>{{$t('chat.t24')}}</text></view>
+        <view class="ps-item" @tap="sheetSwitch"><text>{{$t('chat.t25')}}</text></view>
+        <view class="ps-item danger" @tap="sheetClearChat"><text>{{$t('chat.t18')}}</text></view>
+        <view class="ps-cancel" @tap="petSheet = false"><text>{{$t('chat.t26')}}</text></view>
+      </view>
+    </view>
+  </view>
+</template>
+
+<script setup lang="ts">
+import { applyChrome, currentLocale, say, t } from '../../locale'
+import { guessExpense, formatMoney, type ExpenseCat } from '../../services/expense'
+import { useToast } from '../../composables/useToast'
+import { useBubbleMenu } from '../../composables/useBubbleMenu'
+import { useCamera } from '../../composables/useCamera'
+import type { Msg } from '../../types/chat'
+import { ref, computed, watch, nextTick, getCurrentInstance, onMounted, onUnmounted } from 'vue'
+import { onLoad, onReady, onShow, onHide } from '@dcloudio/uni-app'
+import { loadPersonaId, type HiddenPersonaId } from '../../domain/persona'
+import { speakOnDemand, stopSpeak } from '../../services/voice'
+import { asrAvailable, startAsr, stopAsr, cancelAsr, asrErrorText } from '../../services/asr'
+import { unlockAudio } from '../../services/tts'
+import {
+  prepareBundledModel, hasNativeRuntime, findInstalledModel, isDeviceWoken, BUNDLED_MODEL_FLAG
+} from '../../services/device-llm'
+import { captureSelfie, captureVideo, isPickCancel, addMoment } from '../../services/moments'
+import { extractTodoByRules, matchChineseColloquial } from '../../services/todo-engine'
+import {
+  loadReminders, saveReminders, scheduleReminder, consumePendingReminderId,
+  isExpiredReminder,
+  type Reminder
+} from '../../services/reminder-scheduler'
+import {
+  readPresence, planProactive, PROACTIVE, SLEEP_HABIT, readPresenceCfg, LEVEL_LIMIT,
+  daysSinceFirstDay, type ProactiveKind
+} from '../../services/presence'
+import { PROACTIVE_HANT } from '../../services/presence-proactive.hant'
+import {
+  observe, impressionBrief, isSulking, isOvertimeHabit, isLateNight,
+  readImpression as readImpressionRaw
+} from '../../services/impression'
+import {
+  activePetId, setActivePet, listPets, PET_PERSONAS, renamePet as renamePetInStore,
+  type Pet, type PetPersonaId
+} from '../../services/store'
+import {
+  nativeReady, readFromPhone, pickFromPhone, restoreFromText,
+  backupNag, markNagShown, treeReady, requestTree
+} from '../../services/backup'
+import {
+  searchMemories, searchOwnerMemories, readOwnerMemories, housematesOf, learnFromText,
+  extractFacts, probePreference, readMemories, isLegacyPet,
+  rememberWatching, resolveWatching, detectPetInText, petNameOf,
+  writeMemories, normalizeFact
+} from '../../services/cat-memory'
+import { watchingText, mateWatchingText } from '../../services/watching-language'
+import { isHealthTopic, healthAnswerText } from '../../services/health-language'
+import { healthBriefForCat } from '../../services/health-event'
+import {
+  detectIntent, fallbackLine, pickLine, PREF_ANSWER, fillPref, KEEP_ACK, KNOWN_ACK, softenLine
+} from '../../domain/lines'
+import { ACKOf, ECHOOf, TopicWordsOf } from '../../domain/lines-i18n'
+import {
+  detectScene, groupLine, pickChimer, pickMediator, pickRival, planFollowUps,
+  type Scene, type SceneInfo
+} from '../../domain/group-dynamics'
+import { readAvatar, type AvatarMeta } from '../../services/avatar'
+import { pickQuirk, quirksOf, quirkByTopic, quirkTpls, quirkReplys } from '../../services/quirks'
+// 首启同意闸门：未同意前挡住整个界面，也不做任何写数据的初始化
+import ConsentGate from '../../components/consent-gate/consent-gate.vue'
+// 自绘确认框：系统 showModal 的白底 + 系统蓝按钮和这套米纸界面不搭
+import AppDialog from '../../components/app-dialog/app-dialog.vue'
+// 只读判定：查今天有没有该喂没喂的药。写入口（打卡）仍在医嘱卡片里，聊天页不碰处方数据
+import { dueDose } from '../../services/prescription'
+import { generate, loadEngine } from '../../services/ai-engine'
+import { buildCloudSystemPrompt, detectOwnerMood, personaBrief } from '../../domain/persona-brief'
+import { generateOnDevice } from '../../services/device-llm'
+
+/**
+ * 本轮主人情绪：在 triggerReply 开头判定一次，主回复和所有群聊接话共用。
+ * 不能放在 generateLineWithAI 里按 promptText 判——接话时传的是"上一只猫的话"，
+ * 判不出主人情绪，就出现"主人倾诉被骂，第一只猫共情了、第二只猫还在毒舌"。
+ */
+let turnOwnerMood: 'down' | 'tired' | null = null
+import { classifyRxIntent, answerFromCard } from '../../services/rx-intent'
+import {
+  loadCatProfile, selectMeow, recordFeedback, ageBriefOf, ageShortOf,
+  type MeowChoice
+} from '../../services/meow-selector'
+
+
+/* ===== 视觉红线：方案 B 配色 / 字体，一个色都不改（见 style 变量） ===== */
+
+/* ===== 聊天历史：与 cat_*_v1 同一套本地 key；没有任何历史 = 首次启动空状态 ===== */
+const CHAT_KEY = 'cat_chat_v1'
+/** 剥除模型可能泄漏的内部标记（|USED:m001 / USED:{memory_id}），保留其余格式与引号 */
+function stripInternalMarks(s: string): string {
+  return s
+    .replace(/\s*[|｜]?\s*USED\s*[:：]\s*\{?\s*[A-Za-z0-9_-]*\s*\}?/gi, '')
+    .replace(/\s+(?=[」』"'“”])/g, '')
+    .replace(/[|｜\s]+$/, '')
+    .trim()
+}
+
+function loadHistory(): Msg[] {
+  try {
+    const store = (globalThis as any).localStorage
+    const raw = store && store.getItem(CHAT_KEY)
+    if (!raw) return []
+    const arr = JSON.parse(raw)
+    if (!Array.isArray(arr)) return []
+    // 洗掉旧历史里已落库的内部标记（如「… |USED:{memory_id}」），避免旧气泡继续露馅
+    return (arr as Msg[]).map(m => {
+      if (m && typeof m.text === 'string' && /USED|memory_id/i.test(m.text)) {
+        return { ...m, text: stripInternalMarks(m.text) }
+      }
+      return m
+    })
+  } catch { return [] }
+}
+function saveHistory(list: Msg[]) {
+  try {
+    const store = (globalThis as any).localStorage
+    if (store) store.setItem(CHAT_KEY, JSON.stringify(list))
+  } catch { /* 隐私模式忽略 */ }
+}
+
+/* ＋号只放真正会做事的三项（1 行 3 列）。
+   「清空对话」是破坏性操作，从九宫格里挪出来，单独一行压低对比（见 .panel-danger）。
+   「换只猫说」替代它：多猫家庭真会用，且不毁数据。 */
+/** 从对话页跳到档案页账单段的一次性标记 */
+const EXPENSE_GOTO_KEY = 'cat_goto_expense_v1'
+
+/* 对话里识别金额 → 建议记账（**只建议，不自动入账**）
+ *
+ * 为什么只建议：自动入账一旦金额或分类识别错，用户要回头改，
+ * 比手动记一次还麻烦。控制权必须在用户手上。
+ * 为什么不做成全屏弹窗：用户正聊着，被问"要记一笔吗"很打断。
+ * 挂在气泡下方的小胶囊，不遮挡、不打断，点一下直达预填好的记账页。 */
+const hintCache = new Map<string, { cents: number; cat: ExpenseCat } | null>()
+function suggestOf(m: Msg): { cents: number; cat: ExpenseCat } | null {
+  if (hintCache.has(m.id)) return hintCache.get(m.id)!
+  // 只对"我"说的话识别：猫的话里出现金额是台词，不是消费
+  const r = m.type === 'cat' ? null : guessExpense(m.text || '')
+  hintCache.set(m.id, r)
+  return r
+}
+function suggestText(m: Msg): string {
+  const s = suggestOf(m)
+  return s ? formatMoney(s.cents) : ''
+}
+function useExpenseHint(m: Msg) {
+  const s = suggestOf(m)
+  if (!s) return
+  try {
+    uni.setStorageSync('cat_expense_prefill_v1', JSON.stringify(s))
+    uni.setStorageSync(EXPENSE_GOTO_KEY, '1')
+  } catch { /* 忽略 */ }
+  uni.switchTab({ url: '/pages/profile/profile' })
+}
+
+/* 6 个工具，分两组：
+ *   前 3 个「对猫」—— 召唤、录音、换猫，只在对话场景有意义
+ *   后 3 个「记录」—— 支出、医嘱、观察，属于日程/档案域，但用户正在聊着
+ *                     想起"刚买了猫粮"时，不该为了记一笔跳三次页面
+ * 两组之间留更大的间距做分隔，不加文字标题（避免文案膨胀）。 */
+const tools = [
+  { key: 'summon', icon: '🐾', lk: 'tool.summon', sep: false },
+  { key: 'record', icon: '📹', lk: 'tool.record', sep: false },
+  { key: 'switch', icon: '🐈', lk: 'tool.switchCat', sep: false },
+  { key: 'expense', icon: '💰', lk: 'tool.expense', sep: true },
+  { key: 'rx', icon: '📋', lk: 'tool.rx', sep: false },
+  { key: 'health', icon: '🩺', lk: 'tool.health', sep: false },
+]
+
+/* ===== 键盘跟随 =====
+ * 真问题：页面是 height:100vh + overflow:hidden，键盘弹起时 100vh 不变，
+ * composer 被压在键盘下面，用户以为「键盘没弹出来」。
+ * 用 visualViewport 的差值把整页底部垫高，输入区就停在键盘上沿。
+ * App/H5 都是 webview，同一套逻辑；小程序走 adjust-position，不进来。 */
+const kbPx = ref(0)
+const kbTyping = ref(false)
+const kbStyle = computed(() => (kbPx.value > 0 ? `padding-bottom:${kbPx.value}px` : ''))
+let vvSync: any = null
+
+// #ifdef H5 || APP-PLUS
+onMounted(() => {
+  const vv: any = (window as any).visualViewport
+  if (!vv) return
+  vvSync = () => {
+    const diff = Math.round(window.innerHeight - vv.height)
+    // 120px 以下视为地址栏伸缩，不跟随，避免输入时页面抖
+    kbPx.value = diff > 120 ? diff : 0
+  }
+  vv.addEventListener('resize', vvSync)
+  vv.addEventListener('scroll', vvSync)
+})
+onUnmounted(() => {
+  const vv: any = (window as any).visualViewport
+  if (vv && vvSync) {
+    vv.removeEventListener('resize', vvSync)
+    vv.removeEventListener('scroll', vvSync)
+  }
+})
+// #endif
+
+function onFieldFocus() {
+  kbTyping.value = true
+  // 键盘已经占掉半屏，底部那排 tab 再压在上面就只剩两行可视区了。
+  // 打字时先收起，失焦再放回来。
+  try { (uni as any).hideTabBar({ animation: false }) } catch { /* 忽略 */ }
+  // 输入时把空状态提示收掉，别和键盘抢位置
+  setTimeout(() => scrollToBottom(), 60)
+}
+function onFieldBlur() {
+  kbTyping.value = false
+  inputFocus.value = false
+  try { (uni as any).showTabBar({ animation: false }) } catch { /* 忽略 */ }
+}
+
+// 人格在首次启动时随机抽取并永久固定，UI 全程不可见
+let personaId: HiddenPersonaId = loadPersonaId()
+type Mood = { key: 'calm' | 'happy' | 'grumpy'; label: string; emoji: string }
+const moods: Mood[] = [
+  { key: 'calm', label: '淡定', emoji: '😌' },
+  { key: 'happy', label: '开心', emoji: '😸' },
+  { key: 'grumpy', label: '有点烦', emoji: '😾' }
+]
+/**
+ * 模型没启动时的上下文接话（每条都按"说话的那只猫"的人格挑）。
+ *
+ * 原来的三个问题：
+ *   ① 八只猫共用 3-4 句通用台词，遮住名字根本分不出谁在说；
+ *   ② 隔两句就循环，听三句就腻（客户测评 P2）；
+ *   ③ 检索记忆时永远读"当前选中的猫"，A 猫会用 B 猫的喜好回答。
+ * 现在：先判意图 → 按这只猫的人格抽一句 → 抽过的进队列不再重复；
+ * 口味类问题单独走"只用自己的记忆"分支。
+ */
+/** 问「我有什么安排」时，台词库路径下把正在盯着的事说出来 */
+function watchingAnswer(userText: string, speaker?: CatSpeaker): string {
+  const q = String(userText || '')
+  if (!/(安排|计划|待办|那件事|什么事|下午|明天|今天要|得做|要做|提醒我)/.test(q)) return ''
+  if (!/[？?吗呢吧]|安排|计划|待办|那件事/.test(q)) return ''
+  try {
+    const catId = speaker?.id || activePetId() || 'legacy'
+    const persona = speaker?.persona || (personaId as string)
+    const watching = readMemories(catId).filter(m => m.kind === 'watching')
+    const own = watching[0]
+    // 别人盯的事：只在"问全家安排"时带一句，且主语是它的名字，绝不认领
+    const askAll = /我们家|家里|大家|谁|都有什么|都有啥/.test(q)
+    const mates = askAll
+      ? housematesOf(catId).filter(h => h.watching.length).slice(0, 2)
+      : []
+
+    // 统一收标点：模板自带句号的别再拼一遍（"我盯着呢。。"很出戏）
+    const endDot = (s: string) => /[。！？!?]$/.test(s) ? s : s + '。'
+    if (!own && !mates.length) return ''
+    if (!own && mates.length) {
+      const m = mates[0]
+      return endDot(mateWatchingText(m.name, m.watching[0], persona))
+    }
+    if (!own) return ''
+    const clean = own.text.replace(/^(主人说)?/, '').replace(/[。！？!?？?]+$/, '')
+    // 问全家安排：先答自己那份，再补一句别人在盯什么
+    if (mates.length) {
+      const m = mates[0]
+      return endDot(clean) + endDot(mateWatchingText(m.name, m.watching[0], persona))
+    }
+    return pickLine([
+      clean + '。',
+      clean + '，我说过了吧。',
+      '哼，' + clean + '——别装忘。'
+    ], 'watch:' + persona + ':' + clean)
+  } catch { return '' }
+}
+
+function pickupLine(userText: string, speaker?: CatSpeaker): string {
+  const q = String(userText || '')
+  const persona = speaker?.persona || (personaId as string)
+  const catId = speaker?.id || activePetId() || 'legacy'
+
+  // ① 主人在问"你爱吃X吗 / 喜欢X吗"：只答自己的，绝不顶替别的猫
+  const probe = probePreference(catId, q)
+  if (probe) {
+    const pref = PREF_ANSWER[persona] || PREF_ANSWER.p001
+    const ownRaw = probe.own || ''
+    const ownFood = ownRaw.replace(/^(最爱吃|爱吃|喜欢吃|爱喝|喜欢喝|吃)/, '')
+    const neg = /不吃|讨厌/.test(ownRaw)
+    const tpl = neg ? pickLine(pref.no, 'pref:no:' + persona + ':' + probe.food)
+      : pickLine(pref.yes, 'pref:yes:' + persona + ':' + probe.food)
+    if (ownRaw) return fillPref(tpl, probe.food, ownFood)
+
+    // 自己没有这条记忆：如果这是别的猫的口味，点明是它的，别认领
+    const mate = housematesOf(catId).find(h => h.facts.some(f => f.includes(probe.food)))
+    if (mate) {
+      const tpl2 = pickLine(pref.mate, 'pref:mate:' + persona + ':' + probe.food)
+      return fillPref(tpl2, probe.food, ownFood, mate.name)
+    }
+    // 完全没有记忆：如实承认，不编
+    return fillPref(pickLine(pref.no, 'pref:none:' + persona), probe.food, ownFood)
+  }
+
+  // ② 问"还记得吗"：有记忆就把事实说出口（带自己的，不借别人的）
+  if (/记得|说过|之前|刚才|上次/.test(q)) {
+    const mems = searchMemories(catId, q, 1)
+    if (mems.length) {
+      const tpl = pickLine(RECALL_TPL[persona] || RECALL_TPL.p001, 'recall:' + persona)
+      return tpl.replace(/\{m\}/g, mems[0].slice(0, 24))
+    }
+  }
+
+  // ③ 其余按意图 + 人格抽
+  const intent = detectIntent(q)
+  return fallbackLine(persona, intent)
+}
+
+/** 年龄类台词：{a} 填「9岁」。按人格挑口气，不说教、不报健康建议 */
+const AGE_TPL: Record<string, string[]> = {
+  p001: ['{a}了。怎么，本喵看着不像？', '呵，{a}。你问这个是想干嘛。'],
+  p002: ['（昂首）本宫{a}了，风华正茂。', '{a}的猫，能有本宫这般气度？'],
+  p003: ['……{a}了。', '嗯，{a}。问这个做什么。'],
+  p004: ['本喵{a}啦~ 还是很黏你的哦。', '{a}了，你要一直陪着本喵呀。'],
+  p005: ['{a}。', '{a}了，谢谢关心。'],
+  p006: ['{a}了！按猫龄算…那能开两个罐头吗？', '{a}，正是最能吃的年纪。'],
+  p007: ['{a}啦，这题我会！', '{a}，我算得可清楚了。'],
+  p008: ['{a}了呀。', '{a}，还好好的呢。'],
+}
+
+/** 回忆类台词的三种口气，{m} 填这只猫自己记得的事 */
+const RECALL_TPL: Record<string, string[]> = {
+  p001: ['记得，{m}。你当本喵跟你一样健忘？', '{m}，这事我记着。'],
+  p002: ['（抚胸）{m}，本宫日日回味。', '（甩袖）{m}，本宫怎会忘。'],
+  p003: ['……记得，{m}。', '哼，{m}，才不是特意记的。'],
+  p004: ['记得记得！{m}，我怎么会忘~', '当然记得呀，{m}。'],
+  p005: ['{m}。记得。', '嗯，{m}。'],
+  p006: ['{m}，记着呢——罐头也记着。', '记得，{m}，那天还开了罐头。'],
+  p007: ['记得啊，{m}，我还能背呢。', '{m}？这题我会。'],
+  p008: ['记得的，{m}。', '嗯，{m}，我一直记着。']
+}
+
+/**
+ * 主人问"我爱吃什么 / 你还记得我吗"：用自己的记忆直接答，不交给模型。
+ *
+ * 为什么不让模型答：实测 1.7B 端侧模型会把"猫自己爱吃鱼"说成"主人爱吃鱼"——
+ * 两个主体在它脑子里是糊的。这类问题答案就在本地手上，确定性回答比"更聪明"重要。
+ * 没有记过就如实说没说过，绝不编一个。
+ */
+const OWNER_TPL: Record<string, string[]> = {
+  p001: ['记得，{m}。你当本喵老年痴呆？', '{m}，这还用问。'],
+  p002: ['（抚胸）{m}，本宫记得清清楚楚。', '（甩袖）{m}，本宫怎会忘。'],
+  p003: ['……{m}。', '哼，{m}，我记得。'],
+  p004: ['记得呀，{m}~', '当然记得，{m}，我记性好着呢。'],
+  p005: ['{m}。', '嗯，{m}。'],
+  p006: ['记得，{m}——不过那不顶饿。', '{m}，说完能开饭吗。'],
+  p007: ['{m}啊，这题我会。', '记得，{m}，我还给你记着账呢。'],
+  p008: ['记得的，{m}。', '嗯，{m}，你说过。']
+}
+const OWNER_UNKNOWN: Record<string, string[]> = {
+  p001: ['你自己没说过，本喵怎么知道。', '不知道，你压根没提过。'],
+  p002: ['（摇头）你从未告知本宫。', '（叹气）此事本宫无从知晓。'],
+  p003: ['……你没说过。', '不知道。'],
+  p004: ['你还没告诉我呀~', '唔，我不知道，你告诉我嘛。'],
+  p005: ['不知道。', '……没说过。'],
+  p006: ['不知道，先说你爱吃什么，我记着。', '这题得你报菜名。'],
+  p007: ['这题超纲了，你没说过。', '不知道啊，你也没给过参考答案。'],
+  p008: ['你还没跟我说过呢。', '嗯……这个我还不知道。']
+}
+
+function answerOwnerFact(userText: string, speaker?: CatSpeaker): string | null {
+  const q = String(userText || '')
+  // 只接"关于主人自己"的问法，别把普通聊天抢走
+  // 必须是"关于主人某件事"的问法：光问「你还记得我吗」不该走这条，那是寒暄
+  const prefAsk = /记得我.*(爱|喜欢|怕|讨厌|吃|喝)|我(最|平时|平常)?(爱|喜欢|怕|讨厌)(吃|喝)?(什么|啥)|我爱吃啥|我喜欢啥/.test(q)
+  // 否定的偏好问法：「我不喜欢吃什么」「我讨厌吃什么」。
+  // 上面那条只认肯定式，真机实测这句会直接掉到通用台词「所以呢？」——
+  // 明明记忆里存着"主人不吃香菜"，却答不上来，等于白记。
+  const negPrefAsk = /我(?:最|平时|平常)?(?:不爱|不喜欢|讨厌|怕|不吃|不喝)(?:吃|喝)?(?:什么|啥)/.test(q)
+  // 事件类问法："我昨天做什么了 / 我最近怎么了"——关键词检索对不上事件词，
+  // 改成取最近一条主人记忆（诊断实证：记了"去打疫苗"却答"啥时候啊"）
+  const eventAsk = /(我|自己)(昨天|今天|上周|前几天|最近).*(做|干|发生|怎么)|还记得我.*(做|干|去|发生)|记得我.{0,4}(的事|事情|啥事|什么)/.test(q)
+  if (!prefAsk && !negPrefAsk && !eventAsk) return null
+  const persona = (speaker?.persona || personaId) as string
+  // 偏好问法按关键词检索；事件问法取最新一条（时间近的更可能是用户想问的）
+  const facts = negPrefAsk
+    // 否定问法定向取「不吃/不喜欢/讨厌/怕」开头的记忆：
+    // 关键词检索会把「爱吃火锅」也捞上来（都含"吃"），问"不喜欢吃什么"却答火锅，更糟。
+    ? readOwnerMemories()
+      .filter(m => /^(?:主人)?(?:不吃|不喝|不喜欢|讨厌|怕)/.test(m.text))
+      .slice(-1).map(m => m.text.slice(0, 80))
+    : prefAsk
+      ? searchOwnerMemories(q, 1)
+      : (readOwnerMemories().slice(-1).map(m => m.text.slice(0, 80)))
+  const pool = facts.length ? (OWNER_TPL[persona] || OWNER_TPL.p001) : (OWNER_UNKNOWN[persona] || OWNER_UNKNOWN.p001)
+  const line = pickLine(pool, (facts.length ? 'own:' : 'own0:') + persona)
+  // 记忆里存的是「主人爱吃辣」，填进台词要变成对主人说的「你爱吃辣」
+  const said = facts.length ? '你' + facts[0].replace(/^主人/, '').slice(0, 20) : ''
+  return line.replace('{m}', said)
+}
+
+/* ===== 群聊接话台词池 =====
+   已挪到 domain/group-dynamics.ts：按「场景 × 人格」分池（接话/劝架/争宠/互怼），
+   并带 talkativeness 权重与抽过不再重复的队列。这里不再保留重复的一份。 */
+
+/* ===== 记忆锚点：只挂"这只猫真的有这条记忆"，不再随机编 =====
+   原来这里是 4 条写死的假记忆 + 22% 随机挂载，猫从没聊过罐头也会标「金枪鱼罐头」。
+   现在改成检索真实记忆：查得到就挂，查不到就不挂 —— 宁可没有，也不编。 */
+function pickMemoryHint(text: string, catId?: string): string | undefined {
+  const id = catId || activePetId() || 'legacy'
+  const hit = searchMemories(id, text, 1)[0]
+  return hit ? hit.slice(0, 14) : undefined
+}
+
+/** 隔天回响台词：猫味、带梗、无真脏字，对应 cat_memories_v1 的几类记忆 */
+const ECHO_PRESETS: { hint: string; text: string }[] = [
+  { hint: '周末给它洗澡', text: '你上次说周末给我洗澡，我还记着呢。别瞪我，本喵记仇守恒。' },
+  { hint: '金枪鱼罐头', text: '你念叨过的金枪鱼罐头，我一字没忘。欠的债，迟早连本带利还我。' },
+  { hint: '怕黑', text: '上次你怕黑不敢关灯，我陪你熬到天亮——这事我不说，没人知道。' },
+  { hint: '夸它可爱', text: '你那句「我家猫真可爱」，我翻出来回味三遍了。哼，很有分寸地回味。' }
+]
+
+import { readPetName, writePetName, readAddressName, syncLegacyName } from '../../services/pet-identity'
+
+/**
+ * 亲密度按"每一只猫"各存一份。
+ *
+ * 原来这里读写裸 key `cat_intimacy_v1`，而档案页读的是 `cat_intimacy_v1_<petId>`，
+ * 两个键根本不通 —— 聊多少轮，档案页都显示 0。现在统一走档案页那套 pk 规则：
+ * legacy 猫沿用老 key，其余猫带 id 后缀。
+ */
+function petKey(base: string, petId: string): string {
+  return isLegacyPet(petId) ? base : base + '_' + petId
+}
+
+function readIntimacy(petId = activePetId()): number {
+  if (!petId) return 0
+  try {
+    const store = (globalThis as any).localStorage
+    const raw = store && store.getItem(petKey('cat_intimacy_v1', petId))
+    if (raw != null) {
+      const n = Number(raw)
+      if (Number.isFinite(n)) return Math.max(0, Math.min(100, n))
+    }
+  } catch { /* 隐私模式忽略 */ }
+  return 0
+}
+
+/**
+ * 老版本把亲密度攒在裸 key 上（所有猫共用一份）。改成按猫存之后，
+ * 那份旧数据会没人读 —— 迁给当前这只猫，别让用户聊过的分凭空消失。
+ *
+ * 但有个前提必须守住：最老的那只猫本身是 legacy，它读写的就是裸 key
+ * （档案页 pk() 对 legacy 返回 base）。只要家里还有 legacy 猫，
+ * 裸 key 就是它的私有数据，绝不能当"全局混算值"迁走或删掉。
+ */
+function migrateIntimacy() {
+  try {
+    const store = (globalThis as any).localStorage
+    if (!store) return
+    const pid = activePetId()
+    if (!pid || isLegacyPet(pid)) return
+    if (listPets().some(p => isLegacyPet(p.id))) return
+    const legacy = store.getItem('cat_intimacy_v1')
+    if (legacy == null) return
+    const target = petKey('cat_intimacy_v1', pid)
+    const cur = store.getItem(target)
+    const curN = cur == null ? null : Number(cur)
+    const legacyN = Number(legacy)
+    // 目标已有真实进度就不动；只补 0 / 空的情况
+    if (curN == null || (curN === 0 && Number.isFinite(legacyN) && legacyN > 0)) {
+      store.setItem(target, legacy)
+    }
+    store.removeItem('cat_intimacy_v1')
+  } catch { /* 隐私模式忽略 */ }
+}
+
+
+async function renamePet() {
+  const v = await dlg.value?.prompt({
+    en: 'ITS NAME',
+    title: '它的名字',
+    value: petName.value,
+    placeholder: '例如：汤圆',
+    confirmText: '改好了',
+    maxlength: 12
+  })
+  // null = 用户取消；空字符串 = 用户清空了，两种情况都不改名
+  if (v == null) return
+  const n = String(v).trim().slice(0, 12)
+  if (!n) return
+  petName.value = n
+  writePetName(n)
+  syncLegacyName()
+  // 猫档案索引里的名字也得改：健康页/档案页的猫名以索引为准，
+  // 只写这一处会出现"对话页改了名，别的页面还是旧名"
+  try { renamePetInStore(activePetId(), n) } catch { /* 索引改名失败不影响对话页显示 */ }
+  // 群聊：同步改掉当前这只猫的成员名，气泡署名立刻生效
+  const cur = groupCats.value.find(c => c.id === activePetId())
+  if (cur) cur.name = n
+  else if (groupCats.value.length) groupCats.value[0].name = n
+}
+
+let seq = 0
+let column = 0
+// 老用户：加载全部真实历史，聊天流底部锚定，首屏只显最近 2–3 条，其余上翻查看
+const messages = ref<Msg[]>(loadHistory())
+// 续接老用户的 id / 栏目序号，避免与历史消息 key 冲突
+seq = messages.value.reduce((mx, m) => Math.max(mx, m.id), 0)
+column = messages.value.reduce((mx, m) => Math.max(mx, m.col || 0), 0)
+const isEmpty = computed(() => messages.value.length === 0)
+
+/* ===== 重装后的找回入口 =====
+   卸载会清掉 localStorage，也会收回备份目录的授权。
+   所以这里分两步：先请用户点一次「使用此文件夹」（授权），App 再自己找最新那份。
+   用户不需要在文件列表里挑 —— 目录里只有一份主备份。 */
+const canRestoreFromPhone = ref(false)
+onMounted(() => { try { canRestoreFromPhone.value = nativeReady() } catch { /* 忽略 */ } })
+
+async function restoreFromPhoneBackup(): Promise<void> {
+  // 第一步：拿目录权限。重装后授权失效，这一次点击是绕不过去的系统规则。
+  if (!treeReady()) {
+    const ok = await requestTree()
+    if (!ok) { showToast(say('toast.t128')); return }
+  }
+  // 第二步：读主备份（固定文件名，只有一份，不用挑）
+  let raw = ''
+  try { raw = readFromPhone() } catch { /* 忽略 */ }
+  // 兜底：目录里没有主备份，再让用户手动挑一个（比如从微信存过来的）
+  if (!raw) raw = await pickFromPhone()
+  if (!raw) { showToast(say('toast.t069')); return }
+  const r = restoreFromText(raw)
+  if (!r.ok) { showToast(r.msg); return }
+  showToast(say('toast.t108', [r.count]))
+  // 1.6 秒：原来的 0.9 秒刚够 toast 淡入就被 reload 冲掉，用户会以为"点了没反应"
+  setTimeout(() => { try { (globalThis as any).location?.reload() } catch { /* 忽略 */ } }, 1600)
+}
+
+/* ===== 备份过期提醒（7 天一次） =====
+   口径见 services/backup.ts：比的是"手机里那份文件最后一次写成功的时间"。
+   自动备份还在跑的时候永远是新鲜的，所以这条基本只会在写不出去时露头，
+   不会变成天天挂在屏幕上的废话。 */
+
+/* 这一次启动里已经露过面的天数。
+   为什么存在模块里而不是组件里：markNagShown() 一写盘，下次再算就 need=false，
+   而 uni-app 的 H5 页面在冷启动时可能先 onShow 再重建组件 —— 存组件里会被清零，
+   条子闪一下就没了。存模块里，重建后 ref 用它的初值，条子就一直在，直到用户处理。
+   0 = 这次启动没露过面。 */
+let nagShownDays = 0
+const backupNagDays = ref(nagShownDays)
+
+function checkBackupNag(): void {
+  if (nagShownDays > 0) { backupNagDays.value = nagShownDays; return }
+  try {
+    const n = backupNag()
+    if (!n.need) { backupNagDays.value = 0; return }
+    backupNagDays.value = n.days
+    nagShownDays = n.days
+    // 记在"已经说过"，七天内不再提；真的备份成功时 AT_KEY 会被刷新，这条自然消失
+    markNagShown()
+  } catch { /* 忽略 */ }
+}
+
+function hideBackupNag(): void {
+  nagShownDays = 0
+  backupNagDays.value = 0
+}
+
+function dismissBackupNag(): void { hideBackupNag() }
+
+/** 跳设置页的备份卡：留个标记，那边 onShow 自己滚过去 */
+function openBackupCard(): void {
+  hideBackupNag()
+  try { localStorage.setItem('cat_bk_focus_v1', '1') } catch { /* 忽略 */ }
+  uni.switchTab({ url: '/pages/settings/settings' })
+}
+// 新消息落库：历史与空状态判断共用 cat_chat_v1，不改任何业务生成逻辑
+watch(messages, v => saveHistory(v), { deep: true })
+// 老历史气泡补一次记忆锚点（写回本地后固定，不会每次打开乱跳）
+ensureMemoryHints()
+const petName = ref(readPetName())
+const mood = ref(moods[0])
+
+/* ===== 多猫群聊：所有猫在同一个聊天室，各自用自己的名字和人格说话 ===== */
+/* ===== 气泡头像：有照片用照片，没有就用画的猫 =====
+   原来这里是 8 个 emoji（🐈🐈‍⬛🐅🦊🐆…）按 tone 轮换，用来区分多猫。
+   emoji 和全站的墨线纸感是两套语言，而且用户明明传了自家猫的照片却看不到。
+   现在：照片 > 画的猫；多猫仍靠 tone 的边框色区分。 */
+const avatarMap = ref<Record<string, AvatarMeta>>({})
+
+function refreshAvatars(): void {
+  const m: Record<string, AvatarMeta> = {}
+  for (const p of listPets()) {
+    const a = readAvatar(p.id)
+    if (a) m[p.id] = a
+  }
+  avatarMap.value = m
+}
+
+/** 消息里记了 speakerId，能精确对上群聊里是哪只猫；单猫消息没有就是当前猫 */
+function catAvatarOf(m: Msg): string {
+  const id = m.speakerId || activePetId()
+  if (!id) return ''
+  const a = avatarMap.value[id]
+  return a ? a.src : ''
+}
+
+type CatSpeaker = { id: string; name: string; persona: PetPersonaId; tone: number }
+const groupCats = ref<CatSpeaker[]>([])
+
+function refreshGroup() {
+  const pets: Pet[] = listPets()
+  groupCats.value = pets.map((p, i) => ({
+    id: p.id,
+    name: p.name,
+    persona: (p.personaId || PET_PERSONAS[i % PET_PERSONAS.length]) as PetPersonaId,
+    tone: i % PET_PERSONAS.length
+  }))
+  // 群聊里 petName 只是默认署名，气泡按每条消息的 speakerName 显示
+  if (!groupCats.value.length) {
+    groupCats.value = [{
+      id: 'legacy', name: petName.value,
+      persona: personaId as PetPersonaId, tone: 0
+    }]
+  }
+}
+refreshGroup()
+
+/**
+ * 挑一只猫回应。优先级：
+ *   1) 显式 @名字 —— 一定派给它；
+ *   2) 口头点名 —— 说着某只猫、又在对它说话（「黑豆你怎么这么烦人」）。
+ *      原来只认 @，于是骂黑豆时轮值派给了橘子，橘子以为在骂自己，
+ *      后面「有人劝架」的判定也跟着错位，被骂的那只全程闭麦。
+ *   3) 都不满足才轮值，比随机公平：用户能感到"这只刚说完，那只接过来"。
+ */
+let lastSpeakerIdx = -1
+function pickSpeaker(text: string): CatSpeaker {
+  const cats = groupCats.value
+  if (!cats.length) return { id: 'legacy', name: petName.value, persona: personaId as PetPersonaId, tone: 0 }
+  for (let i = 0; i < cats.length; i++) {
+    if (text.includes('@' + cats[i].name)) {
+      lastSpeakerIdx = i
+      return cats[i]
+    }
+  }
+  // 口头点名：只在"说的就是这只"时才派，避免「汤圆刚才吃了什么」被误派给汤圆。
+  // 判据是名字在句首，或这句里出现了「你」——即第二人称指向它。
+  const named = cats
+    .map((c, i) => ({ c, i }))
+    .filter(x => text.includes(x.c.name))
+  if (named.length === 1) {
+    const { c, i } = named[0]
+    const atHead = text.trim().indexOf(c.name) <= 1
+    if (atHead || text.includes('你')) {
+      lastSpeakerIdx = i
+      return c
+    }
+  }
+  // 问的是"你"、又没点名 → 就是当前选中的这只猫，别轮给别人。
+  // 原来「你有什么癖好」「你饿不饿」会被轮到另一只猫，用户会觉得"我在问它，它答的谁".
+  // 「你们」是复数，不在此列（那是争宠场景，由一只先表态）。
+  if (!named.length && /你(?!们)/.test(text)) {
+    const act = cats.findIndex(c => c.id === activePetId())
+    if (act >= 0) { lastSpeakerIdx = act; return cats[act] }
+  }
+
+  const idx = (lastSpeakerIdx + 1) % cats.length
+  lastSpeakerIdx = idx
+  return cats[idx]
+}
+const thinking = ref(false)
+// 首次唤醒：原生层还没 ready 时，第一句要等模型冷启动 + 全量 prefill，明显更慢。
+// 给用户一个明确预期，而不是一句轻飘飘的"斟酌措辞"。
+const firstWake = ref(false)
+const waitSeconds = ref(0)
+// 群聊接话收尾提示：几只猫陆续说完，给个明确"都说完了"的信号，
+// 用户才知道不用继续等、可以接着说话了。
+const roundDone = ref(false)
+let roundDoneTimer: ReturnType<typeof setTimeout> | null = null
+function markRoundDone() {
+  roundDone.value = true
+  if (roundDoneTimer) clearTimeout(roundDoneTimer)
+  roundDoneTimer = setTimeout(() => { roundDone.value = false }, 2600)
+}
+const inputText = ref('')
+const scrollTop = ref(0)
+const mode = ref<'default' | 'voice'>('default')
+const activePanel = ref<'tools' | null>(null)
+const holdPressing = ref(false)
+const historyMode = ref(false)
+const phaseText = ref('')
+
+const hasText = computed(() => inputText.value.trim().length > 0)
+
+/* ===== 历史气泡幽灵化：仅最新 1 条保持正常玻璃 ===== */
+const bubbleMsgs = computed(() => messages.value.filter(m => m.type !== 'divider'))
+const latestBubbleId = computed(() => {
+  const b = bubbleMsgs.value
+  return b.length ? b[b.length - 1].id : -1
+})
+/** 「历史」只在上翻历史时才成立。
+ *  原来的写法是 id !== 最新一条，等于说「除了最后一句，其余全是历史」——
+ *  每发一条新消息，前面所有对话就集体褪色，聊天记录看上去像坏了。
+ *  现在只有用户主动上翻（historyMode）才退一档。 */
+function isHist(m: Msg) {
+  if (!historyMode.value || m.type === 'divider') return false
+  // 只把「更早的猫消息」当历史。用户刚发的那条不该把上一句猫回复挤成历史——
+  // 客户实测里，等 AI 思考的那几秒，上一条猫消息会莫名褪色，像坏了。
+  const catIds = bubbleMsgs.value.filter(x => x.type === 'cat').map(x => x.id)
+  const lastCatId = catIds.length ? catIds[catIds.length - 1] : -1
+  return m.type === 'cat' && m.id !== lastCatId
+}
+
+/* 气泡生命周期 / 波形反馈：按 id 记录状态 */
+const lifeState = ref<Record<number, 'in' | 'out' | null>>({})
+const wavePlaying = ref<number | null>(null)
+function setLife(id: number, s: 'in' | 'out' | null) {
+  // 猫一说上屏就记时间：下一条的节奏据此判断"刚聊过"（熟人越聊越快）
+  if (s === 'in') {
+    const m = messages.value.find(x => x.id === id)
+    if (m && m.type === 'cat') lastCatAt = Date.now()
+  }
+  lifeState.value[id] = s
+}
+/**
+ * 老消息存的是「台词」，新消息不再包引号 —— 气泡本身已经是"这是谁说的话"的容器，
+ * 再加一层书名号，读起来像引文，不像聊天。
+ * 渲染时统一剥掉，历史记录也跟着干净。
+ */
+function stripQuote(t?: string): string {
+  const s = String(t || '')
+  const m = s.match(/^「([\s\S]*)」$/)
+  return m ? m[1] : s
+}
+
+/**
+ * 把台词切成「动作」和「话」两类片段，渲染时给动作降一级。
+ * 现在"（抬眼）行，我记着了。"里动作和正文同字号同色，读起来是括号注释混进了台词。
+ * 舞台提示应该退到背景 —— 小一号、淡一档，眼睛自动跳过去。
+ */
+function splitSegs(t?: string): { text: string; act: boolean }[] {
+  const s = stripQuote(t)
+  const out: { text: string; act: boolean }[] = []
+  const re = /（[^）]*）/g
+  let last = 0
+  let m: RegExpExecArray | null
+  while ((m = re.exec(s))) {
+    if (m.index > last) out.push({ text: s.slice(last, m.index), act: false })
+    out.push({ text: m[0], act: true })
+    last = m.index + m[0].length
+  }
+  if (last < s.length) out.push({ text: s.slice(last), act: false })
+  return out.length ? out : [{ text: s, act: false }]
+}
+
+function bubbleClasses(m: Msg) {
+  // over-face 不再参与：相交检测在 scroll-view 里拿到的坐标不可靠，
+  // 明明在屏幕下方也会被判定「压住猫脸」，结果是消息莫名变淡。
+  // 可读性优先，这个装饰性效果先下线。
+  return [
+    isHist(m) ? 'hist' : '',
+    lifeState.value[m.id] === 'in' ? 'life-in' : '',
+    lifeState.value[m.id] === 'out' ? 'life-out' : ''
+  ]
+}
+
+/* =====【改进②-C】猫脸相交检测：滑过正中猫脸核心区（半径 76px）最透 ===== */
+const instance = getCurrentInstance()
+const faceIds = ref<Set<number>>(new Set())
+let faceTick = false
+function requestFacePass() {
+  if (faceTick) return
+  faceTick = true
+  setTimeout(updateFacePass, 30)
+}
+function updateFacePass() {
+  faceTick = false
+  if (!instance) return
+  uni.createSelectorQuery().in(instance).selectAll('.bubble').boundingClientRect((raw: any) => {
+    const rects: any[] = Array.isArray(raw) ? raw : (raw ? [raw] : [])
+    const info: any = (uni as any).getWindowInfo ? (uni as any).getWindowInfo() : uni.getSystemInfoSync()
+    const fx = info.windowWidth / 2
+    const fy = info.windowHeight / 2
+    const R = 76
+    const ids = bubbleMsgs.value.map(m => m.id)
+    const next = new Set<number>()
+    ;(rects || []).forEach((r: any, i: number) => {
+      const hit = !(r.left + r.width < fx - R || r.left > fx + R || r.top + r.height < fy - R || r.top > fy + R)
+      if (hit && ids[i] != null) next.add(ids[i])
+    })
+    faceIds.value = next
+  }).exec()
+}
+
+/* ===== 滚动反馈：只有「用户真的往上翻」才算历史模式 =====
+ * 客户实测踩到的坑：原来用「距底部 >140px」判断，结果新气泡一撑高、
+ * scrollToBottom 还没跟上，就被误判成在看历史，前面所有消息集体褪色，
+ * 看起来像 App 坏了。现在加两道保险：
+ *   1. 阈值提到 220px，给滚动留余量
+ *   2. 正在自动滚到底时不判历史（scrollToBottom 期间置位）
+ */
+let autoScrolling = false
+function onScroll(e: any) {
+  if (autoScrolling) return
+  const d = e.detail || {}
+  const far = (d.scrollHeight - d.scrollTop - d.clientHeight) > 220
+  if (historyMode.value !== far) historyMode.value = far
+  requestFacePass()
+}
+/** 每次调用都要让 scroll-top 真的"变"：uni 内部会和上次的值比较，值相同就不滚 */
+let scrollSeq = 0
+function scrollToBottom() {
+  autoScrolling = true
+  nextTick(() => {
+    // 客户实测：原来这里还套了 40ms setTimeout，消息撑高后这段空窗里
+    // 用户看到最新消息是灰的、位置也不对。改成取到高度就立刻滚。
+    const q = uni.createSelectorQuery().in(instance)
+    q.select('.chat-inner').boundingClientRect()
+    q.exec((res: any[]) => {
+      const inner = res && res[0]
+      if (!inner || !inner.height) return
+      // 直接给内容高度，scroll-view 自己会 clamp 到底部
+      scrollTop.value = Math.round(inner.height) + (++scrollSeq)
+    })
+    setTimeout(() => {
+      historyMode.value = false
+      autoScrolling = false   // 即使上面 q.exec 提前 return，这里也一定复位
+      requestFacePass()
+    }, 260)
+  })
+}
+
+/* ===== 浮层 ===== */
+// 页内轻提示统一走 useToast（原来四个页面各写一份，时长还不一致）
+const { text: toastText, show: showToast, hide: hideToast } = useToast(2100)
+let phaseTimer: any
+function showPhase(s: string, ms = 1200) {
+  // 瞬时状态互斥：召唤提示亮起时，先收起反馈条与“它在想”，一次只亮一个
+  feedbackOn.value = false
+  phaseText.value = s
+  clearTimeout(phaseTimer)
+  phaseTimer = setTimeout(() => { phaseText.value = '' }, ms)
+}
+
+/* 气泡里的"点一下听"原来每条都写一遍，9px 小字，滚一屏出现十几次。
+   改成：这辈子只提示一次，说完就收。 */
+let hintedListen = false
+function hintListenOnce() {
+  if (hintedListen) return
+  hintedListen = true
+  try {
+    if (localStorage.getItem('cat_hint_listen_v1')) return
+    localStorage.setItem('cat_hint_listen_v1', '1')
+  } catch { /* 隐私模式忽略 */ }
+  setTimeout(() => showToast(say('toast.t071')), 700)
+}
+
+function now() {
+  const d = new Date()
+  return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0')
+}
+function pad(n?: number) { return String(n || 0).padStart(2, '0') }
+
+/* ===== 气泡点击：放大弹出 → 停留 → 收缩；同时播放波形 ===== */
+function openEntry(id?: string) {
+  if (!id) return
+  uni.navigateTo({ url: '/pages/wiki/detail?id=' + encodeURIComponent(id), fail: () => {} })
+}
+
+function onBubbleTap(m: Msg) {
+  // 长按刚结束：吞掉浏览器补发的这一次 tap（时间戳由 useBubbleMenu 维护）
+  if (wasLongPressRecently()) return
+  if (lifeState.value[m.id]) return
+  setLife(m.id, 'in')
+  setTimeout(() => {
+    setLife(m.id, 'out')
+    setTimeout(() => setLife(m.id, null), 420)
+  }, 900)
+
+  // 只有猫的话会被念出来。自己的气泡点了只做缩放——
+  // 原来这里不分类型一律提示"在听它说话"，点自己发的消息也在"听"，很怪。
+  if (m.type !== 'cat') return
+  showPhase('在听它说话')
+  if (wavePlaying.value === m.id) {
+    stopSpeak()
+    wavePlaying.value = null
+    return
+  }
+  wavePlaying.value = m.id
+  // 只念台词，不念括号里的动作描写——动作是给人看的，不是给人听的
+  // 音色跟着"说这句话的猫"走：群聊里每只猫的嗓子不一样，不能用全局人格顶替
+  const voiceOwner = groupCats.value.find(c => c.id === m.speakerId)
+  void speakOnDemand(m.speech || speechOnly(m.text) || '', voiceOwner?.persona).then(r => {
+    if (wavePlaying.value === m.id) wavePlaying.value = null
+    // 三种声源都没有（没接声音服务 + 这台设备没有朗读引擎）时，
+    // 不能让用户对着无声的波形反复点 —— 直接说清楚缺什么。
+    // 'muted'（自己关的）和 'empty'（只有动作描写）不提示，那是预期行为。
+    if (r === 'unavailable' && m.speech?.trim()) showToast(say('voice.noengine'))
+  })
+}
+
+/* ===== P1-1：气泡长按 → 玻璃操作菜单 → 金句卡 ===== */
+/* ===== 气泡长按菜单：已抽到 composables/useBubbleMenu.ts =====
+   抽走的是定位、延后挂载、复制台词三件事，页面只留注入。
+   金句卡已删（2026-12-08，产品判断没人会发）。 */
+const {
+  menuBubble, menuPos, pressingId,
+  onBubbleTouchStart, onBubbleTouchMove, onBubbleTouchEnd,
+  closeMenu, onMaskTap, copyQuote,
+  wasLongPressRecently,
+} = useBubbleMenu({ showToast })
+
+/* ---- 猫名胶囊：改名 / 档案 / 换猫 ---- */
+const petSheet = ref(false)
+function openPetSheet() { petSheet.value = true }
+
+/* ---------- 菜单弹层的下滑关闭 ----------
+ * 底部菜单没有下滑手势，摸起来像张静态图。只接在顶部把手上，
+ * 因为下面每一项都要接点击，整块接手势会吞掉 tap。 */
+const psDragY = ref(0)
+const psDragging = ref(false)
+let psStartY = 0
+let psStartT = 0
+function onPsDragStart(e: any) {
+  const t = e.touches?.[0]
+  if (!t) return
+  psStartY = t.clientY
+  psStartT = Date.now()
+  psDragging.value = true
+  psDragY.value = 0
+}
+function onPsDragMove(e: any) {
+  if (!psDragging.value) return
+  const t = e.touches?.[0]
+  if (!t) return
+  psDragY.value = Math.max(0, t.clientY - psStartY)
+}
+function onPsDragEnd() {
+  if (!psDragging.value) return
+  psDragging.value = false
+  const dt = Math.max(Date.now() - psStartT, 1)
+  if (psDragY.value > 80 || psDragY.value / dt > 0.45) {
+    psDragY.value = 900
+    setTimeout(() => { psDragY.value = 0; petSheet.value = false }, 160)
+    return
+  }
+  psDragY.value = 0
+}
+const psStyle = computed(() => (psDragY.value ? { transform: `translateY(${psDragY.value}px)` } : {}))
+function sheetRename() {
+  petSheet.value = false
+  setTimeout(() => renamePet(), 200)
+}
+/** 从猫名菜单里清空对话：先收起弹层，避免两个浮层叠在一起 */
+function sheetClearChat() {
+  petSheet.value = false
+  setTimeout(() => clearChat(), 220)
+}
+function sheetProfile() {
+  petSheet.value = false
+  uni.switchTab({ url: '/pages/profile/profile', fail: () => {} })
+}
+function sheetSwitch() {
+  petSheet.value = false
+  uni.switchTab({ url: '/pages/settings/settings', fail: () => {} })
+}
+
+/* ---- 空状态唯一动作：把光标送进输入框 ---- */
+const inputFocus = ref(false)
+function focusInput() {
+  inputFocus.value = true
+  // uni 的 :focus 在 H5 上只在首次挂载时认一次，运行中改它不会真的聚焦；
+  // 这里直接抓底下的原生 input —— 必须在点击的同一个事件里调，晚了手势上下文就丢了。
+  // #ifdef H5
+  try {
+    const el = document.querySelector('.field input, .field .uni-input-input') as HTMLInputElement | null
+    el?.focus()
+  } catch { /* 忽略 */ }
+  // #endif
+  // 不要用定时器把 focus 置回 false：uni 会把它当成"取消聚焦"，键盘随即收起。
+  // 归位交给 onFieldBlur。
+}
+
+/* ---- 输入栏三形态 ---- */
+function setMode(m: 'default' | 'voice') {
+  mode.value = m
+  if (m === 'voice') activePanel.value = null
+}
+function togglePanel(w: 'tools') {
+  if (mode.value === 'voice') mode.value = 'default'
+  activePanel.value = activePanel.value === w ? null : w
+}
+
+/* ===== 召唤主子：一击播放猫叫 + 猫头唤醒反馈 ===== */
+const summoning = ref(false)
+
+/* 主视觉的表情 = 当前情绪；召唤/思考时临时换成"警觉"那张（竖尾+张嘴），
+   一眼能看出"它有反应了"。四个成品图由 docs/画风A/build.mjs 预拼好，
+   运行时只换 src，不做图层组合。 */
+const catArt = computed(() => {
+  if (summoning.value || thinking.value) return '/static/cat/alert.svg'
+  return `/static/cat/${mood.value.key || 'calm'}.svg`
+})
+let summonTimer: any = null
+let summonReplyTimer: any = null
+let currentChoice: MeowChoice | null = null
+let lastSummonAt = 0
+const feedbackOn = ref(false)
+const feedbackReason = ref('')
+let feedbackTimer: any = null
+let feedbackShowTimer: any = null
+
+/** H5 兜底：Web Audio 合成短促“喵”——600→400→560Hz 滑音 + 颤音，音量小、0.5 秒 */
+function synthMeow() {
+  try {
+    const w = globalThis as any
+    const AC = w.AudioContext || w.webkitAudioContext
+    if (!AC) return
+    const ctx = new AC()
+    const osc = ctx.createOscillator()
+    const gain = ctx.createGain()
+    const lfo = ctx.createOscillator()
+    const lfoGain = ctx.createGain()
+    lfo.frequency.value = 18          // 颤音频率
+    lfoGain.gain.value = 16           // 颤音深度(Hz)
+    lfo.connect(lfoGain)
+    lfoGain.connect(osc.frequency)
+    osc.type = 'sine'
+    const t = ctx.currentTime
+    osc.frequency.setValueAtTime(600, t)
+    osc.frequency.exponentialRampToValueAtTime(400, t + 0.25)
+    osc.frequency.exponentialRampToValueAtTime(560, t + 0.5)
+    gain.gain.setValueAtTime(0.0001, t)
+    gain.gain.exponentialRampToValueAtTime(0.12, t + 0.05)
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.5)
+    osc.connect(gain)
+    gain.connect(ctx.destination)
+    lfo.start(t)
+    osc.start(t)
+    osc.stop(t + 0.52)
+    lfo.stop(t + 0.52)
+    setTimeout(() => { try { ctx.close() } catch { /* 忽略 */ } }, 800)
+  } catch { /* 无音频能力时静默降级，绝不影响召唤功能 */ }
+}
+
+/** H5 子路径部署也能取到静态音频；uni-app 各端统一用 /static/ */
+function resolveAudioSrc(file: string): string {
+  const name = file.replace(/^\/+/, '')
+  try {
+    const env = (import.meta as any).env
+    const base = (env && env.BASE_URL) || '/'
+    return (base.endsWith('/') ? base : base + '/') + 'static/audio/' + name
+  } catch {
+    return '/static/audio/' + name
+  }
+}
+
+/** 播放选中真实 WAV；加载失败降级 Web Audio 合成，绝不影响召唤功能 */
+function playMeow(choice: MeowChoice) {
+  let fellBack = false
+  const fallback = () => {
+    if (fellBack) return
+    fellBack = true
+    synthMeow()
+  }
+  try {
+    const inner = (uni as any).createInnerAudioContext ? (uni as any).createInnerAudioContext() : null
+    if (inner) {
+      inner.onError(fallback)
+      inner.src = resolveAudioSrc(choice.asset.file)
+      inner.play()
+      return
+    }
+  } catch { /* 继续走合成兜底 */ }
+  fallback()
+}
+
+/** 召唤主子：按猫资料自动选声 → 播放 → 轻反馈学习 */
+function summonCat() {
+  activePanel.value = null
+
+  // 使用建议：一次只放一次，间隔 60~90 秒，别循环、别“狼来了”
+  const nowMs = Date.now()
+  if (nowMs - lastSummonAt < 60000) {
+    showToast(say('toast.t012'))
+  }
+  lastSummonAt = nowMs
+
+  // 核心：资料 + 当前时段 → 选最合适的真实叫声
+  const choice = selectMeow(loadCatProfile(), { hour: new Date().getHours() })
+  currentChoice = choice
+  playMeow(choice)
+
+  // 猫头被唤醒：轻微跳动 + 光晕增强
+  summoning.value = false
+  setTimeout(() => { summoning.value = true }, 20)
+  clearTimeout(summonTimer)
+  summonTimer = setTimeout(() => { summoning.value = false }, 900)
+  showPhase(t('meow.phaseCall', [t(choice.asset.lk)]))
+
+  // 轻反馈：稍后浮出，用户点一下形成学习闭环
+  clearTimeout(feedbackTimer)
+  clearTimeout(feedbackShowTimer)
+  feedbackOn.value = false
+  feedbackReason.value = choice.reason
+  feedbackShowTimer = setTimeout(() => {
+    // 反馈条贴在回复气泡下方出现时，确保上方的瞬时提示已收起
+    phaseText.value = ''
+    feedbackOn.value = true
+    feedbackTimer = setTimeout(() => { feedbackOn.value = false }, 8000)
+  }, 3800)
+
+  // 猫听见了，稍后回一句（复用现有气泡链路）
+  clearTimeout(summonReplyTimer)
+  summonReplyTimer = setTimeout(() => {
+    pushCatLine(t('meow.summonReply'))
+  }, 3000)
+}
+
+/** 用户标记“来了 / 没理我”：写入本地反馈，影响下次选择权重 */
+function onFeedback(came: boolean) {
+  feedbackOn.value = false
+  clearTimeout(feedbackTimer)
+  clearTimeout(feedbackShowTimer)
+  if (!currentChoice) return
+  const used = currentChoice
+  recordFeedback(used.asset.key, came ? 'came' : 'ignored')
+  showToast(came
+    ? t('meow.phaseLearn', [t(used.asset.lk)])
+    : t('meow.phaseLearn2'))
+  currentChoice = null
+}
+
+/** ＋号实用项：清空当前对话（低频、不依赖 AI，保留图标即可真做） */
+async function clearChat() {
+  if (!messages.value.length) { showToast(say('toast.t049')); return }
+  const ok = await dlg.value?.ask({
+    en: 'CLEAR CHAT',
+    title: '清空当前对话',
+    content: '清空后这段对话记录就没了，确定吗？',
+    confirmText: '清空',
+    cancelText: '算了'
+  })
+  if (!ok) return
+  messages.value = []
+  seq = 0
+  column = 0
+  showToast(say('toast.t042'))
+}
+
+function onTool(key: string) {
+  activePanel.value = null
+  if (key === 'switch') { openPetSheet(); return }
+  if (key === 'record') { takeVideo(); return }
+  if (key === 'summon') { summonCat(); return }
+  // 记录类：跳过去并「直接打开记录界面」，不让用户到了再找按钮
+  if (key === 'expense') { gotoExpense(); return }
+  if (key === 'rx') { uni.navigateTo({ url: '/pages/prescription/new' }); return }
+  if (key === 'health') { uni.navigateTo({ url: '/pages/health/health' }); return }
+}
+
+/** 去档案页的账单段并直接抬起记账弹层。
+ *  switchTab 不能带参数，用 storage 传一个一次性标记，档案页 onShow 消费。 */
+function gotoExpense() {
+  try { uni.setStorageSync(EXPENSE_GOTO_KEY, '1') } catch { /* 忽略 */ }
+  uni.switchTab({ url: '/pages/profile/profile' })
+}
+
+/* ===== 拍主子 / 录一段：已抽到 composables/useCamera.ts ===== */
+const { shotPhoto, closeShot, lastCatLine, takePhoto, takeVideo } = useCamera({
+  messages,
+  showToast,
+  closePanel: () => { activePanel.value = null },
+})
+
+/* ---- 文字输入与发送 ---- */
+function sendText() {
+  const t = inputText.value.trim()
+  if (!t) return
+  inputText.value = ''
+  activePanel.value = null
+  mode.value = 'default'
+  // 强制记忆优先：用户明确说「你记住X」，就别等 AI 从对话里猜
+  const forced = extractForceMemory(t)
+  if (forced) saveForcedMemory(forced)
+  respond(t)
+}
+
+/* ---- 强制记忆（安全词）----
+   平时记忆靠 AI 从对话里提取，但用户想主动交代一件事时，
+   「记住它怕吹风机」是命令句、没有事实上下文，提取器拿不准。
+   这里给一个明确开关：说到「你记住 / 你记下 / 记得」就直接落库，不问 AI。
+
+   防误触发三条：
+     1. 关键词后必须跟内容（≥4 字）
+     2. 内容是问句（以吗/呢/？结尾）不算 —— 「你还记得它怕吹风机吗」是提问
+     3. 已经记过的同一句不重复写，只提示
+   宁可漏判，也不要误伤正常对话。 */
+const FORCE_MEM_RE = /(?:你)?(?:记住|记下|记得)[：:,，]?\s*(.+)$/
+function extractForceMemory(text: string): string | null {
+  const m = text.match(FORCE_MEM_RE)
+  if (!m) return null
+  const body = (m[1] || '').trim()
+  if (body.length < 4) return null
+  if (/[吗呢？?]$/.test(body)) return null
+  return body
+}
+function saveForcedMemory(body: string) {
+  try {
+    const pid = activePetId() || 'legacy'
+    const list = readMemories(pid)
+    const key = normalizeFact(body)
+    if (list.some(f => normalizeFact(f.text) === key)) {
+      showToast(say('memory.alreadyKnown'))
+      return
+    }
+    list.unshift({
+      id: 'm_force_' + Date.now(),
+      text: body,
+      kind: 'preference',
+      at: Date.now(),
+      subject: 'user',
+    })
+    writeMemories(pid, list)
+    showToast(say('memory.saved'))
+  } catch { /* 忽略 */ }
+}
+
+/* ---- 按住说话：原生识别 → 文字 → 与打字完全同一条链路 ----
+   改之前这里只计时长，然后不带任何文字就要回复 —— 用户说什么它都答非所问。
+   现在识别成文字再走 respond()：待办、记忆、模型一个都不少。
+   识别不出来就明说，绝不发一条假装"录到了"的语音条。 */
+let holdStart = 0
+const asrText = ref('')
+let asrPending: Promise<string> | null = null
+let asrResolve: ((t: string) => void) | null = null
+let asrReject: ((e: string) => void) | null = null
+
+function startHold() {
+  if (holdPressing.value) return
+  holdStart = Date.now()
+  holdPressing.value = true
+  asrText.value = ''
+
+  if (!asrAvailable()) {
+    showToast(say('toast.t092'))
+    setMode('default')
+    setTimeout(() => focusInput(), 120)
+    return
+  }
+
+  asrPending = new Promise<string>((resolve, reject) => {
+    asrResolve = resolve
+    asrReject = reject
+  })
+  startAsr({
+    partial: t => { asrText.value = t.slice(-18) },
+    final: t => { asrResolve?.(t) },
+    error: e => { asrReject?.(e) }
+  })
+}
+
+function cancelHold() {
+  if (!holdPressing.value) return
+  holdPressing.value = false
+  asrText.value = ''
+  asrPending = null
+  asrResolve = null
+  asrReject = null
+  cancelAsr()
+}
+
+async function endHold() {
+  if (!holdPressing.value) return
+  holdPressing.value = false
+  const d = Date.now() - holdStart
+  const p = asrPending
+  asrPending = null
+  asrResolve = null
+  asrReject = null
+  if (!p) return
+
+  // 按一下就松：不收这次，免得把半句"嗯"当成一句话发出去
+  if (d < 500) {
+    cancelAsr()
+    asrText.value = ''
+    showToast(say('toast.t030'))
+    return
+  }
+
+  stopAsr()
+  try {
+    const text = (await withTimeout(p, 4000)).trim()
+    asrText.value = ''
+    if (text) respond(text)
+    else showToast(say('toast.t065'))
+  } catch (e: any) {
+    asrText.value = ''
+    showToast(asrErrorText(String(e || '')))
+  }
+}
+
+/** 识别器偶尔不回调：给个上限，别让"听着呢"一直挂着 */
+function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const t = setTimeout(() => reject('timeout'), ms)
+    p.then(
+      v => { clearTimeout(t); resolve(v) },
+      e => { clearTimeout(t); reject(e) }
+    )
+  })
+}
+
+/* ---- 消息生成：全部 append 到同一条连续聊天流 ---- */
+function respond(userText: string) {
+  const id = ++seq
+  messages.value.push({ id, type: 'me', text: userText, time: now() })
+  setLife(id, 'in')
+  setTimeout(() => setLife(id, null), 700)
+  // 情绪要在待办识别之前算好：detectTodo 要靠它跳过"倾诉被当待办"的误判
+  turnOwnerMood = detectOwnerMood(userText)
+  markMsgAt()   // 主动层靠它判断"多久没说话了"
+  detectTodo(userText)
+  triggerReply(userText)
+}
+
+/* ============ P0：待办识别 → 本地调度 → 到点主动气泡 ============ */
+
+let todoConfirmLine = ''               // 识别到有时间：猫回复末尾自然带一句确认
+let todoAskTime = false                // 识别到待办但没时间：本轮猫反问补全
+let awaitingTimeFor: string | null = null  // 反问后等待用户补时间的待办标题
+
+function createReminder(title: string, originalText: string, timeText: string, remindAt: number) {
+  const clean = (title || originalText || '').trim().slice(0, 12)
+  // 多猫归属：「黑豆要洗澡」归黑豆，「汤圆要吃药」归汤圆，没点名才归当前猫。
+  // 用原文判（标题被截到 12 字，猫名可能刚好被切掉）。
+  const ownerCats = groupCats.value.map(c => ({ id: c.id, name: c.name }))
+  const ownerId = detectPetInText(originalText || clean, ownerCats, activePetId() || 'legacy')
+  const r: Reminder = {
+    id: 'r_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+    title: clean,
+    originalText,
+    timeText,
+    remindAt,
+    createdAt: Date.now(),
+    status: 'pending',
+    repeat: 'none',
+    petId: ownerId
+  }
+  const list = loadReminders()
+  // ===== 去重：同一件事说多次，不该建多条 =====
+  // 记忆入库那边有 isSameFact 去重，待办这条链路原来漏了。
+  // 实测：随口说 4 次「想去爬山」，记录页就出现 4 条一模一样；「我要出差」和
+  // 「我要出差三天」也各建一条。真实用户重复说是常态，一天下来列表直接烂掉。
+  // 判据两条：标题相同或互为子串（「我要出差」⊂「我要出差三天」），
+  // 且时间相同或都空 / 相差 5 分钟内 —— 才算同一件事。
+  const nearTitle = (a: string, b: string) =>
+    a === b || (a.length > 1 && b.includes(a)) || (b.length > 1 && a.includes(b))
+  const dup = list.find(x => {
+    if (x.status !== 'pending') return false
+    const t = String(x.title || '').trim()
+    if (!t || !nearTitle(t, clean)) return false
+    if (remindAt && x.remindAt) return Math.abs(x.remindAt - remindAt) < 5 * 60 * 1000
+    return !remindAt && !x.remindAt
+  })
+  if (dup) return dup
+
+  list.push(r)
+  saveReminders(list)
+  // 让它「替你盯着」：写一条猫口吻的记忆，之后聊天能自然提起。
+  // 失败不影响建待办本身。
+  try {
+    // 口吻按"归属那只猫"的人格走，不是全局人格——多猫家庭每只猫性格不同
+    const owner = groupCats.value.find(c => c.id === ownerId)
+    const ownerPersona = owner?.persona || personaId
+    rememberWatching(ownerId, watchingText(clean, ownerPersona), r.id, clean)
+  } catch { /* 记忆写入失败不影响待办 */ }
+  // 调度失败不影响对话主流程（插件缺失时内部已自动降级）
+  scheduleReminder(r).catch(() => {})
+  return r
+}
+
+/** 发消息后调用：规则识别 → 有时间就入库调度，没时间就反问补全 */
+function detectTodo(userText: string) {
+  // 客户实测踩到的坑：问「你还记得我家猫怕打雷吗」被当成待办，
+  // 猫回「啥时候啊？给个准话。」——完全答非所问。
+  // 回忆类问句一律不进待办识别，先让对话正常走。
+  const q = String(userText || '')
+  if (/记得|说过|之前|刚才|上次/.test(q) && /吗[？?]?$|呢[？?]?$|[？?]$/.test(q)) return
+  // 情绪倾诉不是待办：「被老板骂了心里堵得慌」被当成"记住这事"→ 尾巴冒出"行我记着了"，
+  // 打断共情。这类句子交给共情链路，不进提醒识别。
+  if (turnOwnerMood === 'down') return
+  // 已经发生的事不是待办：「我昨天带它去打疫苗了」被当成待办→ 反问"啥时候"，
+  // 完全答非所问。带明确过去时间 + 句尾"了"的，是陈述不是安排。
+  if (/(昨天|上周|前几天|今天).*了$/.test(q)) return
+
+  // 上一轮反问补全：用户这句只给了时间 → 直接补齐，不重复走识别
+  if (awaitingTimeFor) {
+    const t = matchChineseColloquial(userText, new Date())
+    if (t) {
+      createReminder(awaitingTimeFor, userText, t.text, t.date.getTime())
+      awaitingTimeFor = null
+      todoConfirmLine = '行，我记着了。'
+      return
+    }
+    awaitingTimeFor = null
+  }
+
+  const ex = extractTodoByRules(userText)
+  if (!ex || !ex.is_todo) return
+
+  if (ex.remind_at == null || ex.remind_at <= 0) {
+    awaitingTimeFor = ex.title
+    todoAskTime = true
+    return
+  }
+  createReminder(ex.title, userText, ex.time_text, ex.remind_at)
+  todoConfirmLine = '行，我记着了。'
+}
+
+/** 猫味提醒台词：按隐藏人格选一句，复用猫的语气，不做系统冷通知 */
+const REMINDER_LINES: Record<string, string[]> = {
+  p001: ['说好的{title}呢？我可没耐心催第二遍。', '哼，{title}这事你倒是记得挺随便。'],
+  p002: ['{title}！本喵的戏都演到第三幕了。', '观众都散了，你的{title}还没影。'],
+  p003: ['才不是等你呢……{title}你自己看着办。', '{title}？我提醒你一下，顺便而已。'],
+  p004: ['{title}还来得及，慢慢来，我陪着你。', '别忘了{title}哦，我知道你最近挺累的。'],
+  p005: ['那个……{title}，是不是、是不是该做了……', '我、我只是顺便提一句{title}。'],
+  p006: ['{title}，准了，立刻去办。', '本喵罩着你，但{title}不许拖。'],
+  p007: ['{title}？对了顺便说，昨天那条鱼也不见了。', '说回{title}——哎呀我又跑题了。'],
+  p008: ['{title}像月光一样，落在我没等到你的窗台。', '影子都替我记着{title}。']
+}
+
+function pickReminderLine(r: Reminder): string {
+  const pool = REMINDER_LINES[personaId] || REMINDER_LINES.p001
+  const base = pool[Math.floor(Math.random() * pool.length)]
+  return '「' + base.replace(/\{title\}/g, r.title || '那件事') + '」'
+}
+
+function isDue(r: Reminder, nowMs: number): boolean {
+  // snoozed 也要能到点（「明天吧」改了 remindAt 后状态是 snoozed）；
+  // 已 fired / done / cancelled 不再弹。
+  // 疗程结束的（吃满 7 天的药）也不再弹，否则药停了还会突然冒一句
+  if (isExpiredReminder(r, nowMs)) return false
+  return !!r && (r.status === 'pending' || r.status === 'snoozed') &&
+    typeof r.remindAt === 'number' && r.remindAt > 0 && r.remindAt <= nowMs
+}
+
+/** onLoad/onShow：检查到点提醒；notifyId 来自通知点击，优先匹配它 */
+function checkDueReminders(notifyId: string | null) {
+  const nowMs = Date.now()
+  const list = loadReminders()
+  // 多猫：只弹当前猫的提醒。以前带 `!r.petId ||` 兜底，缺 petId 的提醒会在所有猫的页面响。
+  const petId = activePetId()
+  const pool = petId ? list.filter(r => r.petId === petId) : list
+  let due: Reminder | null = null
+  if (notifyId) {
+    // 通知可能属于另一只猫：先在**全量**里按 id 找，找到就切过去，
+    // 否则用户点 A 猫的喂药提醒，进来看到的是 B 猫，弹层还静默不出现。
+    const anyHit = list.find(r => r.id === notifyId)
+    if (anyHit && anyHit.petId && anyHit.petId !== petId) {
+      try {
+        setActivePet(anyHit.petId)
+        location.reload()
+        return
+      } catch (e) { console.warn('[reminder] 切猫失败', e) }
+    }
+    const hit = pool.find(r => r.id === notifyId && isDue(r, nowMs))
+    if (hit) due = hit
+  }
+  if (!due) {
+    const hit = pool.find(r => isDue(r, nowMs))
+    if (hit) due = hit
+  }
+  if (!due) return
+
+  // 先标记 fired 再写回，避免 onLoad/onShow 重复弹同一条
+  due.status = 'fired'
+  saveReminders(list)
+  showDueBubble(due)
+}
+
+function showDueBubble(r: Reminder) {
+  messages.value.push({ id: ++seq, type: 'divider', text: '今天 · 它想起了一件事' })
+  const id = ++seq
+  messages.value.push({
+    id,
+    type: 'cat',
+    text: pickReminderLine(r),
+    time: now(),
+    col: ++column,
+    emo: '记仇',
+    reminderId: r.id,
+    entryId: r.entryId,
+    actions: true,
+    memoryHint: pickMemoryHint(r.title || '')
+  })
+  setLife(id, 'in')
+  setTimeout(() => setLife(id, null), 700)
+  scrollToBottom()
+}
+
+function pushCatLine(line: string) {
+  const who = pickSpeaker('')
+  const id = ++seq
+  // {n} 是"我是谁"那类台词的名字占位：所有猫台词都从这一个出口上屏，
+  // 在这里统一填成说话那只猫的名字，其他地方就不用各自记得替换。
+  const txt = String(line || '').replace(/\{n\}/g, who.name || petName.value || '')
+  messages.value.push({
+    id, type: 'cat', text: txt, time: now(),
+    col: ++column, emo: mood.value.label,
+    memoryHint: pickMemoryHint(line, who.id),
+    speakerId: who.id, speakerName: who.name, speakerTone: who.tone
+  })
+  setLife(id, 'in')
+  setTimeout(() => setLife(id, null), 700)
+  scrollToBottom()
+}
+
+/* ===== P1-2：记忆锚点 + 隔天回响 ===== */
+
+/** 老用户的历史气泡：缺锚点的按台词补一次（写回后固定，不再跳动） */
+function ensureMemoryHints() {
+  messages.value.forEach(m => {
+    if (m.type === 'cat' && !m.memoryHint) m.memoryHint = pickMemoryHint(m.text || '')
+  })
+}
+
+const LAST_OPEN_KEY = 'cat_last_open_v1'
+function dateStamp(d = new Date()): string {
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0')
+}
+
+/** 隔天回响只读"这一只"的记忆（用统一入口，不再直接读老 key 串味） */
+function readMemoryTexts(): string[] {
+  return readMemories(activePetId() || 'legacy').map(m => String(m.text || '')).filter(Boolean)
+}
+
+/** 从记忆里挑一条最贴近的回响；没有任何真实记忆就返回 null（不编旧账） */
+function pickEcho(): { hint: string; text: string } | null {
+  const mems = readMemoryTexts()
+  if (!mems.length) return null
+  const t = mems[Math.floor(Math.random() * mems.length)]
+  if (/洗|澡|周末|答应/.test(t)) return ECHO_PRESETS[0]
+  if (/罐|鱼|吃|食/.test(t)) return ECHO_PRESETS[1]
+  if (/黑|夜|灯/.test(t)) return ECHO_PRESETS[2]
+  if (/夸|可爱|好看|漂亮/.test(t)) return ECHO_PRESETS[3]
+  return null
+}
+
+/** onLoad/onShow：隔天（上次日期 < 今天）自动插一条带记忆锚点的回响气泡 */
+function checkNextDayEcho() {
+  try {
+    const store = (globalThis as any).localStorage
+    if (!store) return
+    const today = dateStamp()
+    const last = store.getItem(LAST_OPEN_KEY)
+    if (!last) { store.setItem(LAST_OPEN_KEY, today); return }  // 首次打开：只写今天
+    if (last >= today) return                                  // 同一天 / 时钟回拨：不插
+    store.setItem(LAST_OPEN_KEY, today)
+
+    const echo = pickEcho()
+    if (!echo) return
+    messages.value.push({ id: ++seq, type: 'divider', text: '隔天 · 它翻出了旧账' })
+    const id = ++seq
+    messages.value.push({
+      id,
+      type: 'cat',
+      text: echo.text,
+      time: now(),
+      col: ++column,
+      emo: '记仇',
+      memoryHint: echo.hint
+    })
+    setLife(id, 'in')
+    setTimeout(() => setLife(id, null), 700)
+    scrollToBottom()
+  } catch { /* 隐私模式：跳过回响，不影响主流程 */ }
+}
+
+type ReminderAction = 'done' | 'snooze' | 'known'
+
+/** 操作胶囊：好了 / 明天吧 / 知道了 */
+function onReminderAction(m: Msg, action: ReminderAction) {
+  const list = loadReminders()
+  const r = list.find(x => x && x.id === m.reminderId)
+  if (!r) return
+  m.actions = false
+
+  if (action === 'done') {
+    r.status = 'done'
+    saveReminders(list)
+    try {
+      // 按待办归属猫清理，不是当前猫——否则 A 猫盯的事办完了，B 猫还在催
+      const pid = r.petId || activePetId() || 'legacy'
+      const owner = groupCats.value.find(c => c.id === pid)
+      resolveWatching(pid, r.id, watchingText(r.title, owner?.persona || personaId, true))
+    } catch { /* 记忆清理失败不影响待办 */ }
+    pushCatLine('哼，这才对。')
+  } else if (action === 'snooze') {
+    const base = Math.max(typeof r.remindAt === 'number' && r.remindAt > 0 ? r.remindAt : 0, Date.now())
+    r.remindAt = base + 24 * 60 * 60 * 1000
+    r.timeText = '明天'
+    r.status = 'pending'
+    saveReminders(list)
+    scheduleReminder(r).catch(() => {})
+    pushCatLine('又放我鸽子……')
+  } else {
+    r.status = 'fired'
+    saveReminders(list)
+  }
+}
+
+/* ============ 真 AI：按设置页选择的引擎路由，失败静默降级到上下文接话 ============ */
+
+/**
+ * 读最近 5 轮对话。关键改动：每条猫消息都带上说话人。
+ *
+ * 群聊共享聊天记录（SillyTavern 也是这样），但每只猫必须能分清
+ * "哪句是我说的、哪句是别的猫说的" —— 否则它会把自己当成 B，
+ * 接着 B 的话往下说，这正是"串味"的另一半原因。
+ */
+function buildHistory(): { user: string; cat: string; catName?: string }[] {
+  const recent = messages.value
+    .filter(m => m.type === 'me' || m.type === 'cat')
+    .slice(-12)
+  const turns: { user: string; cat: string; catName?: string }[] = []
+  let cur: { user: string; cat: string; catName?: string } = { user: '', cat: '' }
+  for (const m of recent) {
+    if (m.type === 'me') {
+      if (cur.user || cur.cat) turns.push(cur)
+      cur = { user: cleanAIText(m.text || ''), cat: '' }
+    } else {
+      // 多只猫连着说时，保留每句的作者，用分号串起来（同一条 user 轮次内）
+      const who = m.speakerName || petName.value
+      const line = cleanAIText(m.text || '')
+      if (cur.cat) {
+        cur.cat = cur.cat + '；' + (who !== (cur.catName || '') ? '[' + who + ']' : '') + line
+        cur.catName = ''
+      } else {
+        cur.cat = line
+        cur.catName = who
+      }
+    }
+  }
+  if (cur.user || cur.cat) turns.push(cur)
+  return turns.slice(-5)
+}
+
+/**
+ * 台词清洗：去思考标签 / 压空白 / 去首尾引号 / 限长 100 字。
+ *
+ * 动作描写（如「（耳朵抖抖）」）不再粗暴删掉——那是人格的一部分，
+ * SillyTavern / Character.ai 都把动作当作角色表达保留。
+ * 但语音只念台词，不念动作：speechOnly() 负责分离。
+ */
+function cleanAIText(raw: any): string {
+  if (typeof raw !== 'string') return ''
+  let s = raw.replace(/<think>[\s\S]*?<\/think>/gi, '').replace(/<\/?think>/gi, '')
+  // 小模型偶尔吐 markdown 加粗/代码符（**台词**、`台词`），气泡里会原样显示星号
+  s = s.replace(/\*+([^*]{1,60})\*+/g, '$1').replace(/`+([^`]{1,60})`+/g, '$1')
+  // 小模型会把 prompt 里的历史复述出来，吐成「（抬眼）；[橘子]都别急」这种拼接。
+  // 只保留第一段，把后面带猫名标注的续写全砍掉。
+  s = s.replace(/[；;]\s*\[[^\]]{1,8}\][\s\S]*$/, '')
+  s = s.replace(/\[[^\]]{1,8}\][^，。！？]{0,30}$/, '')
+  s = stripInternalMarks(s)
+  s = s.replace(/\s+/g, ' ').trim()
+  s = s.replace(/^[「『"'“”]+/, '').replace(/[」』"'“”]+$/, '')
+  return s.slice(0, 100).trim()
+}
+
+/** 给语音用的纯台词：去掉括号动作和星号旁白，免得念出「（耳朵抖抖）」露馅 */
+function speechOnly(raw: any): string {
+  return String(raw || '')
+    .replace(/[（(][^）)]{1,16}[）)]/g, '')
+    .replace(/\*[^*]{1,24}\*/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+/**
+ * 调本机模型服务生成一句真台词；任何失败（未启动 / 网络 / 超时）都抛出，
+ * 由上层 triggerReply 兜底到上下文接话。
+ */
+/** 本会话里模型是否已经确认连不上。
+ *  接话如果每次都去等一个注定失败的请求，等回来时用户早就翻页了 ——
+ *  实测同一条消息有时 6 秒内只冒出一只猫，就是这么被拖没的。 */
+let aiDown = false
+/** 掉线后的重试时间点：别每条消息都白等一次超时，但也不能一掉线就再也不试 */
+let aiRetryAt = 0
+
+async function generateLineWithAI(
+  userText: string,
+  speaker?: CatSpeaker,
+  peer?: { name: string; line: string },
+  hint?: string,
+  forceEngine?: 'local-device' | 'cloud' | 'local'
+): Promise<string> {
+  // 群聊接话：把上一只猫的话作为"同伴说的"，让这只猫回的是它，而不是主人。
+  // 原来 peer 存在时 userText 被整段丢掉 —— 模型只知道"同伴说了什么"，
+  // 不知道主人到底在聊什么，接话自然接不到点上。现在两句都给它。
+  const promptText = peer
+    ? (userText ? '主人刚才说「' + userText + '」。' : '')
+      + peer.name + '接着说「' + peer.line + '」。' + (hint || '你接它一句。')
+    : userText
+  const history = buildHistory()
+  const catId = speaker?.id || activePetId() || 'legacy'
+  // 记忆必须按"这只猫"检索：A 猫的检索里绝不能出现 B 猫的偏好
+  const memories = searchMemories(catId, peer ? peer.line : promptText, 4)
+  const ownerFacts = searchOwnerMemories(promptText, 3)
+  // 家里其他猫只作为"别人家的事"传进去，prompt 里明确不许认领
+  const housemates = housematesOf(catId)
+    .filter(h => h.facts.length || h.watching.length)
+    .map(h => ({ name: h.name, facts: h.facts, watching: h.watching }))
+  // 主人最近记的身体情况：让猫知道"被记着"，但只给现象、不给判断
+  const healthBrief = healthBriefForCat(catId)
+  // 年龄按这只猫算：让它能自然说「本喵都八岁了」
+  const ageBrief = ageBriefOf(catId)
+  const name = speaker ? speaker.name : petName.value
+  const persona = speaker ? speaker.persona : personaId
+  const text = await generate({
+    userText: promptText,
+    petName: name,
+    addressName: readAddressName(),
+    persona,
+    mood: mood.value.label,
+    intimacy: readIntimacy(catId),
+    history,
+    memories,
+    ownerFacts,
+    housemates,
+    partner: peer || undefined,
+    systemPrompt: buildCloudSystemPrompt({
+      petName: name,
+      persona,
+      mood: mood.value.label,
+      intimacy: readIntimacy(catId),
+      addressName: readAddressName(),
+      history,
+      memories,
+      ownerFacts,
+      housemates,
+      partner: peer,
+      // 主人倾诉时共情规则压过毒舌人格；本轮所有猫（含接话）共用这一个判定
+      ownerMood: turnOwnerMood,
+      // 印象只给"倾向"，不说破 —— 真猫不会说"你最近凶过我三次"
+      impression: impressionBrief(catId),
+      // 健康记录：猫知道被记了什么，但不知道意味着什么（prompt 里写死了禁令）
+      healthBrief,
+      // 自己的年纪：能应「你多大了」，但不许给健康建议
+      ageBrief
+    })
+  }, 500, forceEngine)
+  const clean = cleanAIText(text)
+  if (!clean) throw new Error('AI empty text')
+  // 模型偶发吐英文 / 乱码时按脏数据降级到预设台词，不让怪台词进气泡
+  if (!/[\u4e00-\u9fa5]/.test(clean)) throw new Error('AI non-Chinese text')
+  return fixActionSubject(clean, name, prevSpeakerNames(name))
+}
+
+/**
+ * 动作描写的主体必须是说话的那只猫。
+ * 接话时 prompt 里会带上「黑豆刚才说…」，模型常常顺着写成「（黑豆尾巴一甩）」，
+ * 但气泡署名是汤圆，用户看到的就成了"汤圆做出了黑豆的动作"。
+ *
+ * 只替换「别的猫名 + 身体部位」这一种组合 —— 那是把主体写错了；
+ * 「（冲黑豆翻了个白眼）」里出现黑豆是对的（它是我动作的对象），必须保留。
+ */
+const BODY_PART = '(?:尾巴|耳朵|爪子|爪|眼睛|眼|鼻子|鼻|胡须|胡|额头|脑袋|脑|头|脸|身子|身体|屁股|背|腿|舌)'
+function fixActionSubject(line: string, selfName: string, others: string[]): string {
+  if (!selfName) return line
+  const m = line.match(/^[（(]([^）)]{0,40})[）)]/)
+  if (!m) return line
+  let inner = m[1]
+  for (const other of others) {
+    if (!other || other === selfName) continue
+    inner = inner.replace(new RegExp(other + '(?=' + BODY_PART + ')', 'g'), selfName)
+  }
+  if (inner === m[1]) return line
+  return line.replace(m[0], '（' + inner + '）')
+}
+
+/** 除自己以外的其他猫名，用来纠正动作主体 */
+function prevSpeakerNames(selfName: string): string[] {
+  return groupCats.value.map(c => c.name).filter(n => n && n !== selfName)
+}
+
+/** 情绪连续化：没触发就维持，有明确信号才变（见 nextMood） */
+/**
+ * 情绪不再每轮随机跳。
+ *
+ * 参考 Moodweaver 的持久情绪状态：情绪由事件驱动，有惯性。
+ * 真人养猫不会因为你多说一句话就从温柔跳到烦躁——那是随机数，不是性格。
+ * 这里只在明确信号下才变：夸奖→开心、指责/负面→有点烦、隔了很久→回淡定。
+ * 连续多轮没有触发就一直维持当前情绪。
+ */
+let lastMoodAt = Date.now()
+function nextMood(userText: string): Mood {
+  const q = String(userText || '')
+  const now = Date.now()
+  const gapMin = (now - lastMoodAt) / 60000
+  const praise = /谢谢|喜欢|爱你|好棒|真乖|厉害|可爱|想你|好不好/.test(q)
+  const annoy = /烦|讨厌|滚|闭嘴|吵|蠢|笨|讨厌你|不要你/.test(q)
+
+  let target: Mood | null = null
+  if (annoy) target = moods.find(m => m.key === 'grumpy') || null
+  else if (praise) target = moods.find(m => m.key === 'happy') || null
+  else if (gapMin > 30) target = moods.find(m => m.key === 'calm') || null
+
+  if (target) lastMoodAt = now
+  return target || mood.value
+}
+
+/**
+ * 是否走「AI 深度对话」（全都交给模型，不出应声）。
+ *
+ * 这里必须同时看两个地方 —— 之前只看 cat_deep_chat_v1，
+ * 结果用户在设置页选了「AI 深度对话」(engine=local-device) 也还是走混合模式，
+ * 体验和数据都对不上。engine 是用户看得见的那个开关，它优先。
+ */
+function preferDeepChat(): boolean {
+  try {
+    if (localStorage.getItem('cat_deep_chat_v1') === '1') return true
+    return loadEngine().engine === 'local-device'
+  } catch { return false }
+}
+
+/**
+ * 这句话值不值得让模型想一下。
+ *
+ * 混合模式的核心分流：
+ *   - 纯反应（夸/凶/倾诉/寒暄/一句话是非题）→ 台词库更好也更快。
+ *     这些恰恰是 1.5B 最容易翻车的场景（实测「就这？」占 60%）。
+ *   - 有具体内容、有信息量的话 → 交给模型，那里它才真的比词库聪明。
+ *
+ * 这样既不会变成"跟词库聊天"，也不会把每一句都拖成 3 秒。
+ */
+function worthModel(u: string): boolean {
+  const s = String(u || '').trim()
+  if (!s || s.length < 6) return false
+  const it = detectIntent(s)
+  // 这三类手写台词稳定优于 1.5B
+  if (it === 'praise' || it === 'negative' || it === 'down') return false
+  // 寒暄
+  if (/^(?:在吗|在么|在不在|你好|嗨|哈喽|早上好|晚安|早安|我回来了)/.test(s)) return false
+  // 一句话是非题，库够用
+  if (s.length <= 12 && /[吗呢][？?]?$/.test(s) && it !== 'recall') return false
+  return true
+}
+
+/** 应声：按人格抽一句短话，模型算完前先让界面有反应 */
+function ackLine(persona: string): string {
+  const pool = ACKOf()[persona] || ACKOf().p001
+  return pickLine(pool, 'ack:' + persona)
+}
+
+/**
+ * 从主人这句话里挑一个话题词（白名单法，宁可抽不到也不抽错）。
+ * 同长度时取靠后的那个 —— 中文里信息通常压在句子后半段。
+ */
+function topicOf(text: string): string {
+  const s = String(text || '')
+  const hits = TopicWordsOf()
+    .map(w => ({ w, i: s.indexOf(w) }))
+    .filter(x => x.i >= 0)
+    .sort((a, b) => (b.w.length - a.w.length) || (b.i - a.i))
+  return hits.length ? hits[0].w : ''
+}
+
+/**
+ * 回声台词：模型没回来时的降级，比干巴巴的「嗯。」有接住感。
+ * 抽不到话题词就返回空串，上层保留原应声。
+ */
+function echoLine(text: string, persona: string): string {
+  const k = topicOf(text)
+  if (!k) return ''
+  const tpl = ECHOOf()[persona] || ECHOOf().p001
+  return tpl[Math.floor(Math.random() * tpl.length)].replace('{k}', k)
+}
+
+/**
+ * 混合模式的「补话」：用极简 prompt 让端侧模型接一句。
+ *
+ * 为什么不用完整的 buildCloudSystemPrompt：
+ *   实测 0.6B 在 565 token 的完整 prompt 下会把历史复述出来
+ *   （吐成「（抬眼）；[橘子]都别急，慢慢说。」），prefill 还要十几秒。
+ *   "补一句"只需要接住当下这句话，砍掉八条铁律和全部历史后：
+ *   prefill 降到约 150 token，更快、也不再把别人的话当成自己要说的。
+ */
+async function generateShortLine(userText: string, speaker: CatSpeaker): Promise<string> {
+  const p = personaBrief(speaker.persona)
+  // 关键：prompt 里绝不能放「说话范例」。
+  // 实测 0.6B 会把范例当成标准答案原句照抄（5 条里 3 条是「就这？你自己听听这话」），
+  // 温度提到 1.05 也没用 —— 小模型对"示例"的模仿优先于一切指令。
+  // 改成纯性格描述（voice 是形容词，不是台词），它就没东西可抄了。
+  //
+  // 不带历史。实测：88 token 无历史 → 稳定；加 2 轮历史后 → 0.6B 会模仿历史里
+  // 甚至把「我接一句」这种残留照抄出来。0.6B 驾驭不了 few-shot，删掉反而更好。
+  const hist = ''
+  // 格式刻意做成"续写"而不是"下指令"：
+  // 实测写成「你接一句」时，0.6B 会把这句话本身当成要输出的内容，
+  // 吐出「我接一句：叶子发黄了？」。改成只留一个「你：」等它续，就没东西可抄了。
+  // 端侧 0.6B 的 prompt 必须极短（实测 88 token 无历史最稳），
+  // 所以年龄只给一个最简形态「9岁」，不给"正当壮年"这类描述。
+  const ageShort = ageShortOf(speaker?.id || activePetId() || 'legacy')
+  const sys = '你是' + speaker.name + '，一只猫。你的性格：' + p.voice + '。'
+    + (ageShort ? '你今年' + ageShort + '。' : '')
+    + '说话只用一个短句，15-25 字，用你自己的语气，像真猫说话。'
+    + (hist ? '\n\n之前的对话：\n' + hist : '')
+  const text = await generateOnDevice({
+    systemPrompt: sys,
+    userText: '\n主人：' + userText + '\n你：',
+    maxTokens: 60,
+    temperature: 1.0
+  })
+  const clean = cleanAIText(text)
+  if (!clean || !/[\u4e00-\u9fa5]/.test(clean)) throw new Error('short line empty')
+  return clean
+}
+
+/** 模型回来后把应声那条替换成真话（不新增气泡，避免一条消息冒出两句） */
+function updateCatLine(id: number, text: string, engine: 'ai' | 'local') {
+  const m = messages.value.find(x => x.id === id)
+  if (!m || !text) return
+  m.text = '「' + text + '」'
+  m.speech = speechOnly(text)
+  m.engine = engine
+  m.pending = false
+}
+
+async function triggerReply(userText = '') {
+  const t0 = Date.now()
+  // 本轮主人情绪定一次，群聊接话全程沿用（不让第二只猫把倾诉当玩笑）
+  turnOwnerMood = detectOwnerMood(userText)
+  // 首唤醒判断要在模型加载之前问：一旦 generateOnDevice 跑了 load，原生就 ready 了
+  firstWake.value = hasNativeRuntime() && !isDeviceWoken()
+  waitSeconds.value = 0
+  const wakeTimer = firstWake.value
+    ? setInterval(() => { waitSeconds.value = Math.floor((Date.now() - t0) / 1000) }, 1000)
+    : null
+  thinking.value = true
+  mood.value = nextMood(userText)
+  scrollToBottom()
+
+  let line = ''
+  let engine: 'ai' | 'local' = 'local'
+  let fromCard = false
+  let hardBlocked = false
+  // 群聊：先挑一只猫回应（被 @ 优先，否则轮值）
+  let speaker = pickSpeaker(userText)
+  // 印象：按事件记一笔。刻意只记明确信号 —— 每句都记会让印象失去分量
+  try {
+    const it = detectIntent(userText)
+    if (it === 'praise') observe(speaker.id, 'praised')
+    if (it === 'negative') observe(speaker.id, 'scolded')
+    if (isLateNight()) observe(speaker.id, 'overtime')
+    if (/喂|猫粮|罐头|医院|疫苗|体检|剪指甲|洗澡|驱虫/.test(userText)) observe(speaker.id, 'cared')
+  } catch { /* 印象失败不影响聊天 */ }
+
+  // 这一轮的关系戏：主人骂猫→劝架；主人在比较猫→争宠；其余普通接话
+  const sceneInfo: SceneInfo = detectScene(userText)
+
+  // ===== 记忆入库：只记"这一只"的，问句不记，主人的事记给主人 =====
+  // 放在调模型之前：这一句如果是在陈述事实，本轮就能被用上。
+  // 同时把抽到的主人事实留下来 —— 记进去了还要在当轮说出口，否则主人感觉不到"它听进去了"。
+  let justKept = ''
+  /** 主人又提了一件已经记过的事：不是"新记下"，而是"记着呢" */
+  let alreadyKnown = ''
+  if (userText && !hardBlocked) {
+    try {
+      const learned = extractFacts(userText, {
+        petId: speaker.id,
+        pets: groupCats.value.map(c => ({ id: c.id, name: c.name }))
+      })
+      const n = learnFromText(userText, {
+        petId: speaker.id,
+        pets: groupCats.value.map(c => ({ id: c.id, name: c.name }))
+      })
+      const own = learned.filter(f => f.owner).map(f => f.text.replace(/^主人/, '').trim())
+      if (n > 0) {
+        // 只挑短的：长句塞进台词会读起来别扭
+        justKept = own.find(t => t.length >= 2 && t.length <= 14) || ''
+      } else if (own.length) {
+        // 入库 0 条但抽到了主人事实 → 说明这句早就记过了
+        alreadyKnown = own.find(t => t.length >= 2 && t.length <= 14) || ''
+      }
+    } catch { /* 记忆写入失败不影响聊天 */ }
+  }
+
+  // ===== 医嘱安全层：必须在调模型之前 =====
+  // ① 急症 / 剂量调整 / 提前停药 → 固定话术，根本不进模型
+  const guard = classifyRxIntent(userText)
+  if (guard.intercepted && guard.reply) {
+    line = guard.reply
+    hardBlocked = true
+    // 急症要把百科急诊页翻出来，不是只说一句话
+    if (guard.reason === 'emergency') {
+      setTimeout(() => {
+        uni.navigateTo({
+          url: '/pages/wiki/wiki?urgent=1',
+          fail: () => {}
+        })
+      }, 900)
+    }
+  } else {
+    // ② 卡片查询 → 只做机械日期差；卡片没写就固定话术
+    const ans = answerFromCard(userText)
+    if (ans.intercepted && ans.reply) {
+      line = ans.reply
+      fromCard = !!ans.fromCard
+      hardBlocked = true
+    }
+  }
+
+  // ②.4 问年龄：档案里有就直接答，短路掉模型。
+  //      端侧 0.6B 对 prompt 里的年龄基本无感（实测问「你多大了」只回「哦。」），
+  //      这条走模板反而稳，也不会瞎编岁数；没填年龄就交给模型，不硬编。
+  if (!hardBlocked && !line && userText && /多大|几岁|年龄|多老|老了|岁数/.test(userText)) {
+    const ageNow = ageShortOf(speaker.id)
+    if (ageNow) {
+      const tpl = pickLine(AGE_TPL[speaker.persona] || AGE_TPL.p001, 'age:' + speaker.persona)
+      line = tpl.replace(/\{a\}/g, ageNow)
+      hardBlocked = true
+    }
+  }
+
+  // ②.5 问它的怪癖（「你有什么癖好」「你平时爱干嘛」）→ 说自己的，且每只猫不同。
+  //      癖好如果只能猫主动提、用户问不出来，那它就只是个彩蛋，不构成"个体差异"。
+  if (!hardBlocked && !line && userText && /怪癖|癖好|习惯|爱好|你平时.*(干嘛|做什么|玩什么|喜欢什么)/.test(userText)) {
+    const q = quirksOf(speaker.id)
+    if (q.length) {
+      const T = quirkTpls()
+      const tpls = T[speaker.persona] || T.p001
+      line = pickLine(tpls, 'quirk:' + speaker.persona + ':' + q[0].text).replace(/\{q\}/g, q[0].text)
+      if (q[1]) line += ' 还有，' + q[1].text + '。'
+      hardBlocked = true
+    }
+  }
+
+  // ③-watching 优先：问「我有什么安排 / 我们家有什么安排」必须答盯着的事。
+  //  原来放在 ⑤，会被 ③ 的 answerOwnerFact 抢先（"我有什么安排"里的"我"
+  //  命中主人事实路径，回一句"哦。"），用户以为猫把待办忘了。
+  let pendingModel = false
+  let echoUsed = false
+  if (!line && !hardBlocked && userText && !todoConfirmLine) {
+    const wa = watchingAnswer(userText, speaker)
+    if (wa) { line = wa; echoUsed = true }
+  }
+
+  // ③-health：主人提到"记了/健康/便便/不舒服"时，猫得知道自己被记着。
+  //   不然用户在健康页记了一堆，回聊天问"我今天记了什么"，猫回"嗯？"——很凉。
+  //   注意：猫只知道"被记了什么"，不知道那意味着什么，绝不提病名、绝不劝就医。
+  if (!line && !hardBlocked && userText && !todoConfirmLine && isHealthTopic(userText)) {
+    const catId = speaker?.id || activePetId() || 'legacy'
+    const brief = healthBriefForCat(catId)
+    if (brief) {
+      line = healthAnswerText(brief, speaker?.persona || (personaId as string))
+      echoUsed = true
+    }
+  }
+
+  // ③ 主人自己的事实（我爱吃什么 / 你还记得我吗）→ 用本地记忆直接答
+  if (!hardBlocked && !line && userText) {
+    const own = answerOwnerFact(userText, speaker)
+    if (own) line = own
+  }
+
+  // ④ 主人倾诉难过 → 本地确定性共情台词，不进模型。
+  // 诊断实证：1.5B 即使把"禁止毒舌"放 prompt 最前面仍回"就这？"，
+  // 小模型指令跟随撑不住人格覆盖，只能像主人事实一样走本地规则兜底。
+  // 同时禁止群聊接话——否则第二只猫又会按自己人格怼回来。
+  if (!hardBlocked && !line && turnOwnerMood === 'down') {
+    line = fallbackLine(speaker.persona, 'down')
+    hardBlocked = true
+  }
+
+  // ④.5 这一轮刚记下主人的一条事实 → 当轮就要说出口
+  //      真机实测：记忆入库了，但当轮回的是回声「你说火锅啊……然后呢。」，
+  //      接住了词，却没接住"它记住了"这件事 —— 用户当场就觉得是在跟词库聊。
+  if (!hardBlocked && !line && justKept) {
+    const pool = KEEP_ACK[speaker.persona] || KEEP_ACK.p001
+    line = pickLine(pool, 'keep:' + speaker.persona + ':' + justKept).replace(/\{x\}/g, justKept)
+    hardBlocked = true
+  }
+
+  // ④.55 同一件事又说了一遍 → 「记着呢」，而不是当第一次听说
+  if (!hardBlocked && !line && alreadyKnown) {
+    const pool = KNOWN_ACK[speaker.persona] || KNOWN_ACK.p001
+    line = pickLine(pool, 'known:' + speaker.persona + ':' + alreadyKnown).replace(/\{x\}/g, alreadyKnown)
+    hardBlocked = true
+  }
+
+  // ④.7 用户提到了具体东西，而它正好有相关癖好 → 用它自己的癖好接。
+  //      「给你买了个垫子」+ "只睡左边那个纸箱" → 「垫子？本喵只睡左边那个纸箱，用不着。」
+  //      这比通用「算你识相」贴得多，而且各猫答案不同 —— 个体差异在这里才真的可感知。
+  //      只赋 line 不设 hardBlocked：这种回答值得别的猫接一句。
+  if (!hardBlocked && !line && userText) {
+    const hit = quirkByTopic(speaker.id, userText)
+    if (hit) {
+      const R = quirkReplys()
+      const tpls = R[speaker.persona] || R.p001
+      line = pickLine(tpls, 'qr:' + speaker.persona + ':' + hit.q)
+        .replace(/\{k\}/g, hit.key)
+        .replace(/\{q\}/g, hit.q)
+    }
+  }
+
+  // ④.6 争宠 / 吃醋：第一只猫得先自己表态，不能回一句「本喵在听哦～」再让别人吵。
+  //      真机实测「你们谁爱我」→ 奶糖「本喵在听哦～」，后面汤圆才说「比可爱？你先照照镜子」——
+  //      该抢的人没抢，戏就散了。
+  //      这里只给 line 赋值、不置 hardBlocked：接话还要继续，让第二只不服。
+  if (!hardBlocked && !line && sceneInfo.reason === 'rivalry') {
+    line = groupLine(speaker.persona, 'rivalry')
+  }
+
+  // ⑤ 分层混合（默认路径）
+  //    先出一句让界面立刻有反应，模型算完再把它换成真话。
+  //    - 不值得上模型（纯反应/寒暄）→ 这一句就是最终回复，0 延迟
+  //    - 值得（有信息量）→ 这一句是"应声"，稍后替换成模型生成的真话
+  //    为什么不是"随机一半走库一半走模型"：那样人格会断裂，
+  //    而且用户分不清哪句是猫、哪句是词库。这里按内容分流，节奏才连贯。
+  // 「我有什么安排」已在 ③-watching 处理，见上方；这里不再重复调用。
+
+  if (!hardBlocked && !line && userText && !preferDeepChat()) {
+    // 这一句已经被待办链路接走（刚建了提醒）→ 不上模型、不走回声，
+    // 因为用户需要的是明确的「收到」，而不是随机抽一句通用台词。
+    const worth = !todoConfirmLine && worthModel(userText)
+    if (worth && hasNativeRuntime() && (!aiDown || Date.now() > aiRetryAt)) {
+      line = ackLine(speaker.persona)
+      pendingModel = true
+    } else if (todoConfirmLine) {
+      // 「明天去医院」这种：用"收到"类短句 + 待办尾巴，比抽 default 池贴题
+      line = ackLine(speaker.persona)
+    } else if (worth) {
+      // 值得上模型但引擎不可用（7MB 纯台词包 / 模型冷却中）
+      // → 用回声接一下，比「然后呢？」有接住感
+      const echo = echoLine(userText, speaker.persona)
+      if (echo) {
+        line = echo
+        echoUsed = true
+      } else {
+        line = fallbackLine(speaker.persona, detectIntent(userText))
+      }
+    } else {
+      // 短句不值得上模型，但提到具体话题（医院/加班/火锅）时回声比通用台词接得住
+      const echo = echoLine(userText, speaker.persona)
+      if (echo) {
+        line = echo
+        echoUsed = true
+      } else {
+        line = fallbackLine(speaker.persona, detectIntent(userText))
+      }
+    }
+  }
+
+  // 模型已确认掉线时跳过这一轮，直接走预设台词：
+  // 否则每条消息都要等一次 15~20 秒的超时才轮到你说话，接话更晚。
+  // 到重试时间点再试一次，模型起来了就自动切回真 AI。
+  const canTryAI = !!userText && !hardBlocked && !line && (!aiDown || Date.now() > aiRetryAt)
+  try {
+    if (canTryAI) {
+      // 优先真 AI：await 期间「它在想」保持显示，覆盖模型生成耗时
+      line = await generateLineWithAI(userText, speaker)
+      engine = 'ai'
+      aiDown = false
+    }
+  } catch (e) {
+    // 服务未启动 / 网络错 / 超时：静默降级，绝不崩、绝不空屏
+    // 安全拦截的话术不能被网络错误清掉
+    aiDown = true
+    aiRetryAt = Date.now() + 30000
+    if (!hardBlocked) {
+      line = ''
+      showToast(say('toast.t059'))
+    }
+  } finally {
+    // 至少保留一点「它在想」节奏，且一定覆盖 AI 等待时间。
+    // 混合模式下已经有应声上屏，不需要再压节奏，否则白等。
+    //
+    // 节奏要像人，不能固定 1.2 秒：真猫/真人回话是「短句接得快、要动脑子或带动作就慢」，
+    // 而且熟人之间越聊越快。固定值最容易被察觉成机器。
+    const elapsed = Date.now() - t0
+    const rhythm = replyRhythm(line)
+    if (!pendingModel && elapsed < rhythm) await new Promise<void>(r => setTimeout(r, rhythm - elapsed))
+    if (wakeTimer) clearInterval(wakeTimer)
+    thinking.value = false
+    firstWake.value = false
+
+    // 兜底：AI 没吐字就用上下文接话——按"说话这只猫"的人格与记忆，不再八只猫共用一套
+    if (!line) line = pickupLine(userText, speaker)
+
+    // 待办识别共存：反问补全 / 到点确认，沿用原有链路
+    if (todoAskTime && !pendingModel) {
+      // pendingModel 时这一轮已经出了应声、模型马上会补话，
+      // 再拿「啥时候啊」覆盖，用户会看到应声闪一下变成反问，很怪。
+      line = '啥时候啊？给个准话。'
+      todoAskTime = false
+    } else if (todoConfirmLine) {
+      // 「行，我记着了。」只拼在完整的库台词后面。
+      // 应声马上会被模型替换、回声/模型本身就是完整一句，再拼这个尾巴会显得多余。
+      // 提醒本身照常建好了，只是不再多说这一句。
+      // 主台词自己已经说了"记着"，就别再拼一遍确认尾巴。
+      // 实测出现「嗯，记着。 行，我记着了。」—— 同一句话说两次，很扎眼。
+      if (!pendingModel && !echoUsed && !/记着|记下了|记住|记下/.test(line)) {
+        line = line + ' ' + todoConfirmLine
+      }
+      todoConfirmLine = ''
+    }
+
+    // 亲密度软化：同一句台词，关系近了说得更软一点。
+    // 安全话术（hardBlocked）和模型原话（已经有人格了）都不软化。
+    if (!hardBlocked && engine !== 'ai') {
+      line = softenLine(line, speaker.persona, readIntimacy(speaker.id))
+    }
+
+    const id = ++seq
+    // {n} 是"我是谁"那类台词的名字占位，填说话这只猫的名字。
+    // 只在这一条链路里填是不够的（气泡还有别的上屏口），但 respond 是主路径。
+    const shown = String(line || '').replace(/\{n\}/g, speaker.name || petName.value || '')
+    messages.value.push({
+      id,
+      type: 'cat',
+      text: shown,
+      // 动作描写留在气泡上给人看，语音只念纯台词
+      speech: speechOnly(shown),
+      time: now(),
+      col: ++column,
+      emo: mood.value.label,
+      memoryHint: hardBlocked ? undefined : pickMemoryHint(line, speaker.id),
+      engine,
+      fromCard,
+      speakerId: speaker.id,
+      speakerName: speaker.name,
+      speakerTone: speaker.tone,
+      pending: pendingModel
+    })
+    // 混合模式：应声已经上屏，模型在后台算真话，回来替换这一条。
+    // 失败就保留应声——用户永远看到的是"猫接了话"，不会看到报错或空白。
+    if (pendingModel) {
+      const patchId = id
+      const q = userText
+      // P2 云端升华：配了 Key 且允许联网就走云端。
+      // 很多人以为端侧更快，其实反了 —— 0.6B 在手机上 3-4 秒，云端首字约 300ms。
+      // 没配 Key 就退回端侧精简 prompt，断网也不影响。
+      const cfgAI = loadEngine()
+      const cloudReady = !!cfgAI.apiKey && (cfgAI.engine === 'cloud' || cfgAI.allowCloudFallback)
+      void (async () => {
+        try {
+          const ai = cloudReady
+            ? await generateLineWithAI(q, speaker, undefined, undefined, 'cloud')
+            : await generateShortLine(q, speaker)
+          if (ai) {
+            updateCatLine(patchId, ai, 'ai')
+            aiDown = false
+          } else {
+            // 模型回了空 —— 用回声把它换成有接住感的话
+            const echo = echoLine(q, speaker.persona)
+            if (echo) updateCatLine(patchId, echo, 'local')
+          }
+        } catch {
+          aiDown = true
+          aiRetryAt = Date.now() + 30000
+          // 失败也争取一下回声：应声「嗯。」→「绿萝？本喵不懂植物。」
+          const echo = echoLine(q, speaker.persona)
+          if (echo) updateCatLine(patchId, echo, 'local')
+        }
+      })()
+    }
+    hintListenOnce()
+    setLife(id, 'in')
+    setTimeout(() => setLife(id, null), 700)
+    // 亲密度：说的是谁就给谁涨。群聊里换猫说话，不会把分记到别的猫头上
+    bumpIntimacy(speaker.id)
+    // 声音改成微信那样：收到回复不自动念，点一下那条气泡才播。
+    // 声源仍是 tts-server（神经网络音色），连不上才回落到系统语音。
+    scrollToBottom()
+
+    // 群聊接力：这一轮该不该有第二只猫开口，由场景决定 ——
+    // 主人骂猫时一定有人出来劝架（这是"群"的关键时刻，不能靠运气）；
+    // 普通闲聊则按时冷时热抽，避免三只猫同时抢麦。
+    // 安全拦截的话术仍然绝不让别的猫接梗：接话模型可能把「不能减量」松口成「那少一点吧」。
+    if (!hardBlocked && groupCats.value.length > 1) {
+      // 这句里有没有具体话题（火锅/加班/出差…）。有就逼接话先咬住这个词；
+      // 没有就少接话 —— 硬接一句通用句，比不接更假。
+      const topic = TopicWordsOf().find((w: string) => userText.includes(w)) || ''
+      const rounds = planFollowUps(sceneInfo, groupCats.value.length, !!topic)
+      if (rounds > 0) {
+        const startFollow = () => { void runFollowUp(sceneInfo, [speaker], speaker, line, rounds, topic, userText) }
+        // 混合模式：第一只还在等模型出真话，这时候接话会接在"嗯"上，驴唇不对马嘴。
+        // 等它的真话落地再接（模型一般 1-3 秒），群聊顺序才自然。
+        if (pendingModel) setTimeout(startFollow, 1800)
+        else startFollow()
+      }
+    }
+  }
+}
+
+/** 换人格说话总要有个"看了一眼才回"的停顿，太快就像机器人在抢答 */
+function wait(ms: number): Promise<void> {
+  return new Promise<void>(r => setTimeout(r, ms))
+}
+
+/** 上次猫说话的时间：用来判断"刚聊过"，节奏要更快一点 */
+let lastCatAt = 0
+
+/**
+ * 这句该等多久才上屏（替代原来写死的 1200ms）。
+ *
+ * 固定值最像机器：真人回话是「随口一应接得快，要动脑子或带动作就慢」，
+ * 而且熟人之间越聊越快。所以按字数和动作描写分成几档，再按聊天密度微调。
+ */
+function replyRhythm(line: string): number {
+  const t = String(line || '')
+  // 字数只算台词本身：动作描写"（甩甩尾巴）"不算在说话里，但它需要额外时间
+  const bare = t.replace(/（[^）]*）/g, '').replace(/[「」\s]/g, '')
+  let base = bare.length <= 8 ? 620 : bare.length <= 16 ? 900 : 1150
+  // 带动作的：它得先把爪子抬起来
+  if (/（[^）]*）/.test(t)) base += 260
+  // 刚聊过（60 秒内）：熟人越聊越快
+  if (lastCatAt > 0 && Date.now() - lastCatAt < 60000) base -= 200
+  // 下限 480ms：再快就成自动回复了，反而不像活物。
+  // （实测 420 时「晚安，我在这儿。」这种有分量的短句会被回得太急）
+  return Math.max(480, base)
+}
+
+/**
+ * 多猫接力（吵架 / 劝架 / 争宠 / 接话）。
+ *
+ * 关系戏的规则：
+ *   · 主人骂 A  → B（黏人/温柔优先）出来劝，A 还可能嘴硬顶回去；
+ *   · 主人在比较猫 → 另一只不服，替自己说一句；
+ *   · 普通聊天 → 按 talkativeness 抽一只接话，偶尔两只互相抬杠。
+ * 每一层都换人格、带上下文，所以不会出现"三句都是同一只猫"。
+ */
+async function runFollowUp(
+  info: SceneInfo,
+  spoken: CatSpeaker[],
+  prev: CatSpeaker,
+  prevLine: string,
+  remaining: number,
+  topic = '',
+  userText = ''
+) {
+  if (remaining <= 0) return
+  const cats = groupCats.value
+  let next: CatSpeaker | null = null
+  let scene: Scene = 'chime'
+  let hint = '你接它一句。'
+  /** 这句是对主人说的（被骂后顶嘴），不是对别的猫说的 */
+  let toOwner = false
+
+  if (info.reason === 'conflict') {
+    if (spoken.length >= 2) {
+      // 已经被劝过了：被骂的那只不服气，再顶一句 —— 这才是家里的日常。
+      // 注意对象是主人，不能拿猫际互怼的台词（会变成"主人骂它，它转头骂同伴"）。
+      next = spoken[0]
+      scene = 'quarrel'
+      toOwner = true
+      hint = '刚才有猫劝你，主人还在气头上，你对主人嘴上不服软，回一句。'
+    } else {
+      next = pickMediator(cats, prev.id)
+      scene = 'mediate'
+      hint = '主人刚在凶' + prev.name + '，你插一句劝架，别把火引到自己身上。'
+    }
+  } else if (info.reason === 'rivalry') {
+    next = pickRival(cats, prev.id)
+    scene = 'rivalry'
+    hint = '主人在拿你们比较，你不服，替自己说一句。'
+  } else {
+    next = pickChimer(cats, prev.id, spoken.map(s => s.id))
+    // 普通闲聊里也让两只猫偶尔抬两句杠：没有冲突的群聊很无聊
+    if (Math.random() < 0.28) {
+      scene = 'quarrel'
+      hint = '你不同意' + prev.name + '的话，怼它一句。'
+    }
+  }
+  if (!next) return
+
+  await wait(700 + Math.random() * 700)
+
+  let line = ''
+  let engine: 'ai' | 'local' = 'ai'
+  // 模型确认掉线就直接用本场景的台词池，不把群聊卡在一次注定失败的等待上
+  // 收窄后的别名：闭包里 TS 会丢掉 `if (!next)` 的窄化，用它避免类型告警
+  const nextCat: CatSpeaker = next
+  const localLine = () => {
+    const raw = toOwner ? fallbackLine(nextCat.persona, 'negative') : groupLine(nextCat.persona, scene, topic)
+    // 纯动作台词（整句被括号包住，如"（抖了抖毛）"）单独成气泡会显得这只猫
+    // 张了张嘴没说话——群聊里像空气。剥掉括号没内容就补一句该人格的短台词。
+    const speech = speechOnly(raw)
+    if (speech) return raw
+    const fill = fallbackLine(nextCat.persona, 'default')
+    return fill ? raw + fill : raw
+  }
+  const peer = { name: prev.name, line: prevLine }
+
+  // ===== L3：接话交给模型 =====
+  // 为什么接话适合上模型、主回复不适合：
+  //   · 接话天生就在 0.7~1.4 秒之后才出现（等主回复落定），这点延迟用户完全无感；
+  //   · 主回复必须 0 延迟，所以继续走台词库；
+  //   · 只有群聊才多这一次调用，单猫用户零成本。
+  // 只要有云端 Key 就试云端；失败、无 Key、冷却中 → 一律静默退回关系性应答台词，
+  // 绝不让"接话没接上"影响主链路。
+  const followCfg = loadEngine()
+  const cloudFollow = !!followCfg.apiKey && !(aiDown && Date.now() <= aiRetryAt)
+  // 群聊的乐趣就在猫之间互怼、互相拆台（「灰子你就只会复读火锅二字」）。
+  // 之前这里加过一条"不要评价刚才那只猫说话的方式"，结果把这段乐趣掐掉了 ——
+  // 三只猫变成三台各说各的电台，谁都不理谁。
+  // 真正要修的不是互怼，而是"被怼的那只无话可回"（灰子只会说两三个字），
+  // 那个已经在台词池层面解决了：现在它说「下雨。这事你怎么想。」能顶回去。
+  const peerHint = hint || ''
+  if (cloudFollow) {
+    try {
+      line = await generateLineWithAI(userText, nextCat, peer, peerHint, 'cloud')
+      engine = 'ai'
+    } catch (e) {
+      console.warn('[follow] 云端接话失败，退回台词库', e)
+      line = localLine()
+      engine = 'local'
+    }
+  } else if (preferDeepChat()) {
+    try {
+      line = await generateLineWithAI(userText, nextCat, peer, peerHint)
+    } catch {
+      // 端侧/本地服务没起：换成本场景台词，不把群聊卡在注定失败的等待上
+      aiDown = true
+      aiRetryAt = Date.now() + 30000
+      line = localLine()
+      engine = 'local'
+    }
+  } else {
+    line = localLine()
+    engine = 'local'
+  }
+  if (!line) return
+
+  const id = ++seq
+  messages.value.push({
+    id, type: 'cat', text: line, speech: speechOnly(line), time: now(), col: ++column,
+    // 接话的猫继承当前情绪，不再随机跳；群聊里情绪也该是连续的
+    emo: mood.value.label,
+    engine,
+    // 接话也记一句记忆锚点：群聊里那只话少的猫偶尔提一句旧事，群才有连续感
+    memoryHint: Math.random() < 0.3 ? pickMemoryHint(prevLine, next.id) : undefined,
+    speakerId: next.id, speakerName: next.name, speakerTone: next.tone
+  })
+  setLife(id, 'in')
+  setTimeout(() => setLife(id, null), 700)
+  // 接话的猫也涨自己那一份：它确实陪主人说了话
+  bumpIntimacy(nextCat.id)
+  scrollToBottom()
+
+  if (remaining > 1) {
+    void runFollowUp(info, [...spoken, next], next, line, remaining - 1, topic, userText)
+  } else {
+    // 最后一只猫说完了：明确告诉用户这一轮结束，可以接着说话
+    markRoundDone()
+  }
+}
+
+/** 谁说完话，就给谁涨一点亲密度（群聊里是那只开口的猫，不是当前选中的猫） */
+function bumpIntimacy(petId = activePetId()) {
+  if (!petId) return
+  try {
+    const store = (globalThis as any).localStorage
+    if (!store) return
+    // 亲密度要"熬"，不能靠一天刷满。
+    // 原来每句 +1：第一天聊 60 句就到 60，可关系阶段还显示「刚认识」—— 数字和阶段打架。
+    // 现在每天的封顶随天数走（第 1 天 ≤18、第 3 天 ≤34、第 7 天 ≤66、第 30 天才到 100），
+    // 这样「涨到多少」和「认识多久」天然一致，档案页的进度条也就不会骗人。
+    const day = Math.max(1, daysSinceFirstDay())
+    const cap = Math.min(100, day * 8 + 10)
+    const cur = readIntimacy(petId)
+    if (cur >= cap) return
+    store.setItem(petKey('cat_intimacy_v1', petId), String(Math.min(cap, cur + 1)))
+  } catch { /* 隐私模式忽略 */ }
+}
+
+/* ===== 换人格：入口已移到「设置」页的一行（原来盖在猫头上的透明热区会误触） =====
+ * 设置页写入新的 cat_persona_v1，本页 onShow 重新读取即可生效。
+ */
+
+/* ===== 首启同意：未同意之前不写任何数据 ===== */
+const dlg = ref<InstanceType<typeof AppDialog> | null>(null)
+const CONSENT_KEY = 'cat_consent_v1'
+function hasConsent(): boolean {
+  try { return localStorage.getItem(CONSENT_KEY) === '1' } catch { return false }
+}
+const needConsent = ref(!hasConsent())
+
+/** 同意之后才做的初始化：这些都会写本地数据，属于"处理" */
+function initApp() {
+  migrateIntimacy()
+  checkDueReminders(consumePendingReminderId())
+  checkNextDayEcho()
+  // 浏览器不允许没被"点过"的页面出声：第一次触屏就把播放权限解锁掉，
+  // 否则用户开了朗读也听不到，还以为坏了
+  // #ifdef H5
+  const unlock = () => { unlockAudio(); document.removeEventListener('pointerdown', unlock) }
+  document.addEventListener('pointerdown', unlock)
+  // #endif
+}
+
+function onAgree() {
+  try { localStorage.setItem(CONSENT_KEY, '1') } catch { /* 隐私模式：本次会话仍可用 */ }
+  needConsent.value = false
+  initApp()
+}
+
+onLoad(() => {
+  uni.setNavigationBarColor({ frontColor: '#000000', backgroundColor: '#f3eee4' })
+  // 未同意就停在闸门：不迁移、不检查提醒、不写"上次打开"的时间戳
+  if (needConsent.value) return
+  initApp()
+})
+onHide(() => {
+  stopSpeak()
+})
+onShow(() => {
+  // 导航栏标题 / tabBar 文字来自静态配置，按当前语言重设一遍
+  applyChrome()
+  // 未同意时连"上次打开时间"都不记：那也是数据
+  if (needConsent.value) return
+  // 记录「上次打开」：超过 20 小时没来，猫会主动说一句「还知道回来」。
+  // 用时间戳而不是日期，这样"切到别的页面再回来"不会被误判成久别。
+  try {
+    const prevTs = Number(localStorage.getItem(LAST_OPEN_TS) || 0)
+    localStorage.setItem(LAST_OPEN_PREV, String(prevTs))
+    localStorage.setItem(LAST_OPEN_TS, String(Date.now()))
+  } catch { /* 隐私模式 */ }
+  // 通知点击时对话页已在页面栈中：onShow 同样消费 cat_pending_reminder
+  checkDueReminders(consumePendingReminderId())
+  checkNextDayEcho()
+
+  // 档案页「记忆示例」点了一下：草稿带过来，直接填进输入框。
+  // 用户看到输入框里已经有句子，按发送就行——第一次教它记住的成本降到一次点击。
+  try {
+    const draft = uni.getStorageSync('cat_chat_draft_v1')
+    if (draft && typeof draft === 'string') {
+      uni.removeStorageSync('cat_chat_draft_v1')
+      inputText.value = draft
+    }
+  } catch { /* 忽略 */ }
+  // 设置页里「换一个性格」会改写 cat_persona_v1，回到本页重新读一次才生效
+  const next = loadPersonaId()
+  if (next !== personaId) personaId = next
+  // 设置页里加猫/改名/归档后，回到聊天室要立刻看到新成员
+  refreshGroup()
+  // 档案页换过头像后，聊天里这一整列气泡的头像要跟着换（历史消息也算）
+  refreshAvatars()
+  // 档案页左右滑切猫后，当前猫的名字/称呼也要跟着换
+  petName.value = readPetName()
+  // 备份过期了吗（一周只说一次）。放在滚动之前：条子一出现聊天区高度会变
+  checkBackupNag()
+  // 从别的页面回来时，聊天流要停在最新一条（布局可能已变，滚动位置会被重置）
+  scrollToBottom()
+})
+/* ===== 主动行为：让它自己来找你 =====
+   真猫不会等你开口。这一层完全不依赖模型，台词全部走本地库。
+   防打扰：一天最多 6 次、深夜只催睡、正在生成时不插嘴、用户打字时不打扰。 */
+
+const PROACTIVE_KEY = 'cat_proactive_v1'
+const LAST_MSG_KEY = 'cat_last_msg_at_v1'
+const LAST_OPEN_PREV = 'cat_last_open_prev_v1'
+/** 上一条主动是哪个 speaker 说的，用来在群聊里轮换 */
+const LAST_PRO_SPEAKER = 'cat_last_pro_speaker_v1'
+const LAST_OPEN_TS = 'cat_last_open_ts_v1'
+
+type PMeta = {
+  lastAt: number; day: string; count: number; said: Record<string, boolean>
+  /**
+   * 旧版的"按单子记次数"（rxId → {at,count,cap}）。
+   *
+   * 保留只为读老数据不崩，新逻辑不再写它 —— 实测这份记录让 14 张单在一天里各催一次
+   * （`count:20`，上限是 6）。去重改成下面 events 的"按顿"口径。
+   */
+  med?: Record<string, { at: number; count: number; cap: number }>
+  /**
+   * 漏服提醒单独计数（一天最多 3 次）。
+   * 它不吃陪伴那 6 次额度：喂药是安全事项，不该因为猫今天已经撒过娇就不提醒。
+   */
+  medCount?: number
+  /**
+   * 「这一顿已经催过了」。
+   * key = `med:<rxId>:<YYYY-MM-DD>:<钟点>`，换日随 meta.day 一起清空。
+   * 为什么按顿而不是按单子：一天两次的药，早顿催过之后，晚顿漏了必须还能催。
+   */
+  events?: Record<string, number>
+}
+
+function readPMeta(): PMeta {
+  try {
+    const m = JSON.parse(localStorage.getItem(PROACTIVE_KEY) || '{}')
+    // 兼容第一版的 `{ rxId: true }`：老数据不能让它崩，也不能当成"已催过"永久压住
+    const med: NonNullable<PMeta['med']> = {}
+    const raw = m.med || {}
+    for (const k of Object.keys(raw)) {
+      const v = raw[k]
+      if (v === true) { med[k] = { at: 0, count: 1, cap: 2 }; continue }
+      if (v && typeof v === 'object') {
+        med[k] = {
+          at: Number((v as any).at) || 0,
+          count: Number((v as any).count) || 0,
+          cap: Number((v as any).cap) || 2
+        }
+      }
+    }
+    return {
+      lastAt: Number(m.lastAt) || 0, day: m.day || '', count: Number(m.count) || 0,
+      said: m.said || {}, med,
+      medCount: Number(m.medCount) || 0,
+      events: (m.events && typeof m.events === 'object') ? m.events : {}
+    }
+  } catch { return { lastAt: 0, day: '', count: 0, said: {}, med: {}, medCount: 0, events: {} } }
+}
+function writePMeta(m: PMeta) {
+  try { localStorage.setItem(PROACTIVE_KEY, JSON.stringify(m)) } catch { /* 隐私模式 */ }
+}
+function lastMsgAt(): number {
+  try { return Number(localStorage.getItem(LAST_MSG_KEY) || 0) } catch { return 0 }
+}
+/** 每次发消息记一笔，主动层靠它判断「多久没说话了」 */
+function markMsgAt() {
+  try { localStorage.setItem(LAST_MSG_KEY, String(Date.now())) } catch { /* 忽略 */ }
+}
+
+/** 主动说一句：和普通猫消息同一条链路，但不受 thinking 状态影响 */
+/** 上次主动提过的那件事，避免同一句反复念 */
+let lastRecallFact = ''
+
+/** 从真实记忆里挑一件"能说出口"的旧事；没有就返回空（宁可不提，不许编） */
+function pickRecallFact(catId: string): string {
+  const owner = readOwnerMemories().map(m => m.text)
+  const own = readMemories(catId).map(m => m.text)
+  const pool = [...owner, ...own]
+    .map(t => String(t || '').replace(/^主人/, '').trim())
+    .filter(t => t.length >= 2 && t.length <= 12 && t !== lastRecallFact)
+  if (!pool.length) return ''
+  const m = pool[Math.floor(Math.random() * pool.length)]
+  lastRecallFact = m
+  return m
+}
+
+function sayProactive(kind: ProactiveKind, medDrug = '', ownerPetId = '') {
+  const cats = groupCats.value
+  if (!cats.length) return
+  /**
+   * 优先当前这只（用户有"这是我的猫"的归属感），但**上一句是它说的就换一只**。
+   * 原来是永远当前这只：群聊养 5 只，主动开口却永远是同一只，
+   * 另外四只像不存在。单猫时这段逻辑不生效。
+   */
+  const preferred = cats.find(c => c.id === activePetId())
+  const prevId = (() => {
+    try { return localStorage.getItem(LAST_PRO_SPEAKER) || '' } catch { return '' }
+  })()
+  let cat = preferred
+  if (kind === 'med') {
+    /* 谁的事谁说话：药属于哪只猫，就由它自己开口。
+       原来 med 也走下面的轮换，于是三只猫轮着念同一味药 ——
+       猫不会替另一只讨药，这在行为上就不成立，用户第一反应是"这是机器"。 */
+    const owner = ownerPetId ? cats.find(c => c.id === ownerPetId) : null
+    if (owner) cat = owner
+  } else if (preferred && prevId === preferred.id && cats.length > 1) {
+    const others = cats.filter(c => c.id !== preferred.id)
+    cat = others[Math.floor(Math.random() * others.length)]
+  }
+  if (!cat) cat = cats[Math.floor(Math.random() * cats.length)]
+  try { localStorage.setItem(LAST_PRO_SPEAKER, cat.id) } catch { /* 隐私模式 */ }
+
+  let line = ''
+  if (kind === 'recall') {
+    // 主动提旧事必须带真实内容：记忆里没有就干脆不说，绝不编一件"你上次说…"
+    const fact = pickRecallFact(cat.id)
+    if (!fact) return
+    const tpls = PROACTIVE.recall[cat.persona] || PROACTIVE.recall.p001
+    line = pickLine(tpls, 'recall:' + cat.persona + ':' + fact).replace(/\{m\}/g, fact)
+  } else if (kind === 'life') {
+    // 生活流里掺自己的癖好：同一句"我在晒太阳"，每只猫说出来的东西不一样。
+    // 这是"个体差异"最自然的露出方式 —— 不做成口头禅，只在它自己过日子时提。
+    const quirk = Math.random() < 0.45 ? pickQuirk(cat.id) : ''
+    if (quirk) {
+      const Q = quirkTpls()
+      const tpls = Q[cat.persona] || Q.p001
+      line = pickLine(tpls, 'quirk:' + cat.persona + ':' + quirk).replace(/\{q\}/g, quirk)
+    } else {
+      const pool = PROACTIVE.life[cat.persona] || PROACTIVE.life.p001
+      line = pool[Math.floor(Math.random() * pool.length)]
+    }
+  } else if (kind === 'med') {
+    // 漏服提醒不掺花活：一句说清是哪味药、还没喂。
+    // 药名拿不到就退回"药"字，绝不编一个名字出来。
+    //
+    // 去重 key **不带药名**：带药名时每个药各是一个独立池，实测催三张单
+    // 连着抽到同一句（「那玩意儿不好吃，我知道」出现两次）—— 像复读机。
+    // 按人格一个池，抽完一轮才允许重复。
+    const x = medDrug || '药'
+    const tpls = PROACTIVE.med[cat.persona] || PROACTIVE.med.p001
+    line = pickLine(tpls, 'med:' + cat.persona).replace(/\{x\}/g, x)
+  } else {
+    // 熬夜成了习惯时，催睡不是「几点了还不睡」，而是「又熬夜」——它记得
+    const useHabit = kind === 'sleep' && isOvertimeHabit(cat.id)
+    const pool = useHabit
+      ? (SLEEP_HABIT[cat.persona] || SLEEP_HABIT.p001)
+      : ((currentLocale() === 'zh-Hant' ? PROACTIVE_HANT : PROACTIVE)[kind][cat.persona]
+        || (currentLocale() === 'zh-Hant' ? PROACTIVE_HANT : PROACTIVE)[kind].p001)
+    // 不能纯随机：池子里只有三四句时，两分钟内抽到同一句的概率很高
+    // （实测"我有点饿了，不急。"连着出现两次）。走 pickLine 的"抽完一轮才允许重复"。
+    line = pickLine(pool, 'pro:' + kind + ':' + cat.persona)
+  }
+  const id = ++seq
+  messages.value.push({
+    id, type: 'cat', text: line,
+    speech: speechOnly(line), time: now(), col: ++column,
+    emo: mood.value.label, engine: 'local',
+    speakerId: cat.id, speakerName: cat.name, speakerTone: cat.tone
+  })
+  setLife(id, 'in')
+  setTimeout(() => setLife(id, null), 700)
+  scrollToBottom()
+}
+
+let proactiveTimer: ReturnType<typeof setInterval> | null = null
+
+function tickProactive() {
+  if (thinking.value) return           // 正在生成，别插嘴
+  if (String(inputText.value || '').trim()) return  // 用户正在打字
+
+  const meta = readPMeta()
+  // 用本地日期，不能用 toISOString：UTC+8 早上 8 点前会被算成前一天，
+  // 配额和"今天已催过哪张单"会在凌晨被误重置一次。
+  const today = (() => {
+    const d = new Date()
+    const p = (n: number) => (n < 10 ? '0' + n : String(n))
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate())
+  })()
+  if (meta.day !== today) {
+    meta.day = today
+    meta.count = 0
+    meta.said = {}
+    meta.med = {}
+    meta.medCount = 0
+    meta.events = {}
+  }
+
+  const prevOpen = Number(localStorage.getItem(LAST_OPEN_PREV) || 0)
+  // 从没发过消息时，用"这次打开的时间"当基线，避免第一次进就触发「太久没说话」
+  const lastMsg = lastMsgAt() || Number(localStorage.getItem(LAST_OPEN_TS) || Date.now())
+  const cfg = readPresenceCfg()
+
+  /**
+   * ① 医嘱漏服优先，且不受"陪伴开关"限制。
+   *
+   * 这条和别的主动是两类东西：别的都是猫想跟你说话，关了开关确实该闭嘴；
+   * 但喂药是用户自己录进去的事，忘了他会怪这个 App 没提醒——
+   * 关掉撒娇不等于关掉提醒，漏服是安全问题，不是情绪问题。
+   *
+   * 三道闸（实测 `count:20`、14 张单各催一次之后加的）：
+   *   1. **单独配额**：一天最多 3 次，不吃陪伴那 6 次 —— 但也不能无限催；
+   *   2. **按顿去重**：`med:<rxId>:<日期>:<钟点>`，同一顿只说一次，
+   *      早顿催过之后晚顿漏了还能再催一次（按单子去重就做不到这个）；
+   *   3. **归属猫发言**：由开这张单的猫说，见 sayProactive。
+   *
+   * 注意这里**不看 cfg.quiet**：那个开关的语义是"我允许你在我要求时别吵我"，
+   * 由 planProactive 内部判断时段。第一版把它当成了"现在就是深夜"，
+   * 结果默认勾选（quiet 默认 true）时整条漏服提醒永远不跑 —— 实测抓到的。
+   * 真要判断"现在是否深夜"，只能看小时。
+   */
+  {
+    const h = new Date().getHours()
+    if (h >= 8 && h < 22) {
+      const now = Date.now()
+      const events = meta.events || {}
+      // 今天已经催过的那几顿，对应单子直接跳过
+      const skip = Object.keys(events)
+        .filter(k => k.startsWith('med:') && k.indexOf(':' + today + ':') > 0)
+        .map(k => k.split(':')[1])
+      /* 两次提醒至少隔 5 分钟。
+         三张单一起 overdue 时，30 秒一条会在几分钟内连糊三条 ——
+         不同的药确实是不同的事，但一口气说完就够了。 */
+      const tooSoon = meta.lastAt > 0 && now - meta.lastAt < 5 * 60000
+      if ((meta.medCount || 0) < 3 && !tooSoon) {
+        const due = dueDose(now, skip)
+        if (due) {
+          const ev = 'med:' + due.rxId + ':' + today + ':' + (due.dueSlot || 0)
+          sayProactive('med', due.drug, due.petId || '')
+          meta.medCount = (meta.medCount || 0) + 1
+          meta.lastAt = now
+          meta.events = { ...events, [ev]: now }
+          // 不吃 count：陪伴额度仍然是一天 6 次，喂药不该挤掉它
+          writePMeta(meta)
+          return
+        }
+      }
+    }
+  }
+
+  const plan = planProactive({
+    lastOpenAt: prevOpen,
+    lastMsgAt: lastMsg,
+    lastProactiveAt: meta.lastAt,
+    saidToday: meta.said,
+    todayCount: meta.count,
+    busy: false,
+    enabled: cfg.enabled,
+    limit: LEVEL_LIMIT[cfg.level],
+    dayN: daysSinceFirstDay(),
+    quiet: cfg.quiet,
+    hasMemory: (() => {
+      const id = activePetId() || 'legacy'
+      return readOwnerMemories().length > 0 || readMemories(id).length > 0
+    })()
+  })
+  if (!plan) return
+
+  /* 陪伴类节流：一小时最多一次。
+     实测 6 次的日额度在 4 小时里就被烧光，剩下 20 小时它一声不吭。
+     额度是按天的，节奏也得摊到一天 —— 密集轰炸和从不出声一样不像活物。 */
+  if (meta.lastAt && Date.now() - meta.lastAt < 60 * 60 * 1000) return
+
+  sayProactive(plan.kind)
+  meta.lastAt = Date.now()
+  meta.count += 1
+  meta.said[plan.kind] = true
+  writePMeta(meta)
+}
+
+/** 当前时段/状态的调试出口（设置页或排查时可读） */
+function currentPresence() { return readPresence({}) }
+
+// 排查钩子：印象到底记没记、状态对不对，直接在控制台看得见。
+//
+// 加开关：原来无条件挂到 window 上，发版后会一直暴露内部状态
+// （印象、主动层计划、人格判定），等于给任何人一个内窥口。
+// 要调试时先 `localStorage.setItem('cat_debug_v1','1')` 再刷新，平时不挂。
+const DEBUG_ON = (() => {
+  try { return localStorage.getItem('cat_debug_v1') === '1' } catch { return false }
+})()
+if (DEBUG_ON) try {
+  ;(globalThis as any).__dbg = {
+    impression: (id?: string) => readImpressionRaw(id || activePetId() || 'legacy'),
+    probe: (id?: string) => {
+      const cid = id || activePetId() || 'legacy'
+      observe(cid, 'overtime')
+      return readImpressionRaw(cid)
+    },
+    presence: () => currentPresence(),
+    lateNight: () => isLateNight(),
+    // 直接验证主动说话链路（模拟器时区是 GMT，靠时段触发测不出来）
+    say: (kind: ProactiveKind) => { sayProactive(kind); return kind },
+    habit: (id?: string) => isOvertimeHabit(id || activePetId() || 'legacy'),
+    brief: (id?: string) => impressionBrief(id || activePetId() || 'legacy')
+  }
+} catch { /* 忽略 */ }
+
+/* 让位：完全由 CSS 的 --head-h 决定（页眉底衬 + .chat-inner 的顶部内边距）
+   早期版本量过「取景框底边 − topbar 底边」，那是为「屏幕中间开一个取景窗」写的；
+   取景画面改成整屏之后，量它等于没量，就让位给固定高度的页眉。 */
+
+onReady(() => {
+  // 三次而不是一次：消息在 onReady 之后才从本地读完并渲染，
+  // 120ms 那次常常作用在空内容上（scroll-top 会被 clamp 到 0），
+  // 结果停在中间的滚动位置 —— 表现出来就是"最后一条气泡被输入条切掉一半"。
+  setTimeout(() => { scrollToBottom(); requestFacePass() }, 120)
+  // 主动层：每 30 秒看一次"该不该说句话"；首次进入延后 3 秒，
+  // 让界面先渲染完 —— 久未回来时它会在这时候开口
+  proactiveTimer = setInterval(tickProactive, 30000)
+  setTimeout(tickProactive, 3000)
+  setTimeout(scrollToBottom, 500)
+  setTimeout(scrollToBottom, 1100)
+  // 模型随安装包内置：趁用户在翻界面，后台把它从 APK 拷到私有目录（1GB，只需一次）。
+  // 不占前台、不发请求，拷完提示一句；失败了发消息时还会再试。
+  setTimeout(() => { void warmupBundledModel() }, 2000)
+})
+
+/** 首次启动预热内置模型：只拷文件，不加载。已落盘时直接跳过 */
+async function warmupBundledModel() {
+  try {
+    if (!hasNativeRuntime()) return
+    // 只有「秒回」(preset) 和云端才需要预热 —— 混合模式的补话会用到端侧模型。
+    // 别再拿 local-device 判断了：那个"全走模型"的选项已经下线。
+    const eng = loadEngine().engine
+    if (eng !== 'preset' && eng !== 'local-device') return
+    if (findInstalledModel() !== BUNDLED_MODEL_FLAG) return
+    await prepareBundledModel()
+    showToast(say('toast.t058'))
+  } catch { /* 静默：发消息时 loadDeviceModel 会重试并给出明确错误 */ }
+}
+
+/** 消息条数一变就贴底：新回一条、插入一条分隔、历史加载完，都归这一条规则管 */
+watch(() => messages.value.length, () => { nextTick(scrollToBottom) })
+onUnmounted(() => {
+  if (proactiveTimer) { clearInterval(proactiveTimer); proactiveTimer = null }
+  stopSpeak()
+  hideToast()
+  clearTimeout(phaseTimer)
+  clearTimeout(summonTimer)
+  clearTimeout(summonReplyTimer)
+  clearTimeout(feedbackTimer)
+  clearTimeout(feedbackShowTimer)
+})
+</script>
+
+<style scoped>
+.page {
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--sans);
+
+  /* ===== 全屏取景：舞台 = 整块屏幕 =====
+     画面上不再有那只画的猫，所以聊天区不必再为它让出半屏。
+     让位线收到 12vh：只够让过顶部那颗猫名 pill 和 SUBJECT 字幕。
+     原来是 17vh，多出来的那 100 多个像素是纯空白，却把聊天区挤矮 ——
+     三条消息就装不下，一进来就得滚，最早那条被视口顶边切成半截
+     （气泡没了、只剩时间戳和半个头像）。宁可让背景少露一点。 */
+  --stage-x: 0rpx;
+  --stage-top: 0rpx;
+  --stage-h: 100vh;
+  --stage-bottom: 100vh;
+  /* 页眉高度 = 猫名 pill + 一条下沿（SUBJECT 字幕已删，这里跟着收 32rpx）。
+     聊天流的可滚区从屏幕顶边起算，内容藏进这一段的高度就是页眉底衬的高度，
+     所以这个值必须和 .topbar 的实际高度对齐（pad 18 + pill 88 + 10rpx ≈ 116rpx，
+     留一点余量给下沿的雾化）。 */
+  --head-h: calc(var(--safe-top) + 128rpx);
+}
+
+/* 小屏断点放在样式表末尾 —— 它必须排在 .head-cap
+   的基础规则之后才生效。早先写在 .page 下面，会被后面的基础规则整块盖掉。 */
+
+/* ============ ① 猫画面：固定背景层，全程静止 ============
+   舞台尺度在 .page 上定义（--stage-*），这里只消费。 */
+.cam {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  /* 取景画面的"室内景"：上方窗光、左下暖影、底部地面渐深。
+     底部一定要比中部深 —— 气泡浮在这上面，blur 才能咬出玻璃的色差；
+     之前底部被 shade 铺成纸色，气泡看着就是一块死白。 */
+  /* 取景画面的"室内景"。猫删掉之后上半屏空出来了，
+     原来顶部那块 .98 的近白就被看得一清二楚 —— 像没渲染完。
+     现在顶部压到 .74，再从窗的方向斜打一道柔光带进来，
+     空的地方也有"房间里的一束光"，而不是一块白。 */
+  background:
+    linear-gradient(118deg, transparent 34%, rgba(255, 244, 218, .52) 52%, rgba(255, 238, 205, .28) 66%, transparent 82%),
+    radial-gradient(58% 42% at 74% 20%, rgba(255, 247, 225, .74), transparent 66%),
+    radial-gradient(46% 34% at 10% 80%, rgba(186, 160, 118, .40), transparent 72%),
+    linear-gradient(180deg, #f2e9d8 0%, #efe5d2 44%, #e2d2b6 76%, #d3bf9f 100%);
+}
+/* 取景画面：铺满整屏。猫和照片都落在这里，坐标 = 屏幕坐标 */
+.cam-stage {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  pointer-events: none;
+}
+/* 落地窗（.cam-window / .window-mullion）已整块删掉。
+   它本来是"室内景"的一部分：右侧一块淡白玻璃 + 一道竖棂，
+   从屏高 250rpx 一路落到屏幕底，好让半透明气泡压上去"咬"出玻璃感。
+   但气泡本身就是 66% 透的玻璃，那圈白边、白面、圆角会整块透进气泡里，
+   看着就像有张白卡片压在聊天记录上（用户就是这么报的）。
+   而它现在只剩顶上十几像素的空场可用 —— 全屏取景之后，
+   窗的位置早已被聊天区占满，留着必然闯进气泡。
+   要"气泡后面有东西可透"，靠 .cam 的斜向窗光和左下植物就够了。 */
+.cam-plant {
+  position: absolute;
+  left: -48rpx;
+  bottom: 220rpx;
+  width: 288rpx;
+  height: 430rpx;
+  /* 叶子是气泡左侧唯一一块有明确色相的东西，加深一档，
+     玻璃气泡压上去时左边缘会泛出绿味，层次才立得住 */
+  /* 三片叶子压淡 + 拉成细长形：原先三个圆点隔着玻璃像"没加载出来的图片"，
+     现在只留一抹若有若无的绿味，不抢气泡。 */
+  background:
+    radial-gradient(ellipse 46rpx 168rpx at 30% 28%, rgba(96, 118, 84, .24), transparent 74%),
+    radial-gradient(ellipse 40rpx 148rpx at 70% 46%, rgba(96, 118, 84, .20), transparent 74%),
+    radial-gradient(ellipse 44rpx 160rpx at 42% 74%, rgba(96, 118, 84, .15), transparent 74%);
+  filter: blur(6rpx);
+}
+/* 那根 840rpx 的横向窗台线（.cam-sill）也一起删了：
+   它是落地窗的下沿，窗没了它就是半空中一条 3rpx 的白线，
+   横穿聊天区、还会透进玻璃气泡。 */
+/* 刚拍下的那张：拍完直接浮在最上层看。
+   以前它挂在背景层（.cam 里，z0），被聊天气泡整块压住 ——
+   前置自拍刚拍完 "人猫同框"，屏幕上却只露出两三个色块，等于没拍到。
+   现在盖一层薄雾，照片居中放大到 62vh，点任意处收起。 */
+.shot-layer {
+  position: absolute;
+  z-index: 20;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18rpx;
+  padding: 0 56rpx;
+  background: rgba(30, 25, 20, .34);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+  animation: shot-in .24s ease both;
+}
+.shot-img {
+  width: 100%;
+  max-height: 62vh;
+  border-radius: 22rpx;
+  border: 6rpx solid rgba(255, 255, 255, .9);
+  box-shadow: 0 40rpx 60rpx rgba(50, 36, 20, .38);
+  background: #2a2620;
+}
+.shot-tip {
+  font: 600 var(--fs-micro)/1 var(--mono);
+  letter-spacing: 3rpx;
+  color: rgba(255, 255, 255, .78);
+}
+@keyframes shot-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+/* 压暗层只压顶部（让猫名 pill 和 SUBJECT 字幕有底），底部几乎不压 ——
+   原来底部铺到 .76 的纸色，等于把取景画面下半截抹平了，玻璃气泡透无可透。 */
+.cam-shade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .24) 0, transparent 22%, transparent 100%);
+  pointer-events: none;
+}
+/* ============ 页眉底衬 ============
+   滚动区从屏幕顶边起，气泡会一直滚到 y=0 才被裁。
+   这层米色玻璃压在页眉那一段上，把滚过去的内容糊掉/盖掉 ——
+   于是"被切一半的气泡"永远藏在页眉里，屏幕上不会出现悬在半空的半条消息。
+   下沿不画线，改用一道向下的柔影：那半条气泡看起来就是"滑到悬浮页眉下面了"，
+   和 iOS 导航栏下面的处理一样。 */
+.head-veil {
+  position: absolute;
+  z-index: 6;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: var(--head-h);
+  /* 不透明度给到 .985：留 1.5% 只为让背后的窗光有一点点透气，
+     再多就会把滚过去的气泡文字透出来（实测 .94 时能看见"点一下听"的灰影）。 */
+  background: rgba(246, 241, 231, .985);
+  backdrop-filter: blur(18px) saturate(1.06);
+  -webkit-backdrop-filter: blur(18px) saturate(1.06);
+  pointer-events: none;
+}
+/* 下沿再续 26px 的雾化：被裁掉的那半行字不会留下半截字形，
+   而是"化"进页眉里 —— 硬切线会把气泡和文字一刀切断，看着像贴纸被裁了边。 */
+.head-veil::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  height: 26px;
+  background: linear-gradient(180deg, rgba(246, 241, 231, .97) 0, rgba(246, 241, 231, .55) 45%, rgba(246, 241, 231, 0) 100%);
+}
+
+/* ============ 顶部：猫名 + 改名（原刊头已删） ============
+   绝对定位：聊天流现在是页面的第一个流内元素（从屏幕顶边起），
+   页眉这一层浮在它上面。放在流里会把聊天区往下顶 60px，负 margin 再拉回来的做法
+   容易差十几像素（拉过头就伸到屏幕外，差一点又一个像素被页眉吃掉）。 */
+.topbar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 7;
+  display: flex;
+  align-items: center;
+  /* 顶部 18rpx：导航栏去掉后这里就是屏幕最顶，紧贴会被状态栏/挖孔压住，
+     留一点点呼吸；原来那 8rpx 是给导航栏底边留的缝，现在不够用。 */
+  padding: 18rpx 28rpx 10rpx;
+}
+.persona-pill {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  /* 实测过被压成 9px 宽、两个字竖着排的畸形：flex 容器里没有 width 约束时会塌。
+     显式给 max-content 把它锁成"内容多宽就多宽"，同时不让它参与收缩。 */
+  flex: none;
+  width: max-content;
+  max-width: 420rpx;
+  gap: 10rpx;
+  min-height: 88rpx;
+  padding: 0 18rpx;
+  border-radius: var(--r-pill);
+  border: 2rpx solid var(--line);
+  background: rgba(255, 255, 255, .5);
+}
+/* 28px 高的小胶囊点不到：热区上下各撑 16rpx，凑到 44px，视觉仍是小 chip */
+.persona-pill::after { content: ''; position: absolute; left: 0; right: 0; top: -16rpx; bottom: -16rpx; }
+.live-dot { width: 12rpx; height: 12rpx; border-radius: 50%; background: var(--rust); flex: none; }
+.pp-name { font: 600 max(26rpx, 11px)/1 var(--serif); letter-spacing: 1rpx; color: var(--ink); white-space: nowrap; }
+.pp-more {
+  font: 600 max(20rpx, 10px)/1 var(--mono);
+  color: var(--rust-deep);
+  padding: 2rpx 8rpx;
+  border-radius: var(--r-pill);
+  background: var(--rust-soft);
+}
+
+/* ============ 备份过期条：挂在「SUBJECT · 猫名」下面一行，不参与布局 ============
+   放流里会正好盖住那行小字（它在 .cam 里绝对定位，顶栏下方就是它），
+   所以这里也走绝对定位，落在它下面，避免多一条又把聊天区挤矮一截。 */
+.bk-nag {
+  position: absolute;
+  z-index: 8;
+  left: 32rpx;
+  right: auto;
+  /* 挂在页眉下沿：页眉那一段现在被聊天流占用，写死 146rpx 会压到字幕和切边上。
+     宽度收成内容宽 —— 通栏的白条压在页眉下面，看着像第二条标题栏。 */
+  top: calc(var(--head-h) + 10rpx);
+  max-width: calc(100% - 64rpx);
+  display: inline-flex;
+  align-items: center;
+  gap: 12rpx;
+  padding: 14rpx 20rpx;
+  border-radius: var(--r-pill);
+  border: 2rpx solid rgba(169, 80, 47, .26);
+  background: rgba(255, 248, 236, .84);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+.bk-nag-txt { font: 400 max(23rpx, 11px)/1.3 var(--sans); color: rgba(33, 30, 26, .78); }
+.bk-nag-go { font: 600 max(23rpx, 11px)/1.3 var(--serif); color: var(--rust-deep); }
+.bk-nag-x { margin-left: auto; padding: 4rpx 6rpx; font: 400 max(22rpx, 10px)/1 var(--sans); color: var(--faint); }
+.bk-nag:active { opacity: .78; }
+
+/* ============ 首次启动提示：贴在舞台下方 ============
+   原来按 bottom 锚定，猫占满上半屏时正好落在它脚下；
+   现在舞台有了明确底边，改成跟着舞台走，猫一大一小都不会脱节。 */
+.empty-hint {
+  position: absolute;
+  z-index: 8;
+  left: 50%;
+  /* 空状态是"第一次打开"的唯一落点：文字上方给一个明确的动作按钮，
+     位置从 46% 提到 42%，给按钮腾出空间，视线不用横跨大半屏。 */
+  top: 42%;
+  transform: translate(-50%, -50%);
+  width: 78%;
+  max-width: 560rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10rpx;
+  text-align: center;
+  pointer-events: none;
+}
+.eh-line { font: 700 32rpx/1.4 var(--serif); letter-spacing: 1rpx; color: var(--ink); }
+.eh-sub { font: 400 max(24rpx, 11px)/1.5 var(--sans); color: var(--muted); }
+.eh-promise { font: 400 max(22rpx, 10px)/1.5 var(--serif); color: var(--rust); opacity: .9; letter-spacing: 1rpx; }
+.eh-group { font: 400 max(21rpx, 10px)/1.4 var(--sans); color: var(--rust); opacity: .82; }
+/* 按钮必须放在 .empty-hint 外面：那个容器是 pointer-events:none 的纯文字层，
+   WebView 里子元素收不到真实触摸（历史坑，见模板注释）。 */
+.eh-go {
+  position: absolute;
+  z-index: 9;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  padding: 20rpx 52rpx;
+  border-radius: var(--r-pill);
+  background: linear-gradient(180deg, #b45a37, var(--rust-deep));
+  font: 600 max(27rpx, 12px)/1 var(--serif);
+  color: var(--paper);
+  letter-spacing: 3rpx;
+  box-shadow: 0 14rpx 32rpx rgba(138, 64, 34, .26);
+}
+.eh-go:active { transform: translate(-50%, -50%) scale(.96); opacity: .86; }
+.eh-restore {
+  position: absolute;
+  z-index: 9;
+  left: 50%;
+  /* 挂在主按钮下方：这是"以前用过"的次要入口，绝不能再压住主按钮 */
+  top: 59%;
+  transform: translateX(-50%);
+  padding: 12rpx 26rpx;
+  border-radius: var(--r-pill);
+  border: 2rpx dashed rgba(169, 80, 47, .40);
+}
+.eh-restore-txt { font: 600 max(24rpx, 11px)/1.4 var(--serif); color: var(--rust-deep); }
+.eh-restore:active { opacity: .7; }
+
+/* ============ ② 微信式聊天流：可滚区从屏幕顶边起，页眉压在它上面 ============
+   为什么不用"把可视区推到页眉下面"（padding-top）：
+     可滚区的顶边一旦落在屏幕中间，最早那条消息就被裁在那条线上，
+     而线上面是一大片空背景 —— 半条气泡悬在空白里，看着像界面坏了（报过两次）。
+     试过的三种修补都不成立：
+       ① padding-top 让位 —— 裁切线还在屏幕中间，问题只是下移；
+       ② mask 渐隐 —— 渐隐带横跨整个顶部，把一条本来就完整的气泡首行也弄淡了；
+       ③ 加不透明遮罩 —— 遮的只是线上方，线下方那半条照样露着。
+   现在的做法是把可滚区的顶边挪到屏幕外（负 margin），让裁切发生在页眉里，
+   再由 .head-veil 把页眉那一段盖住。任何滚动位置都不会有半条消息悬空。 */
+.chat-area {
+  position: relative;
+  z-index: 5;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  /* 页眉是绝对定位的，这里是页面里第一个流内元素，天然从屏幕顶边起。
+     flex:1 把它撑到输入条上沿，可滚区因此覆盖到屏幕最顶。 */
+  box-sizing: border-box;
+}
+.chat {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0 32rpx;
+  /* 这里曾经挂过一层 0→100px 的 mask 渐隐，想软化"最早一条被视口顶边裁掉"的硬边。
+     实机结果是反效果：渐隐带横跨了整个可视区顶部一百来像素，把一条**完全在视口内**的
+     气泡上半截（正好是首行文字）一起变淡了 —— 用户看到的是"字发虚、气泡没顶边"，
+     比硬切更像渲染 bug。撤掉。
+     现在顶边是干净的硬裁：内容滚出去就被裁，和微信一样，不再做任何透明度处理。 */
+}
+/* 键盘弹起：取景画面淡出、聊天区铺满。
+   可滚区本来就起于屏幕顶边，这里不用再收让位线。 */
+.cam-stage { transition: opacity .22s ease; }
+.page.kb-on .cam-stage { opacity: 0; }
+.chat-inner {
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 22rpx;
+  /* 顶部 = 页眉 + 26px 雾化带 + 24rpx：滚到最顶（或消息很少）时，
+     第一条完整地落在雾化带下方，不会被下沿那道过渡弄淡；
+     底部 48rpx：最后一条气泡紧贴输入条时会被圆角吃掉一截下缘 */
+  padding: calc(var(--head-h) + 26px + 24rpx) 0 48rpx;
+  box-sizing: border-box;
+}
+/* 消息不再用 margin-top:auto 压到底部。
+   原来是为了仿微信"最新消息贴输入条"，但那只画的猫占着上半屏，
+   沉底刚好把空白藏到猫身后。猫删掉之后，短会话上半屏就空出整整 450px，
+   看着像页面没加载完。现在改为顶部对齐（内边距让过页眉）：
+   少消息时内容紧接在页眉下方，多消息时照常从底部滚，最新一条仍在底下。 */
+/* 滚动锚点：不占视觉，只给 scroll-into-view 一个落点 */
+.chat-end { height: 1px; flex: none; }
+
+.row { display: flex; gap: 16rpx; align-items: flex-end; flex: none; }
+.row.me { justify-content: flex-end; }
+.row.cat { justify-content: flex-start; }
+/* 群聊：每只猫一个色标，一眼分清谁在说话。
+   色标同时贴在三处——头像圆环、气泡左边那道立边、署名文字。
+   只靠头像不够：猫一旦传了照片，照片会盖满整个圆，只剩一圈 2rpx 的边，
+   四只猫在记录里就变成四个一样的圆。现在照片外面套一圈实色环 + 一圈淡光晕，照样认得出。 */
+.tone-0 { --tone: #B4471F; --tone-soft: rgba(180, 71, 31, .26); } /* 陶红 */
+.tone-1 { --tone: #2F5F91; --tone-soft: rgba(47, 95, 145, .26); } /* 靛蓝 */
+.tone-2 { --tone: #3F7A45; --tone-soft: rgba(63, 122, 69, .26); } /* 苔绿 */
+.tone-3 { --tone: #7A4A9E; --tone-soft: rgba(122, 74, 158, .26); } /* 紫藤 */
+.tone-4 { --tone: #B0791E; --tone-soft: rgba(176, 121, 30, .26); } /* 琥珀 */
+.tone-5 { --tone: #B03A62; --tone-soft: rgba(176, 58, 98, .26); } /* 玫红 */
+.tone-6 { --tone: #1E7A80; --tone-soft: rgba(30, 122, 128, .26); } /* 松青 */
+.tone-7 { --tone: #46586B; --tone-soft: rgba(70, 88, 107, .26); } /* 石板 */
+.avatar {
+  width: 60rpx; height: 60rpx;
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: var(--fs-sub);
+  flex: none;
+  border: 4rpx solid var(--tone, rgba(169, 80, 47, .28));
+  background: rgba(255, 255, 255, .72);
+  /* 外圈淡光晕：照片贴着边也能看出颜色 */
+  box-shadow: 0 0 0 3rpx var(--tone-soft, rgba(169, 80, 47, .12));
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  overflow: hidden;
+}
+/* 照片铺满圆的直径；画的猫留一圈边，不然 30px 里五官会顶到边缘 */
+.avatar-img { width: 100%; height: 100%; border-radius: 50%; }
+.avatar-art { width: 74%; height: 74%; }
+.me-avatar {
+  background: linear-gradient(155deg, #34302a, var(--ink));
+  color: var(--paper);
+  font-size: var(--fs-micro);
+  font-weight: 700;
+  border-color: rgba(255, 255, 255, .2);
+}
+.stack { display: flex; flex-direction: column; align-items: flex-end; gap: 6rpx; max-width: 348rpx; }
+
+/* ---------- 气泡：方案 B 结构 + 两项改进 ---------- */
+.bubble {
+  position: relative;
+  padding: 20rpx 24rpx;
+  border-radius: 8rpx 32rpx 32rpx 32rpx;
+  font-size: var(--fs-body);
+  line-height: 1.65;
+  color: var(--ink);
+  transform-origin: left center;
+  backface-visibility: hidden;
+  transition: background .28s, backdrop-filter .28s, -webkit-backdrop-filter .28s, color .28s, border-color .28s;
+}
+.bubble.cat {
+  max-width: 396rpx;
+  /* 玻璃的三件事：透、糊、有色。
+     透明度 .66/.54 —— 前提是背后真的有东西可透（窗棂、叶子），
+     否则 .54 也只是把一片均匀米色变淡，看着仍是白卡片；
+     blur 收到 14px —— 26px 会把背景糊成一块均匀色，等于白透；
+     saturate 提到 165%，窗光的暖、叶子的绿才透得上色。 */
+  background: linear-gradient(155deg, rgba(255, 253, 249, .66), rgba(252, 245, 233, .54));
+  backdrop-filter: blur(14px) saturate(165%);
+  -webkit-backdrop-filter: blur(14px) saturate(165%);
+  border: 2rpx solid rgba(255, 255, 255, .84);
+  border-left: 8rpx solid var(--tone, var(--rust));
+  /* 内侧顶边那道 2rpx 白高光是"玻璃厚度"，压太亮会把透出来的背景盖掉 */
+  box-shadow: inset 0 2rpx 0 rgba(255, 255, 255, .74), inset 0 0 0 2rpx rgba(120, 96, 60, .05), 0 24rpx 60rpx rgba(92, 70, 42, .13);
+}
+/* 我 = 陶土 rust 玻璃：暖棕半透明 + blur，透出后方画面 */
+.bubble.me {
+  max-width: 344rpx;
+  transform-origin: right center;
+  border-radius: 32rpx 8rpx 32rpx 32rpx;
+  color: var(--paper);
+  background: linear-gradient(155deg, rgba(169, 80, 47, .80), rgba(120, 52, 30, .74));
+  backdrop-filter: blur(18px) saturate(120%);
+  -webkit-backdrop-filter: blur(18px) saturate(120%);
+  border: 2rpx solid rgba(255, 255, 255, .32);
+  box-shadow: inset 0 2rpx 0 rgba(255, 255, 255, .42), inset 0 0 0 2rpx rgba(169, 80, 47, .22), 0 24rpx 56rpx rgba(92, 52, 30, .20);
+  text-shadow: 0 2rpx 4rpx rgba(74, 36, 20, .34);
+}
+
+/* =====【改进②-A】历史气泡：只退一档，不退出可读范围 =====
+   原来背景 .30、文字 .72，白字压在浅粉上对比度不到 2:1，
+   每次重开 App 所有旧消息都像坏掉一样发白。改成 .62 / .95。 */
+.bubble.cat.hist {
+  max-width: 344rpx;
+  background: linear-gradient(155deg, rgba(255, 255, 255, .72), rgba(255, 255, 255, .58));
+  backdrop-filter: blur(8px) saturate(105%);
+  -webkit-backdrop-filter: blur(8px) saturate(105%);
+  border-color: rgba(255, 255, 255, .62);
+  border-left-color: var(--tone, rgba(169, 80, 47, .55));
+  box-shadow: inset 0 2rpx 0 rgba(255, 255, 255, .72), 0 12rpx 32rpx rgba(92, 70, 42, .06);
+  color: rgba(33, 30, 26, .78);
+}
+.bubble.cat.hist .quote { color: rgba(33, 30, 26, .86); }
+/* 历史消息只把色标退到七成，不退回灰字——退成灰的就没法认人了 */
+.bubble.cat.hist .byline-l { color: var(--tone, rgba(33, 30, 26, .58)); opacity: .82; }
+.bubble.cat.hist .emotion { opacity: .7; }
+.bubble.me.hist {
+  max-width: 300rpx;
+  background: linear-gradient(155deg, rgba(169, 80, 47, .72), rgba(120, 52, 30, .66));
+  backdrop-filter: blur(8px) saturate(108%);
+  -webkit-backdrop-filter: blur(8px) saturate(108%);
+  border-color: rgba(255, 255, 255, .26);
+  box-shadow: inset 0 2rpx 0 rgba(255, 255, 255, .28), 0 12rpx 28rpx rgba(92, 70, 42, .08);
+  color: rgba(243, 238, 228, .96);
+}
+.bubble.me.hist .vdur { color: rgba(243, 238, 228, .80); }
+.row.hist-row .meta { opacity: .5; }
+.divider.hist-div text { opacity: .52; }
+
+/* =====【改进②-B】上翻看历史：整条流再退一档 ===== */
+.chat.history-mode .bubble.hist.cat {
+  background: linear-gradient(155deg, rgba(255, 255, 255, .62), rgba(255, 255, 255, .50));
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+.chat.history-mode .bubble.hist.me {
+  background: linear-gradient(155deg, rgba(169, 80, 47, .62), rgba(120, 52, 30, .56));
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+.chat.history-mode .bubble:not(.hist) { opacity: .9; }
+
+/* =====【改进②-C】滑过猫脸：退一档就够，别退到看不见 =====
+   原来 .18 背景 + .5 文字，正好在用户滑动的瞬间最难读；
+   现在靠 blur 做区分，字保持可读。 */
+.bubble.cat.over-face {
+  background: linear-gradient(155deg, rgba(255, 255, 255, .58), rgba(255, 255, 255, .46)) !important;
+  backdrop-filter: blur(10px) saturate(110%) !important;
+  -webkit-backdrop-filter: blur(10px) saturate(110%) !important;
+  color: rgba(33, 30, 26, .82) !important;
+}
+.bubble.cat.over-face .quote { color: rgba(33, 30, 26, .88) !important; }
+/* 我自己的气泡压到猫身上时，原来被降到 .18 底色 + .7 字，
+   白字压浅粉几乎看不见。压过猫只该轻微退后，不能退到读不出。 */
+.bubble.me.over-face {
+  background: linear-gradient(155deg, rgba(169, 80, 47, .74), rgba(120, 52, 30, .68)) !important;
+  color: rgba(243, 238, 228, .96) !important;
+}
+
+/* 气泡内部结构 */
+.quote { display: block; font: 600 var(--fs-sub)/1.7 var(--serif); letter-spacing: 1rpx; }
+/* 动作是舞台提示，不是台词：小一号、淡一档、不抢行 */
+.q-act { font-size: .9em; font-weight: 400; color: rgba(33, 30, 26, .46); }
+.byline {
+  margin-top: 14rpx;
+  padding-top: 12rpx;
+  border-top: 2rpx solid rgba(33, 30, 26, .12);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+}
+.byline-l {
+  /* 11.4px 在真机上偏小，名字和时间是每一条都要扫的信息，提到 24rpx(≈12.4px) */
+  font: 700 max(24rpx, 11px)/1 var(--mono);
+  letter-spacing: 1.6rpx;
+  color: var(--tone, var(--muted));
+}
+.emotion { display: flex; align-items: center; gap: 10rpx; font: 600 var(--fs-micro)/1 var(--sans); color: var(--rust); }
+.emotion-dot { width: 10rpx; height: 10rpx; border-radius: 50%; background: var(--rust); }
+
+/* 到点提醒：猫味气泡下方的玻璃操作胶囊（沿用方案 B rust + serif） */
+.card-src { margin-top: 14rpx; }
+.card-src text { font: 400 max(22rpx, 10px)/1.3 var(--sans); color: var(--faint); }
+.memo-src { margin-top: 16rpx; }
+.memo-src text { font: 500 max(23rpx, 11px)/1.3 var(--sans); color: var(--rust-deep); border-bottom: 2rpx dashed rgba(140,44,26,.4); }
+.rem-actions { display: flex; flex-wrap: wrap; gap: 12rpx; margin-top: 18rpx; }
+.rem-pill {
+  padding: 10rpx 18rpx;
+  border-radius: var(--r-pill);
+  font: 600 var(--fs-micro)/1 var(--serif);
+  letter-spacing: 1rpx;
+  color: var(--rust);
+  background: linear-gradient(155deg, rgba(255, 255, 255, .82), rgba(255, 255, 255, .58));
+  border: 2rpx solid rgba(255, 255, 255, .92);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  box-shadow: inset 0 2rpx 0 rgba(255, 255, 255, .95), 0 10rpx 24rpx rgba(92, 70, 42, .12);
+}
+/* 微信式：没点之前是静止的语音条（表示可点播），点了才跳动 */
+.wave { display: flex; gap: 6rpx; align-items: center; height: 24rpx; margin-top: 14rpx; }
+.wave-play { width: 0; height: 0; border-left: 11rpx solid var(--rust); border-top: 7rpx solid transparent; border-bottom: 7rpx solid transparent; opacity: .85; margin-right: 2rpx; }
+.wave-bar { width: 4rpx; border-radius: 2rpx; background: var(--rust); opacity: .5; }
+.wave-hint { font: 400 max(18rpx, 10px)/1 var(--sans); color: var(--faint); margin-left: 8rpx; letter-spacing: 1rpx; }
+.wave.playing .wave-bar { opacity: 1; animation: wave-v .4s ease-in-out infinite alternate; }
+.w1 { height: 10rpx; }
+.w2 { height: 20rpx; animation-delay: .1s; }
+.w3 { height: 12rpx; animation-delay: .2s; }
+.w4 { height: 24rpx; animation-delay: .3s; }
+.w5 { height: 14rpx; animation-delay: .4s; }
+.w6 { height: 18rpx; animation-delay: .5s; }
+.w7 { height: 10rpx; animation-delay: .6s; }
+.wave.mine { margin-top: 0; }
+.wave.mine .wave-bar { background: var(--paper); }
+.voice-note { font: 500 var(--fs-caption)/1.5 var(--sans); color: rgba(243, 238, 228, .82); }
+.vdur { display: block; font: 600 var(--fs-micro)/1 var(--mono); letter-spacing: 2rpx; color: rgba(243, 238, 228, .72); margin-top: 12rpx; }
+.meta { font: 500 var(--fs-micro)/1 var(--mono); letter-spacing: 1.6rpx; color: var(--muted); padding: 0 4rpx; text-shadow: 0 2rpx 0 rgba(255, 255, 255, .5); }
+
+/* 对话里的「记一笔」建议胶囊。右对齐跟随"我"的气泡，不遮挡台词 */
+.exp-hint {
+  align-self: flex-end;
+  margin-top: 8rpx;
+  padding: 10rpx 20rpx;
+  border-radius: var(--r-pill);
+  background: rgba(169, 80, 47, .10);
+  border: 2rpx solid rgba(169, 80, 47, .30);
+}
+.exp-hint:active { opacity: .7; }
+.exp-hint-t {
+  font: 600 max(24rpx,11px)/1 var(--sans);
+  letter-spacing: 1rpx;
+  color: var(--rust-deep);
+}
+
+/* 微信式时间分隔 */
+.divider { display: flex; align-items: center; justify-content: center; flex: none; padding: 4rpx 0; }
+.divider text {
+  font: 600 var(--fs-micro)/1 var(--mono);
+  letter-spacing: 2.4rpx;
+  color: var(--muted);
+  padding: 8rpx 18rpx;
+  border-radius: var(--r-pill);
+  background: rgba(243, 238, 228, .72);
+  text-shadow: 0 2rpx 0 rgba(255, 255, 255, .6);
+}
+
+/* 它在想：跳点状态 */
+.think {
+  align-self: flex-start;
+  display: flex;
+  align-items: center;
+  gap: 20rpx;
+  padding: 16rpx 24rpx;
+  border-radius: 8rpx 28rpx 28rpx 28rpx;
+  font: italic var(--fs-caption)/1.4 var(--serif);
+  color: var(--muted);
+  flex: none;
+}
+.dots { display: flex; gap: 8rpx; }
+.dot { width: 10rpx; height: 10rpx; border-radius: 50%; background: var(--rust); animation: blink 1.2s infinite; }
+.d2 { animation-delay: .15s; }
+.d3 { animation-delay: .3s; }
+.think-txt { display: flex; flex-direction: column; gap: 6rpx; }
+.think-sub { font: 400 max(20rpx, 10px)/1.3 var(--sans, var(--serif)); opacity: .72; }
+/* 首次唤醒：比常规等待更醒目，带一条往复扫描的进度条，避免"像卡死" */
+.think.wake {
+  flex-direction: column; align-items: stretch; gap: 14rpx;
+  padding: 22rpx 26rpx; border: 2rpx solid rgba(180,71,31,.28);
+  box-shadow: 0 8rpx 30rpx rgba(180,71,31,.10);
+}
+.think.wake .dots { align-self: flex-start; }
+.think.wake .think-txt > text:first-child { color: var(--rust); font-weight: 600; }
+.wake-bar { width: 100%; height: 6rpx; border-radius: 6rpx; background: rgba(180,71,31,.14); overflow: hidden; }
+.wake-fill {
+  width: 35%; height: 100%; border-radius: 6rpx; background: var(--rust);
+  animation: wake-scan 1.6s ease-in-out infinite;
+}
+@keyframes wake-scan { 0% { transform: translateX(-100%); } 100% { transform: translateX(300%); } }
+.round-done {
+  align-self: center; margin: 8rpx 0 18rpx;
+  font: italic max(20rpx, 10px)/1.4 var(--serif); color: var(--muted); opacity: .7;
+  animation: done-in .35s ease both;
+}
+@keyframes done-in { from { opacity: 0; transform: translateY(8rpx); } to { opacity: .7; transform: none; } }
+
+/* ===== 气泡生命周期 ===== */
+.bubble.cat.life-in { animation: bubble-in-cat 560ms cubic-bezier(.24, 1, .36, 1) both; }
+.bubble.me.life-in { animation: bubble-in-me 560ms cubic-bezier(.24, 1, .36, 1) both; }
+.bubble.cat.life-out { animation: bubble-out-cat 380ms cubic-bezier(.5, 0, .75, .4) both; }
+.bubble.me.life-out { animation: bubble-out-me 380ms cubic-bezier(.5, 0, .75, .4) both; }
+@keyframes bubble-in-cat {
+  0% { opacity: 0; transform: translate(-28rpx, 30rpx) scale(.62); }
+  58% { opacity: 1; transform: translate(0, -4rpx) scale(1.045); }
+  78% { transform: translate(0, 0) scale(.985); }
+  100% { opacity: 1; transform: translate(0, 0) scale(1); }
+}
+@keyframes bubble-in-me {
+  0% { opacity: 0; transform: translate(28rpx, 30rpx) scale(.62); }
+  58% { opacity: 1; transform: translate(0, -4rpx) scale(1.045); }
+  78% { transform: translate(0, 0) scale(.985); }
+  100% { opacity: 1; transform: translate(0, 0) scale(1); }
+}
+@keyframes bubble-out-cat {
+  0% { opacity: 1; transform: translate(0, 0) scale(1); }
+  30% { opacity: .88; transform: translate(0, 2rpx) scale(.93); }
+  100% { opacity: 0; transform: translate(-32rpx, -24rpx) scale(.5); }
+}
+@keyframes bubble-out-me {
+  0% { opacity: 1; transform: translate(0, 0) scale(1); }
+  30% { opacity: .88; transform: translate(0, 2rpx) scale(.93); }
+  100% { opacity: 0; transform: translate(32rpx, -24rpx) scale(.5); }
+}
+
+/* ============ 输入区（三形态） ============ */
+.composer {
+  position: relative;
+  z-index: 14;
+  flex: none;
+  padding: 16rpx 28rpx 12rpx;
+  display: flex;
+  flex-direction: column;
+  gap: 16rpx;
+  background: linear-gradient(180deg, rgba(243, 238, 228, 0), rgba(243, 238, 228, .94) 44%);
+  border-top: 2rpx solid rgba(33, 30, 26, .08);
+}
+
+/* 横屏 / 分屏：视口高度骤降时压缩上下固定区，把空间还给消息。
+   实测 693×272 时 topbar 占 22%、composer 占 24%、消息区只剩 58%
+   （157px，一条完整气泡都放不下）。这里把两者各压掉约 20px。 */
+@media (orientation: landscape) and (max-height: 520px) {
+  .topbar { padding: 4rpx 20rpx 4rpx; }
+  .persona-pill { min-height: 56rpx; }
+  .composer { padding: 6rpx 20rpx 6rpx; gap: 8rpx; }
+}
+.inputrow { display: flex; gap: 14rpx; align-items: center; }
+.iconbtn {
+  /* 走 token 拿物理下限：320dp 上 96rpx 只有 41px，低于 44pt 触控下限；
+     390dp 上 96rpx=50px，max() 取大值，视觉不变。 */
+  width: var(--tap-primary); height: var(--tap-primary);
+  flex: none;
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  border: 2rpx solid rgba(33, 30, 26, .14);
+  background: rgba(255, 255, 255, .66);
+  color: var(--ink);
+  font-size: var(--fs-card);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  box-shadow: inset 0 2rpx 0 rgba(255, 255, 255, .9);
+}
+.iconbtn.hot { color: var(--rust); border-color: rgba(169, 80, 47, .45); background: rgba(255, 255, 255, .92); }
+.iconbtn.spin { transform: rotate(45deg); }
+.field-wrap { position: relative; flex: 1; min-width: 0; }
+.field {
+  width: 100%;
+  box-sizing: border-box;
+  height: 96rpx;
+  border-radius: var(--r-input);
+  padding: 0 24rpx;
+  font-size: var(--fs-body);
+  color: var(--ink);
+  background: rgba(255, 255, 255, .66);
+  border: 2rpx solid rgba(33, 30, 26, .14);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  box-shadow: inset 0 2rpx 0 rgba(255, 255, 255, .9);
+}
+
+/* 发送：独立在最右，实底 + 两个字。
+   高度与输入框齐平，圆角同 --r-input，视觉上是一条控件而不是输入框的一部分。
+   出现时轻微放大淡入，让"可以发了"这件事有个交代。 */
+.send-btn {
+  flex: none;
+  min-width: 128rpx;
+  /* 比输入框矮 8rpx：等高时两块实色并排会读成"输入框的尾段"，
+     矮一点、垂直居中，才像一个独立动作 */
+  height: 88rpx;
+  padding: 0 26rpx;
+  box-sizing: border-box;
+  border-radius: var(--r-input);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font: 600 max(29rpx, 12px)/1 var(--serif);
+  letter-spacing: 3rpx;
+  color: var(--paper);
+  background: var(--rust);
+  border: 2rpx solid rgba(255, 255, 255, .22);
+  box-shadow: 0 12rpx 28rpx rgba(169, 80, 47, .26), inset 0 2rpx 0 rgba(255, 255, 255, .18);
+  animation: sendPop .2s cubic-bezier(.2, .8, .3, 1);
+}
+.send-btn:active { transform: scale(.95); opacity: .9; }
+@keyframes sendPop {
+  from { opacity: 0; transform: scale(.86); }
+  to { opacity: 1; transform: scale(1); }
+}
+.holdrow { display: flex; gap: 14rpx; align-items: center; }
+.holdtalk {
+  flex: 1;
+  height: 96rpx;
+  border-radius: var(--r-input);
+  display: flex; align-items: center; justify-content: center;
+  font: 600 var(--fs-body)/1 var(--sans);
+  letter-spacing: 4rpx;
+  color: var(--paper);
+  background: linear-gradient(180deg, #34302a, var(--ink));
+  border: 2rpx solid rgba(255, 255, 255, .16);
+  box-shadow: 0 20rpx 48rpx rgba(60, 45, 30, .24), inset 0 2rpx 0 rgba(255, 255, 255, .2);
+  transition: transform .12s, background .16s;
+}
+.holdtalk.press { background: linear-gradient(180deg, var(--rust), #8f4126); transform: scale(.99); }
+.panel { padding: 16rpx 4rpx 4rpx; animation: slide .22s ease both; }
+/* 破坏性操作：单独一行、小字、低对比，和上面三个工具拉开层级 */
+.panel-danger {
+  margin-top: 10rpx;
+  padding: 14rpx 0 4rpx;
+  text-align: center;
+  font: 400 max(22rpx, 10px)/1 var(--sans);
+  color: var(--faint);
+  letter-spacing: 1rpx;
+}
+.panel-danger:active { opacity: .6; }
+/* 3 个工具 = 1 行 × 3 列，每列均分、图标居中。
+   删掉「猫语词典 / 一键成片」两个占位后只剩三项，原来 5 列会留下两个空格、
+   整排看着偏左；三列均分反而更像一组。 */
+/* 6 个工具横向排列、可滑动。
+   原来 3 个用 grid 三等分；加到 6 个后三等分会变成两行，
+   而两行会吃掉消息区约 120px。改成单行横向滚动，高度不变。 */
+.tools-grid {
+  display: flex;
+  gap: 8rpx;
+  padding: 4rpx 0 8rpx;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.tools-grid::-webkit-scrollbar { display: none; }
+.tool {
+  flex: none;
+  width: 140rpx;
+  display: flex; flex-direction: column; align-items: center; gap: 8rpx;
+}
+/* 分组分隔：前 3 个是「对猫」，后 3 个是「记录」 */
+.tool.sep { margin-left: 28rpx; }
+.tool-i {
+  /* 88rpx 在 320dp 上只有 37.5px，低于触控下限，走 token 拿 44px */
+  width: var(--tap-secondary); height: var(--tap-secondary);
+  border-radius: 26rpx;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 44rpx;
+  font-style: normal;
+  background: linear-gradient(155deg, rgba(255, 255, 255, .82), rgba(255, 255, 255, .56));
+  border: 2rpx solid rgba(255, 255, 255, .9);
+  box-shadow: inset 0 2rpx 0 rgba(255, 255, 255, .95), 0 12rpx 32rpx rgba(92, 70, 42, .12);
+}
+.tool-s { font: 600 max(22rpx, 10px)/1.2 var(--sans); letter-spacing: 0; color: var(--muted); text-align: center; }
+
+/* 上翻提示 / 回到最新 */
+.hismode {
+  position: absolute;
+  z-index: 17;
+  left: 50%;
+  top: 236rpx;
+  transform: translateX(-50%);
+  display: flex; align-items: center; gap: 12rpx;
+  padding: 14rpx 24rpx;
+  border-radius: var(--r-pill);
+  font: 600 var(--fs-micro)/1 var(--mono);
+  letter-spacing: 1.6rpx;
+  color: var(--rust);
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .24s, transform .24s;
+}
+.hismode.on { opacity: 1; pointer-events: auto; }
+.jump {
+  position: absolute;
+  z-index: 16;
+  right: 28rpx;
+  top: 220rpx;
+  display: flex; align-items: center; gap: 10rpx;
+  min-height: 88rpx;
+  padding: 0 22rpx;
+  border-radius: var(--r-pill);
+  font: 600 var(--fs-micro)/1 var(--mono);
+  color: var(--rust);
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-8rpx);
+  transition: opacity .24s, transform .24s;
+}
+/* 视觉 28px 高，热区往外扩到 44px：它悬在消息上方，四周没有别的可点元素 */
+.jump::after { content: ''; position: absolute; left: 0; right: 0; top: -8rpx; bottom: -8rpx; }
+.jump.on { opacity: 1; pointer-events: auto; transform: translateY(0); }
+
+/* 召唤反馈：贴在回复气泡下方的一行，不再是屏幕中部大卡 */
+.meofb {
+  align-self: flex-start;
+  margin-left: 76rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12rpx;
+  max-width: 480rpx;
+  padding: 14rpx 18rpx;
+  border-radius: 12rpx 24rpx 24rpx 24rpx;
+  flex: none;
+}
+.meofb-q { font: 500 var(--fs-micro)/1.5 var(--serif); letter-spacing: 1rpx; color: var(--ink); }
+.meofb-acts { display: flex; flex-wrap: wrap; gap: 12rpx; }
+/* 两个按钮热区 ≥88×44rpx（取 96×48 留余量） */
+.meofb-yes, .meofb-no {
+  min-width: 96rpx;
+  height: 48rpx;
+  padding: 0 18rpx;
+  border-radius: var(--r-pill);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font: 600 var(--fs-micro)/1 var(--mono);
+  letter-spacing: 1rpx;
+  color: var(--rust);
+  background: rgba(255, 255, 255, .82);
+  border: 2rpx solid rgba(169, 80, 47, .25);
+}
+.meofb-yes text, .meofb-no text { font: inherit; }
+.meofb-no { color: var(--muted); border-color: rgba(33, 30, 26, .15); }
+
+/* 浮层 */
+.phase {
+  position: absolute;
+  z-index: 55;
+  left: 50%;
+  top: 236rpx;
+  transform: translateX(-50%) translateY(-8rpx);
+  opacity: 0;
+  pointer-events: none;
+  padding: 16rpx 28rpx;
+  border-radius: var(--r-pill);
+  font: 600 var(--fs-micro)/1 var(--mono);
+  letter-spacing: 1rpx;
+  color: var(--paper);
+  background: rgba(169, 80, 47, .94);
+  transition: .24s;
+  white-space: nowrap;
+  max-width: 90%;
+  text-align: center;
+  box-shadow: 0 16rpx 40rpx rgba(92, 70, 42, .24);
+}
+.phase.on { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+/* ============ P1-1：气泡长按玻璃菜单 ============ */
+/* 原来是 90，低于 uni tabbar 的 998，菜单会被底部导航栏压住，与 .sheet-mask 统一到 1000 */
+.menu-mask { position: fixed; inset: 0; z-index: 1000; }
+.bubble-menu {
+  position: absolute;
+  width: 232rpx;
+  padding: 12rpx;
+  border-radius: var(--r-card-in);
+  animation: slide .18s ease both;
+  /* 底部小三角指向被长按的气泡。菜单默认出现在手指【上方】，
+     所以三角在最下面；上方空间不足时菜单会落到下方，
+     此时三角仍在底部、只是不再指向气泡——这是可接受的降级。 */
+}
+.bubble-menu::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -10rpx;
+  margin-left: -12rpx;
+  width: 0;
+  height: 0;
+  border-left: 12rpx solid transparent;
+  border-right: 12rpx solid transparent;
+  border-top: 12rpx solid rgba(255, 255, 255, .86);
+}
+/* 长按到点才抬起。500ms 之内不做任何视觉变化——
+   从按下就慢慢变淡会让用户更不知道要按多久。 */
+.bubble.is-pressing {
+  transform: scale(1.02);
+  box-shadow: 0 12rpx 32rpx rgba(92, 70, 42, .20);
+  transition: transform .16s ease, box-shadow .16s ease;
+}
+.bm-item {
+  min-height: var(--tap-secondary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--r-input);
+  font: 600 var(--fs-caption)/1 var(--serif);
+  letter-spacing: 2rpx;
+  color: var(--ink);
+}
+.bm-item + .bm-item { margin-top: 8rpx; }
+.bm-item:active { color: var(--rust); background: var(--rust-soft); }
+
+/* ============ 猫名胶囊 → 底部选择卡 ============
+   改名从"点一下就弹输入框"改成先给一层选择：改名 / 档案 / 换猫。
+   误触成本从"打断对话"降到"多点一下空白"。 */
+.ps-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 2400;
+  display: flex;
+  align-items: flex-end;
+  background: rgba(28, 24, 20, .26);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+.ps-card {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 18rpx 24rpx calc(24rpx + var(--safe-bottom));
+  border-radius: 28rpx 28rpx 0 0;
+  background: rgba(250, 246, 238, .975);
+  box-shadow: 0 -12rpx 40rpx rgba(60, 45, 30, .14);
+  animation: slide .22s ease both;
+  transition: transform .2s cubic-bezier(.22, 1, .36, 1);
+}
+.ps-card.dragging { transition: none; }
+.ps-drag { display: block; padding-top: 6rpx; }
+.grab {
+  width: 72rpx; height: 8rpx; border-radius: 4rpx;
+  margin: 0 auto 4rpx;
+  background: rgba(33, 30, 26, .16);
+}
+.ps-head { display: flex; align-items: baseline; gap: 14rpx; padding: 16rpx 12rpx 18rpx; }
+.ps-name { font: 700 34rpx/1.2 var(--serif); color: var(--ink); }
+.ps-sub { font: 400 max(22rpx, 10px)/1 var(--sans); color: var(--faint); }
+.ps-item {
+  padding: 28rpx 16rpx;
+  border-top: 2rpx solid rgba(33, 30, 26, .07);
+  font: 500 max(28rpx, 12px)/1 var(--sans);
+  color: var(--ink);
+}
+.ps-item:active { background: rgba(169, 80, 47, .06); }
+/* 破坏性操作：用锈红压一档，靠颜色和常规项分开，不额外弹确认（有二次确认弹层） */
+.ps-item.danger { color: var(--rust-deep); }
+.ps-cancel {
+  margin-top: 14rpx;
+  padding: 24rpx;
+  text-align: center;
+  border-radius: 20rpx;
+  background: rgba(33, 30, 26, .05);
+  font: 500 max(26rpx, 11px)/1 var(--sans);
+  color: var(--muted);
+}
+
+/* ---------- 其它动画 ---------- */
+@keyframes blink { 0%, 100% { opacity: .25; transform: translateY(0); } 50% { opacity: 1; transform: translateY(-6rpx); } }
+@keyframes wave-v { from { transform: scaleY(.55); } to { transform: scaleY(1.15); } }
+@keyframes slide { from { opacity: 0; transform: translateY(28rpx); } to { opacity: 1; transform: translateY(0); } }
+
+/* ============ 小屏兜底（iPhone SE 一代 / 老安卓 320×568）============
+   必须放在整个样式表末尾：媒体查询本身不带优先级，
+   同权重时按出现顺序取胜。 */
+@media screen and (max-height: 700px) {
+  /* 页眉高度不再分断点：导航栏去掉后它本来就只剩六十来像素，
+     小屏再压就会把 SUBJECT 字幕顶到猫名 pill 上 */
+}
+</style>

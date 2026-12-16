@@ -1,0 +1,832 @@
+<template>
+  <view class="page" :style="kbStyle">
+
+    <scroll-view scroll-y class="content" :show-scrollbar="false">
+      <!-- ==================== ① 默认首页：按 v3 换位，它在说什么置顶 ==================== -->
+      <block v-if="!q.trim() && !activeCat">
+        <!-- 它在说什么：原来是装饰文字，现在是 4 个能点的 chip -->
+        <view class="hero">
+          <view class="hero-h">
+            <text class="hh-b">{{$t('wiki.t01')}}</text>
+            <text class="hh-en">BODY LANGUAGE</text>
+            <view class="hh-go" @tap="pickCat('signal')" role="button">
+              <text>{{ $t('wikiIn.t101') }}</text>
+              <text class="hh-go-i" aria-hidden="true">›</text>
+            </view>
+          </view>
+          <view class="chips">
+            <view v-for="e in signalPick" :key="e.id" class="chip" @tap="open(e.id)" role="button">
+              <text>{{ e.title }}</text>
+            </view>
+          </view>
+        </view>
+
+        <!-- 着急的情况：唯一需要 1 次点击可达的入口 -->
+        <view class="strip" @tap="pickCat('urgent')" role="button">
+          <view class="s-mark" aria-hidden="true"><text>!</text></view>
+          <view class="s-txt">
+            <text class="s-b">{{$t('wiki.t02')}}</text>
+            <text class="s-i">{{$t('wiki.t03')}}</text>
+          </view>
+          <text class="s-go" aria-hidden="true">›</text>
+        </view>
+
+        <!-- 年龄推荐：猫到了成熟期/老年才出现。只做推荐不做过滤，
+             全部词条照旧可搜可看，这里只是给个入口 -->
+        <view v-if="ageReco && ageReco.list.length" class="age-reco">
+          <view class="ar-h">
+            <text class="ar-ico" aria-hidden="true">✚</text>
+            <view class="ar-ht">
+              <text class="ar-b">{{ ageReco.stage === 'senior' ? $t('wiki.ageSenior') : $t('wiki.ageMature') }}</text>
+              <text class="ar-i">{{ ageReco.name }} {{ ageReco.ageText }}</text>
+            </view>
+          </view>
+          <view class="ar-chips">
+            <view v-for="e in ageReco.list" :key="e.id" class="ar-chip" @tap="open(e.id)" role="button">
+              <text>{{ e.title }}</text>
+            </view>
+          </view>
+          <text class="ar-note">{{ $t('wiki.ageNote') }}</text>
+        </view>
+
+        <!-- 分组索引：这里只挑一条，所以不带解释；解释留给结果行 -->
+        <block v-for="g in HOME_GROUPS" :key="g.key">
+          <view class="gh">
+            <text class="gh-b">{{ $t(g.lk) }}</text>
+            <text class="gh-en">{{ g.en }}</text>
+            <text class="gh-more" @tap="pickCat(g.key)" role="button">{{ $t('wikiIn.t102') }}</text>
+          </view>
+          <view class="rows">
+            <view v-for="e in g.list" :key="e.id" class="row" @tap="open(e.id)" role="button">
+              <text class="r-t">{{ e.title }}</text>
+              <text v-if="e.triage === 'L1'" class="r-flag">{{$t('wiki.t04')}}</text>
+              <text class="r-go" aria-hidden="true">›</text>
+            </view>
+          </view>
+        </block>
+
+      </block>
+
+      <!-- ==================== ② 分类浏览 ==================== -->
+      <block v-else-if="activeCat && !q.trim()">
+        <view class="crumb">
+          <text role="button" class="crumb-back" @tap="backHome">{{$t('wiki.t05')}}</text>
+          <text class="crumb-cur">{{ catLabel }}</text>
+          <!-- 不展示词条数量：用户不想让客户看到具体收录规模 -->
+        </view>
+        <view class="rows">
+          <view v-for="e in catList" :key="e.id" class="row tall" @tap="open(e.id)">
+            <view class="row-main">
+              <view class="row-top">
+                <text class="r-t">{{ e.title }}</text>
+                <text v-if="e.triage === 'L1'" class="r-flag">{{$t('wiki.t04')}}</text>
+                <text v-else-if="e.triage === 'L2'" class="r-flag soft">{{$t('wiki.t06')}}</text>
+                <text v-else class="r-kind">{{ kindOf(e) }}</text>
+              </view>
+              <text class="r-line">{{ e.one_liner }}</text>
+            </view>
+          </view>
+        </view>
+      </block>
+
+      <!-- ==================== ③ 搜索结果 ==================== -->
+      <block v-else>
+        <!-- 与检索无关的安全网：句子里有高危词就提示，哪怕没命中词条 -->
+        <view v-if="urgent" class="warn">
+          <text class="warn-t">{{$t('wiki.t07')}}</text>
+          <text class="warn-s">{{$t('wiki.t08')}}</text>
+        </view>
+
+        <view v-if="results.length">
+          <!-- 「按标题/说法匹配」是检索层的内部说法，用户只想知道「找到几条」；
+               只有近似命中才需要坦白「不是完全匹配」 -->
+          <text class="sugg-head">{{ results[0].via === $t('wikiIn.t01') ? $t('wikiIn.t02') : $t('wikiIn.t03') }}</text>
+          <view class="rows">
+            <view v-for="h in results" :key="h.entry.id" class="row tall" @tap="open(h.entry.id)">
+              <view class="row-main">
+                <view class="row-top">
+                  <text class="r-t">{{ h.entry.title }}</text>
+                  <!-- 近似命中不给红牌：二元组碰巧撞上（「猫舔人」撞出消毒剂）时
+                       弹「别等」会把主人吓去急诊，而他要问的根本不是这件事 -->
+                  <text v-if="h.entry.triage === 'L1' && h.via !== $t('wikiIn.t01')" class="r-flag">{{$t('wiki.t04')}}</text>
+                  <text v-else class="r-kind">{{ kindOf(h.entry) }}</text>
+                </view>
+                <text class="r-line">{{ h.entry.one_liner }}</text>
+              </view>
+            </view>
+          </view>
+        </view>
+
+        <!-- 没命中：不写「我不知道」，给方向和动作 -->
+        <view v-else class="empty">
+          <text class="empty-icon">⌕</text>
+          <text class="empty-title">{{ $t('wikiIn.t104', [q]) }}</text>
+          <text v-if="fallback.length" class="empty-sub">{{$t('wiki.t09')}}</text>
+          <text v-else class="empty-sub">{{$t('wiki.t10')}}</text>
+          <view v-if="fallback.length" class="fb">
+            <view v-for="e in fallback" :key="e.id" class="fb-item" @tap="open(e.id)">
+              <text class="fb-t">{{ e.title }}</text>
+              <text class="fb-l">{{ e.one_liner }}</text>
+            </view>
+          </view>
+          <!-- 这里打开的是地图搜索，不是已排序的医院列表，文案不能说成「最近的」 -->
+          <view class="empty-cta" @tap="openMap">
+            <text>{{$t('wiki.t11')}}</text>
+          </view>
+        </view>
+      </block>
+
+      <!-- 免责与出处：三个视图共用一份，不再各写各的 -->
+      <text class="disc">{{ $t('wiki.t36') }}</text>
+      <text class="disc-org">{{ $t('wikiIn.t105') }}</text>
+    </scroll-view>
+
+    <!-- ============ 输入条：落在底部、跟着键盘抬，结果只在它上面长 ============ -->
+    <view class="searchbar">
+      <view class="search glass" :class="{ on: searching }">
+        <text class="s-icon" aria-hidden="true">⌕</text>
+        <input
+          v-model="q"
+          class="s-input"
+          type="text"
+          confirm-type="search"
+          cursor-spacing="24"
+          :placeholder="$t('wiki.t38')"
+          placeholder-class="s-ph"
+          :aria-label="$t('a11y.searchPlaceholder')"
+          @input="onInput"
+          @focus="onSearchFocus"
+        />
+        <text v-if="q" class="s-clear" @tap="clearQ" role="button" :aria-label="$t('a11y.clearSearch')">×</text>
+      </view>
+      <text role="button" v-if="searching || q" class="s-cancel" @tap="cancelSearch">{{$t('wiki.t12')}}</text>
+    </view>
+  </view>
+</template>
+
+<script setup lang="ts">
+import { applyChrome, say, t } from '../../locale'
+import { activePetId, listPets } from '../../services/store'
+import { loadCatProfileOf, ageYearsOf, resolveAgeView } from '../../services/meow-selector'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { onLoad, onShow } from '@dcloudio/uni-app'
+import {
+  search, filterHits, looksUrgent, hotEntries, ageRecommended, fallbackEntries, urgentEntries, byKind, getEntry,
+  CATEGORIES, KIND_META, TRIAGE_META, DISCLAIMER, WIKI_META,
+  type Entry, type Hit, type Kind
+} from '../../services/wiki'
+
+const q = ref('')
+const activeCat = ref('')
+const results = ref<Hit[]>([])
+
+/* ===== 输入条：按 v3 方案落在底部，键盘弹起时整页垫高，输入条始终在键盘上沿 ===== */
+const searching = ref(false)
+const kbPx = ref(0)
+const kbStyle = computed(() => (kbPx.value > 0 ? `padding-bottom:${kbPx.value}px` : ''))
+let vvSync: any = null
+
+function onSearchFocus() {
+  searching.value = true
+}
+
+/** 取消才收键盘（点结果跳转前必须先 blur，否则详情页带着键盘进来） */
+function cancelSearch() {
+  q.value = ''
+  results.value = []
+  activeCat.value = ''
+  searching.value = false
+  try { uni.hideKeyboard() } catch (e) {}
+}
+
+// #ifdef H5 || APP-PLUS
+onMounted(() => {
+  const vv: any = (window as any).visualViewport
+  if (!vv) return
+  vvSync = () => {
+    const diff = Math.round(window.innerHeight - vv.height)
+    kbPx.value = diff > 120 ? diff : 0
+  }
+  vv.addEventListener('resize', vvSync)
+  vv.addEventListener('scroll', vvSync)
+})
+onUnmounted(() => {
+  const vv: any = (window as any).visualViewport
+  if (vv && vvSync) {
+    vv.removeEventListener('resize', vvSync)
+    vv.removeEventListener('scroll', vvSync)
+  }
+})
+// #endif
+
+/** 只用来触发重算，不参与展示 */
+const rev = ref(0)
+
+const hot = hotEntries()
+
+/* 年龄推荐：只在猫达到成熟期/老年时出现，且只做「推荐」不做「过滤」——
+   全部词条照旧可搜可看，这里只是把最相关的几本挑到前面给个入口。 */
+const ageReco = ref<{ stage: 'mature' | 'senior'; ageText: string; name: string; list: any[] } | null>(null)
+function refreshAgeReco() {
+  try {
+    const id = activePetId() || 'legacy'
+    const prof = loadCatProfileOf(id)
+    const y = ageYearsOf(id)
+    if (y == null) { ageReco.value = null; return }
+    const stage = y >= 10 ? 'senior' : y >= 7 ? 'mature' : null
+    if (!stage) { ageReco.value = null; return }
+    const view = resolveAgeView(prof, Date.now(), t)
+    const pet = listPets().find((p: any) => p.id === id)
+    ageReco.value = {
+      stage,
+      ageText: view.text || '',
+      name: pet?.name || '',
+      list: ageRecommended(stage, 3),
+    }
+  } catch { ageReco.value = null }
+}
+refreshAgeReco()
+
+/* 首页索引（v3）：它在说什么置顶 + 三组各 4 条，只挑不解释；解释留给结果行 */
+const EN_OF: Record<string, string> = { symptom: 'SICK', problem: 'BEHAVIOR', care: 'CARE', signal: 'BODY LANGUAGE' }
+const HERO_IDS = ['tail_up', 'slow_blink', 'loaf', 'tail_lashing']
+const signalAll = byKind(['signal'])
+const signalTotal = signalAll.length
+const signalPick: Entry[] = (() => {
+  const out: Entry[] = []
+  for (const id of HERO_IDS) {
+    const e = getEntry(id)
+    if (e && out.length < 4) out.push(e)
+  }
+  for (const e of signalAll) {
+    if (out.length >= 4) break
+    if (!out.some(x => x.id === e.id)) out.push(e)
+  }
+  return out
+})()
+const HOME_GROUPS = computed(() =>
+  ['symptom', 'problem', 'care'].map((key) => {
+    const c = CATEGORIES.find(x => x.key === key)!
+    const all = byKind(c.kinds)
+    return { key, lk: c.lk, en: EN_OF[key] || '', total: all.length, list: all.slice(0, 4) }
+  })
+)
+// 兜底条目按当前搜索词算相关度：说了整句话时，不相关的干脆不给
+const fallback = computed(() => fallbackEntries(3, q.value))
+
+const urgent = computed(() => {
+  void rev.value
+  return looksUrgent(q.value)
+})
+
+const catLabel = computed(() => {
+  const c = CATEGORIES.find(x => x.key === activeCat.value)
+  return c ? t(c.lk) : ''
+})
+
+const catList = computed<Entry[]>(() => {
+  const c = CATEGORIES.find(x => x.key === activeCat.value)
+  if (!c) return []
+  const list = byKind(c.kinds)
+  // 急症列表按「多快会没」手排（原来按 L1 排，可 15 条全是 L1，等于没排）
+  if (c.urgent) return urgentEntries()
+  return list
+})
+
+function onInput() {
+  const key = q.value.trim()
+  activeCat.value = ''
+  results.value = key ? filterHits(search(key)) : []
+  rev.value++
+}
+
+function clearQ() {
+  q.value = ''
+  results.value = []
+  rev.value++
+}
+
+function pickCat(key: string) {
+  q.value = ''
+  activeCat.value = key
+  results.value = []
+}
+
+function backHome() {
+  activeCat.value = ''
+}
+
+function open(id: string) {
+  uni.navigateTo({ url: '/pages/wiki/detail?id=' + encodeURIComponent(id) })
+}
+
+/**
+ * 没收录 + 用户明显焦虑时的出口。
+ * 这里原来跳「对话」tab，是假指引——那个页面是猫格聊天，不处理医疗问题。
+ * 现在改成找医院：给真能用的下一步，不给安慰。
+ */
+function openMap() {
+  const kw = '24小时动物医院'
+  if (typeof window !== 'undefined' && (window as any).open) {
+    ;(window as any).open('https://map.baidu.com/search/' + encodeURIComponent(kw), '_blank')
+    return
+  }
+  uni.setClipboardData({
+    data: kw,
+    success: () => uni.showToast({ title: say('toast.t038'), icon: 'none' })
+  })
+}
+
+function toneOf(e: Entry) {
+  return TRIAGE_META[e.triage].tone
+}
+
+function kindOf(e: Entry) {
+  return t(KIND_META[e.kind].lk)
+}
+
+// 这一页原来只有 onLoad，从别的 tab 切回来不会触发 onLoad，
+// 所以标题得靠 onShow 刷
+onShow(() => { applyChrome(); refreshAgeReco() })
+
+onLoad((opt: any) => {
+  uni.setNavigationBarColor({ frontColor: '#000000', backgroundColor: '#f3eee4' })
+  // 对话页急症硬拦：直接翻到「着急的情况」，不经过搜索
+  if (opt && String(opt.urgent) === '1') {
+    activeCat.value = 'urgent'
+  }
+  // 从详情页返回时保留上次的搜索词
+  if (opt && opt.q) {
+    q.value = decodeURIComponent(String(opt.q))
+    onInput()
+  }
+  // 直达某条：/pages/wiki/wiki?id=xxx 时跳详情
+  if (opt && opt.id) {
+    const e = getEntry(String(opt.id))
+    if (e) open(e.id)
+  }
+})
+
+/** 供模板用 */
+const _unused: Kind[] = []
+</script>
+
+<style scoped>
+
+/* 可读性下限：tokens 里的 micro/caption 是 20/22rpx，在 400px 宽下只有 10–11px，
+   低于正文以外文字的可读下限。这里只在百科两页内抬到 22/24rpx，
+   不动全局 token —— 其他页面已有自己的排版节奏，一起改会撑破布局。 */
+.page {
+  --fs-micro: 22rpx;
+  --fs-caption: 24rpx;
+  height: 100vh;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  background: var(--paper);
+  overflow: hidden;
+}
+
+/* ================= 首页：它在说什么 / 分组索引（v3 结构） ================= */
+.hero {
+  margin: 4rpx 0 20rpx;
+  padding: 22rpx 28rpx 24rpx;
+  border-radius: 28rpx;
+  background: linear-gradient(150deg, rgba(255, 255, 255, .9), rgba(255, 255, 255, .64));
+  border: 2rpx solid rgba(255, 255, 255, .9);
+  box-shadow: inset 0 2rpx 0 #fff, 0 16rpx 44rpx rgba(92, 70, 42, .08);
+}
+.hero-h { display: flex; align-items: center; gap: 16rpx; margin-bottom: 16rpx; min-height: 88rpx; }
+.hh-b { font: 600 31rpx/1 var(--sans); color: var(--ink); }
+.hh-en { font: 400 max(18rpx, 10px)/1 var(--mono); letter-spacing: 2.6rpx; color: var(--faint); }
+.hh-go {
+  position: relative;
+  margin-left: auto; display: flex; align-items: center; gap: 6rpx;
+  /* 原来只有 13px 高，点不到；热区用伪元素撑到 44px，视觉仍是一行小字 */
+  min-height: 88rpx;
+  font: 400 max(23rpx, 11px)/1 var(--sans); color: var(--faint);
+}
+.hh-go::after { content: ''; position: absolute; left: -16rpx; right: -8rpx; top: -14rpx; bottom: -14rpx; }
+.hh-go-i { flex: none; font-size: var(--caret-size); line-height: 1; color: var(--caret); }
+.chips {
+  display: flex; gap: 10rpx;
+  /* 原来 overflow:hidden：390 屏刚好放下 4 个，字号一涨第 4 个就被切掉半个字。
+     改成可横滑 + 隐藏滚动条，窄屏宁可滑一下，也不要切字。 */
+  overflow-x: auto; overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+}
+.chips::-webkit-scrollbar { display: none; }
+/* 药丸画在里面的 text 上，外层 .chip 是 88rpx 高的隐形热区：
+   原来靠 ::after 补高度，但 .chips 是 overflow-x:auto，纵向会被裁掉，
+   于是 4 个 chip 一直只有 31px 高。 */
+.chip {
+  flex: none; min-height: 88rpx; display: inline-flex; align-items: center;
+  font: 400 max(24rpx, 11px)/1.3 var(--sans); color: rgba(33, 30, 26, .86);
+}
+.chip text {
+  display: inline-flex; align-items: center;
+  min-height: 60rpx; padding: 0 18rpx; border-radius: 999rpx;
+  background: rgba(255, 255, 255, .92); border: 2rpx solid var(--line);
+}
+
+/* 年龄推荐卡：克制，不是警告。颜色用 rust 弱化版，不抢急症条的注意力 */
+.age-reco {
+  margin: 18rpx 0 6rpx; padding: 18rpx 22rpx;
+  border-radius: 20rpx;
+  border: 2rpx solid rgba(169, 80, 47, .18);
+  background: rgba(169, 80, 47, .05);
+}
+.ar-h { display: flex; align-items: center; gap: 12rpx; }
+.ar-ico {
+  flex: none; width: 40rpx; height: 40rpx; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font: 600 22rpx/1 var(--sans); color: var(--rust);
+  background: rgba(169, 80, 47, .12);
+}
+.ar-ht { display: flex; flex-direction: column; gap: 4rpx; }
+.ar-b { font: 600 max(26rpx, 12px)/1.2 var(--sans); color: var(--rust-deep); }
+.ar-i { font: 400 max(22rpx, 11px)/1.3 var(--sans); color: var(--muted); }
+.ar-chips { display: flex; flex-wrap: wrap; gap: 10rpx; margin: 14rpx 0 10rpx; }
+.ar-chip {
+  min-height: 46px; display: inline-flex; align-items: center;
+  padding: 0 20rpx; border-radius: 999rpx;
+  border: 2rpx solid rgba(169, 80, 47, .22);
+  background: rgba(255, 255, 255, .6);
+  font: 500 max(24rpx, 11px)/1.2 var(--sans); color: var(--rust-deep);
+}
+.ar-chip:active { transform: scale(.97); }
+.ar-note { display: block; font: 400 max(22rpx, 11px)/1.3 var(--sans); color: var(--faint); }
+
+.strip {
+  display: flex; align-items: center; gap: 22rpx;
+  padding: 18rpx 28rpx; margin-bottom: 20rpx; border-radius: 24rpx;
+  background: rgba(169, 80, 47, .08); border: 2rpx solid rgba(169, 80, 47, .26);
+}
+.s-mark {
+  width: 38rpx; height: 38rpx; border-radius: 50%; flex: none;
+  background: var(--rust); color: #fff;
+  font: 700 max(25rpx, 11px)/38rpx var(--serif); text-align: center;
+}
+.s-txt { flex: 1; min-width: 0; }
+.s-b { display: block; font: 600 max(29rpx, 12px)/1.2 var(--sans); color: var(--rust-deep); }
+.s-i { display: block; margin-top: 4rpx; font: 400 max(22rpx, 10px)/1.3 var(--sans); color: var(--muted); }
+.s-go { flex: none; font-size: var(--caret-size); line-height: 1; color: var(--caret); }
+
+.gh { display: flex; align-items: center; gap: 16rpx; padding: 2rpx 4rpx 10rpx; min-height: 88rpx; }
+.gh-b { font: 600 max(30rpx, 12px)/1 var(--sans); color: var(--ink); }
+.gh-en { font: 400 max(18rpx, 10px)/1 var(--mono); letter-spacing: 2.8rpx; color: var(--faint); }
+.gh-more { margin-left: auto; display: inline-flex; align-items: center; min-height: 88rpx; font: 400 max(22rpx, 10px)/1 var(--sans); color: var(--faint); }
+
+.rows { margin-bottom: 22rpx; }
+.row { display: flex; align-items: center; min-height: 90rpx; padding: 0 4rpx; border-bottom: 2rpx solid rgba(33, 30, 26, .07); }
+.row:last-child { border-bottom: none; }
+.row.tall { align-items: flex-start; padding: 22rpx 4rpx; }
+.row-main { flex: 1; min-width: 0; }
+.row-top { display: flex; align-items: center; gap: 12rpx; }
+.r-t { flex: 1; font: 400 max(29rpx, 12px)/1.3 var(--sans); color: var(--ink); }
+.r-line { display: block; margin-top: 8rpx; font: 400 max(24rpx, 11px)/1.5 var(--sans); color: var(--muted); }
+.r-flag { flex: none; display: flex; align-items: center; gap: 10rpx; font: 600 max(21rpx, 10px)/1 var(--sans); color: var(--rust-deep); }
+.r-flag::before { content: ""; display: block; width: 14rpx; height: 14rpx; border-radius: 3rpx; background: var(--rust); }
+.r-flag.soft { color: var(--muted); }
+.r-flag.soft::before { background: rgba(33, 30, 26, .28); }
+.r-kind { flex: none; font: 500 max(20rpx, 10px)/1 var(--mono); color: var(--faint); }
+/* 行尾 › 是「这行能点」的唯一视觉提示，非文本对比度要求 3:1；.3 只有 1.88 */
+.r-go { flex: none; margin-left: 8rpx; font-size: 32rpx; line-height: 1; color: rgba(33, 30, 26, .5); }
+.sugg-head {
+  display: block; padding: 16rpx 4rpx 20rpx;
+  font: 400 max(20rpx, 10px)/1 var(--mono); letter-spacing: 2rpx; color: var(--faint);
+}
+.crumb-n { margin-left: auto; font: 400 max(21rpx, 10px)/1 var(--mono); color: var(--faint); }
+
+/* ================= 底部输入条 ================= */
+.searchbar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 14rpx;
+  /* 不能用 padding 简写：constant() 不被识别时整条声明作废，
+     左右内边距会静默消失，输入条与「取消」会顶到屏幕两边 */
+  padding-top: 12rpx;
+  padding-left: 28rpx;
+  padding-right: 28rpx;
+  padding-bottom: 12rpx;
+  padding-bottom: calc(12rpx + env(safe-area-inset-bottom));
+  background: linear-gradient(180deg, rgba(243, 238, 228, 0), rgba(243, 238, 228, .96) 46%);
+}
+.searchbar .search { flex: 1; min-width: 0; transition: box-shadow .2s ease; }
+.search.on { box-shadow: 0 0 0 3rpx rgba(169, 80, 47, .28); }
+.s-cancel {
+  flex: none;
+  min-height: 88rpx; display: inline-flex; align-items: center;
+  padding: 0 10rpx;
+  font: 500 max(26rpx, 11px)/1 var(--sans);
+  color: var(--rust);
+}
+.search {
+  display: flex;
+  align-items: center;
+  gap: 14rpx;
+  padding: 0 24rpx;
+  height: 88rpx;
+  border-radius: var(--r-pill);
+  background: linear-gradient(155deg, rgba(255, 255, 255, .82), rgba(255, 255, 255, .58));
+}
+.s-icon {
+  font-size: 34rpx;
+  color: var(--muted);
+  line-height: 1;
+}
+.s-input {
+  flex: 1;
+  height: 100%;
+  font: 400 var(--fs-body)/1.3 var(--sans);
+  color: var(--ink);
+}
+.s-ph {
+  color: rgba(33, 30, 26, .55);
+}
+.s-clear {
+  width: 72rpx;
+  height: 72rpx;
+  border-radius: 50%;
+  text-align: center;
+  line-height: 68rpx;
+  font-size: 32rpx;
+  color: var(--muted);
+  background: rgba(33, 30, 26, .07);
+}
+
+.content {
+  flex: 1;
+  height: 0;
+  padding: 16rpx 32rpx 24rpx;
+  box-sizing: border-box;
+}
+
+/* ================= 着急入口 ================= */
+.urgent {
+  display: flex;
+  align-items: center;
+  gap: 20rpx;
+  padding: 22rpx 24rpx;
+  margin: 8rpx 0 18rpx;
+  border-radius: var(--r-card-in);
+  background: rgba(169, 80, 47, .08);
+  border: 2rpx solid rgba(169, 80, 47, .26);
+}
+.u-mark {
+  flex: none;
+  width: 52rpx;
+  height: 52rpx;
+  border-radius: 50%;
+  background: var(--rust);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.u-mark text {
+  color: #fff;
+  font: 700 32rpx/1 var(--serif);
+}
+.u-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 6rpx;
+}
+.u-title {
+  font: 600 var(--fs-sub)/1.2 var(--sans);
+  color: var(--rust);
+}
+.u-sub {
+  font: 400 var(--fs-caption)/1.3 var(--sans);
+  color: var(--muted);
+}
+.u-go {
+  font-size: 40rpx;
+  color: rgba(169, 80, 47, .6);
+  line-height: 1;
+}
+
+/* ================= 分类 ================= */
+.cat-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12rpx;
+  margin-bottom: 26rpx;
+}
+.cat-chip {
+  padding: 12rpx 24rpx;
+  border-radius: var(--r-pill);
+  background: rgba(255, 255, 255, .6);
+  border: 2rpx solid var(--line);
+  font: 500 var(--fs-caption)/1 var(--sans);
+  color: var(--ink);
+}
+
+.block-head {
+  display: flex;
+  align-items: baseline;
+  gap: 14rpx;
+  padding: 6rpx 0 14rpx;
+}
+.block-title {
+  font: 600 var(--fs-sub)/1 var(--sans);
+  color: var(--ink);
+}
+.block-en {
+  font: 400 var(--fs-micro)/1 var(--mono);
+  letter-spacing: 2rpx;
+  color: var(--muted);
+}
+
+/* ================= 列表 ================= */
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 14rpx;
+  padding-bottom: 20rpx;
+}
+.it {
+  padding: 22rpx 24rpx;
+  border-radius: var(--r-card-in);
+  background: rgba(255, 255, 255, .62);
+  border: 2rpx solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 10rpx;
+}
+.it-top {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+}
+.dot {
+  width: 12rpx;
+  height: 12rpx;
+  border-radius: 50%;
+  flex: none;
+  background: rgba(33, 30, 26, .28);
+}
+/* 三级不靠颜色也能分：■ 立刻就医 / ● 24 小时内 / ○ 可观察。
+   红 #a4341f 与绿 #5a6f47 的亮度几乎一样，色弱用户看不出差别，形状是硬需求。 */
+.dot.red { background: #a4341f; border-radius: 2rpx; }
+.dot.amber { background: #b07a2a; border-radius: 50%; }
+.dot.green { background: transparent; border: 3rpx solid #5a6f47; box-sizing: border-box; border-radius: 50%; }
+.dot.none { background: rgba(33, 30, 26, .22); border-radius: 50%; }
+
+.it-title {
+  font: 600 var(--fs-body)/1.2 var(--sans);
+  color: var(--ink);
+  flex: 1;
+}
+.badge {
+  flex: none;
+  padding: 4rpx 12rpx;
+  border-radius: var(--r-pill);
+  font: 500 var(--fs-micro)/1.3 var(--sans);
+  color: var(--muted);
+  background: rgba(33, 30, 26, .06);
+}
+.badge.red {
+  color: #fff;
+  background: var(--rust);
+}
+.badge.amber {
+  color: #8a5f1c;
+  background: rgba(176, 122, 42, .16);
+}
+.badge.green {
+  color: #4a5c3a;
+  background: rgba(90, 111, 71, .14);
+}
+.it-line {
+  font: 400 var(--fs-caption)/1.55 var(--sans);
+  color: var(--muted);
+}
+.it-tri {
+  font: 500 var(--fs-micro)/1.3 var(--mono);
+  letter-spacing: .5rpx;
+}
+.it-tri.red { color: #a4341f; }
+.it-tri.amber { color: #96671f; }
+.it-tri.green { color: #4d6039; }
+
+.result-foot {
+  text-align: center;
+  font: 400 var(--fs-micro)/1.4 var(--mono);
+  color: rgba(33, 30, 26, .4);
+  padding: 16rpx 0 8rpx;
+}
+
+/* ================= 安全网 ================= */
+.warn {
+  margin: 8rpx 0 16rpx;
+  padding: 20rpx 24rpx;
+  border-radius: var(--r-card-in);
+  background: rgba(164, 52, 31, .1);
+  border-left: 6rpx solid #a4341f;
+  display: flex;
+  flex-direction: column;
+  gap: 8rpx;
+}
+.warn-t {
+  font: 600 var(--fs-body)/1.3 var(--sans);
+  color: #8c2c1a;
+}
+.warn-s {
+  font: 400 var(--fs-caption)/1.55 var(--sans);
+  color: rgba(140, 44, 26, .85);
+}
+
+/* ================= 空结果 ================= */
+.empty {
+  padding: 48rpx 8rpx 20rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14rpx;
+}
+.empty-icon {
+  font-size: 64rpx;
+  color: rgba(33, 30, 26, .2);
+  line-height: 1;
+}
+.empty-title {
+  font: 600 var(--fs-sub)/1.4 var(--sans);
+  color: var(--ink);
+  text-align: center;
+}
+.empty-sub {
+  font: 400 var(--fs-caption)/1.6 var(--sans);
+  color: var(--muted);
+  text-align: center;
+  padding: 0 16rpx;
+}
+.fb {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 12rpx;
+  margin-top: 16rpx;
+}
+.fb-item {
+  padding: 20rpx 24rpx;
+  border-radius: var(--r-card-in);
+  background: rgba(255, 255, 255, .62);
+  border: 2rpx solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 6rpx;
+}
+.fb-t {
+  font: 600 var(--fs-body)/1.2 var(--sans);
+  color: var(--ink);
+}
+.fb-l {
+  font: 400 var(--fs-caption)/1.5 var(--sans);
+  color: var(--muted);
+}
+.empty-cta {
+  margin-top: 20rpx;
+  padding: 18rpx 40rpx;
+  border-radius: var(--r-pill);
+  background: var(--ink);
+  color: var(--paper);
+  font: 600 var(--fs-caption)/1 var(--sans);
+}
+
+/* ================= 面包屑 ================= */
+.crumb {
+  display: flex;
+  align-items: baseline;
+  gap: 16rpx;
+  padding: 10rpx 0 20rpx;
+}
+.crumb-back {
+  font: 500 var(--fs-caption)/1 var(--sans);
+  color: var(--rust);
+}
+.crumb-cur {
+  font: 600 var(--fs-sub)/1 var(--sans);
+  color: var(--ink);
+}
+
+/* ================= 免责 ================= */
+.disc {
+  display: block;
+  padding: 22rpx 0 40rpx;
+  text-align: center;
+  font: 400 var(--fs-micro)/1.6 var(--sans);
+  /* 这是「不作诊断、不开药」的医疗免责，全页最该读清的一句，.42 只有 2.53:1 */
+  color: var(--faint);
+}
+.disc-org {
+  display: block;
+  padding: 0 0 40rpx;
+  margin-top: -18rpx;
+  text-align: center;
+  font: 400 var(--fs-micro)/1.5 var(--mono);
+  color: var(--faint);
+}
+</style>

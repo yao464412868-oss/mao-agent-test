@@ -1,0 +1,162 @@
+/* ============================================================
+ * 猫言猫语 · Nocturne Neon 设计系统（纯 CSS 共享样式）
+ * 暗色赛博猫系 × 温暖夜猫风
+ * 4 个页面统一从这里取色 / 取尺度 / 取动效
+ * ============================================================ */
+
+:root,
+page {
+  /* 底色 */
+  --c-void: #0b0812;
+  --c-deep: #120d1d;
+  --c-panel: #1b1430;
+  --c-glass: rgba(255, 255, 255, 0.05);
+  --c-glass-2: rgba(255, 255, 255, 0.09);
+
+  /* 霓虹强调（catppuccin 粉彩灵感） */
+  --c-pink: #ea76cb;
+  --c-purple: #b18cff;
+  --c-rose: #dd7878;
+  --c-amber: #ffc26b;
+  --c-gold: #ffd76b;
+  --c-mint: #7ee7d8;
+
+  /* 文字 */
+  --c-text: #f6efff;
+  --c-text-2: #c2b6dd;
+  --c-text-3: #857ca6;
+
+  /* 描边 */
+  --c-stroke: rgba(234, 118, 203, 0.24);
+  --c-stroke-soft: rgba(255, 255, 255, 0.08);
+
+  /* 渐变 */
+  --grad-neon: linear-gradient(135deg, #ea76cb 0%, #b18cff 100%);
+  --grad-rose: linear-gradient(135deg, #dd7878 0%, #ea76cb 100%);
+  --grad-gold: linear-gradient(135deg, #ffe9a8 0%, #ffb648 100%);
+
+  /* 字号 */
+  --fs-xs: 20rpx;  --fs-sm: 22rpx;  --fs-md: 26rpx;
+  --fs-lg: 30rpx;  --fs-xl: 36rpx;  --fs-2xl: 44rpx;  --fs-hero: 68rpx;
+
+  /* 间距 */
+  --sp-1: 8rpx;  --sp-2: 16rpx;  --sp-3: 24rpx;
+  --sp-4: 32rpx;  --sp-5: 48rpx;  --sp-6: 64rpx;
+
+  /* 圆角 */
+  --r-sm: 16rpx;  --r-md: 24rpx;  --r-lg: 36rpx;  --r-pill: 999rpx;
+
+  /* 阴影 / 发光 */
+  --shadow-card: 0 18rpx 50rpx rgba(0, 0, 0, 0.42);
+  --glow-pink: 0 0 32rpx rgba(234, 118, 203, 0.42);
+  --glow-purple: 0 0 32rpx rgba(177, 140, 255, 0.38);
+}
+
+/* ---------- 通用全局类 ---------- */
+.glass {
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.02));
+  border: 2rpx solid var(--c-stroke-soft);
+  box-shadow: var(--shadow-card);
+  backdrop-filter: blur(20rpx);
+}
+
+.eyebrow {
+  display: block;
+  font-size: var(--fs-xs);
+  letter-spacing: 4rpx;
+  text-transform: uppercase;
+  color: var(--c-purple);
+  font-weight: 700;
+}
+
+.neon-text {
+  background: var(--grad-neon);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* 底部导航：磨砂玻璃 + 霓虹激活态 */
+.app-tabbar {
+  display: flex;
+  height: 112rpx;
+  padding-bottom: env(safe-area-inset-bottom);
+  background: rgba(11, 8, 18, 0.82);
+  backdrop-filter: blur(28rpx);
+  border-top: 2rpx solid var(--c-stroke-soft);
+  box-shadow: 0 -8rpx 40rpx rgba(0, 0, 0, 0.4);
+  z-index: 20;
+}
+.app-tab {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2rpx;
+  font-size: var(--fs-xs);
+  color: var(--c-text-3);
+  transition: color 0.25s ease, transform 0.25s ease;
+}
+.app-tab .tab-icon { font-size: 36rpx; line-height: 1; filter: grayscale(0.4); transition: filter 0.25s ease, transform 0.25s ease; }
+.app-tab.active { color: var(--c-pink); font-weight: 800; }
+.app-tab.active .tab-icon { filter: none; transform: translateY(-4rpx) scale(1.12); text-shadow: 0 0 18rpx rgba(234, 118, 203, 0.7); }
+.app-tab.active::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  width: 44rpx;
+  height: 4rpx;
+  border-radius: 0 0 4rpx 4rpx;
+  background: var(--grad-neon);
+  box-shadow: var(--glow-pink);
+}
+
+/* ---------- 通用动效 ---------- */
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes spin-rev { to { transform: rotate(-360deg); } }
+@keyframes breathe {
+  0%, 100% { transform: scale(1); opacity: 0.9; }
+  50% { transform: scale(1.06); opacity: 1; }
+}
+@keyframes float-y {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-14rpx); }
+}
+@keyframes twinkle {
+  0%, 100% { opacity: 0.2; transform: scale(0.8); }
+  50% { opacity: 1; transform: scale(1.2); }
+}
+@keyframes pulse-glow {
+  0%, 100% { box-shadow: 0 0 20rpx rgba(234, 118, 203, 0.35); }
+  50% { box-shadow: 0 0 46rpx rgba(234, 118, 203, 0.7); }
+}
+@keyframes bubble-pop {
+  0% { opacity: 0; transform: translateX(-50%) scale(0.55) translateY(28rpx); }
+  62% { opacity: 1; transform: translateX(-50%) scale(1.07) translateY(-6rpx); }
+  82% { transform: translateX(-50%) scale(0.98) translateY(0); }
+  100% { opacity: 1; transform: translateX(-50%) scale(1) translateY(0); }
+}
+@keyframes rise-in {
+  from { opacity: 0; transform: translateY(28rpx); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes scan {
+  0% { top: -10%; opacity: 0; }
+  12% { opacity: 0.9; }
+  88% { opacity: 0.9; }
+  100% { top: 105%; opacity: 0; }
+}
+@keyframes ripple {
+  from { transform: scale(1); opacity: 0.55; }
+  to { transform: scale(1.14); opacity: 0; }
+}
+@keyframes shimmer {
+  from { background-position: -200% 0; }
+  to { background-position: 200% 0; }
+}
+@keyframes live-blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.25; }
+}

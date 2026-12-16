@@ -1,0 +1,1 @@
+import{r as e,o as t}from"./index-NCmokXlK.js";function l(l=2e3){const u=e("");let o=null;const a=()=>{o&&(clearTimeout(o),o=null),u.value=""};return t(()=>{o&&clearTimeout(o)}),{text:u,show:(e,t)=>{e?(u.value=e,o&&clearTimeout(o),o=setTimeout(()=>{u.value="",o=null},t??l)):a()},hide:a}}export{l as u};

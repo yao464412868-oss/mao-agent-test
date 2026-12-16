@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Android 11 及以下的系统备份规则（allowBackup 的实际内容）。
+
+  这个 App 的数据全在 WebView 的 localStorage 里，落在
+  /data/data/<包名>/app_webview/Default/Local Storage/ 。它不在 files/、databases/、
+  shared_prefs/ 这几个默认备份的域里 —— 也就是说，光写 allowBackup="true"，
+  系统换机搬家时搬过去的是一个空壳，猫和聊天记录全丢。
+
+  所以这里显式把整个 app 根目录（domain=root）包含进来，再排掉缓存。
+  用户换手机、走系统迁移或 Google 云备份时，才会真的带上数据。
+-->
+<full-backup-content>
+    <include domain="root" path="." />
+    <exclude domain="root" path="cache/" />
+    <exclude domain="root" path="code_cache/" />
+    <exclude domain="root" path="no_backup/" />
+</full-backup-content>

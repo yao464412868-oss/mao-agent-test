@@ -1,0 +1,189 @@
+<template>
+  <view class="gate">
+    <view class="gate-inner">
+      <text class="gate-en">BEFORE YOU START</text>
+      <text class="gate-title">开始前，先说清三件事</text>
+
+      <view class="pt">
+        <text class="pt-n">1</text>
+        <view class="pt-b">
+          <text class="pt-h">你的数据只存在这台设备</text>
+          <text class="pt-p">猫的资料、对话、照片、医嘱都在本地。我们没有服务器，也没有账号体系，不会上传任何内容。</text>
+        </view>
+      </view>
+
+      <view class="pt">
+        <text class="pt-n">2</text>
+        <view class="pt-b">
+          <text class="pt-h">只有两种情况会联网</text>
+          <text class="pt-p">你自己开启「云端 AI」时，对话内容会发给你选的服务商；用语音输入时，音频交给手机自带的语音识别。两者都默认关闭。</text>
+        </view>
+      </view>
+
+      <view class="pt">
+        <text class="pt-n">3</text>
+        <view class="pt-b">
+          <text class="pt-h">随时可以全部删掉</text>
+          <text class="pt-p">设置 → 清空本地数据，一次删完。我们没有备份可以替你恢复，删了就是删了。</text>
+        </view>
+      </view>
+
+      <view class="docs">
+        <text class="doc-link" @tap="openDoc('privacy')">隐私政策</text>
+        <text class="doc-dot">·</text>
+        <text class="doc-link" @tap="openDoc('terms')">用户协议</text>
+      </view>
+
+      <!-- 拒绝之后不能只是"没反应"：要说明后果，并保留再次同意的入口 -->
+      <view v-if="refused" class="refused">
+        <text class="refused-t">不同意就无法使用本产品</text>
+        <text class="refused-p">本产品的全部功能都会在你的设备上产生数据，所以需要你先知道这件事。上面的隐私政策与用户协议随时可以回看。</text>
+      </view>
+
+      <view class="acts">
+        <view v-if="!refused" class="btn ghost" @tap="refused = true"><text>不同意</text></view>
+        <view class="btn primary" @tap="$emit('agree')"><text>同意并开始</text></view>
+      </view>
+    </view>
+  </view>
+</template>
+
+<script setup lang="ts">
+/**
+ * 首启同意闸门。
+ *
+ * 为什么必须有：原来启动即进入对话、即开始写本地数据，属于"未告知即处理"。
+ * 《个人信息保护法》要求在处理前告知并取得同意，各应用商店也都把这作为必检项。
+ *
+ * 三个刻意的设计：
+ *   1) 讲事实不讲套话——用户读得完，才可能真的知情
+ *   2) 拒绝不是静默失败：说明后果，并保留"从头再来"的入口
+ *   3) 不预勾选、不默认同意，必须主动点
+ */
+import { ref } from 'vue'
+
+const emit = defineEmits<{ (e: 'agree'): void }>()
+const refused = ref(false)
+
+function openDoc(type: 'privacy' | 'terms') {
+  uni.navigateTo({ url: '/pages/legal/legal?type=' + type })
+}
+</script>
+
+<style scoped>
+.gate {
+  position: fixed;
+  top: 0; left: 0; right: 0; bottom: 0;
+  /* 压过 tabbar 与所有弹层：这一屏不能绕过 */
+  z-index: 10000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 40rpx 44rpx calc(40rpx + env(safe-area-inset-bottom));
+  box-sizing: border-box;
+  background: var(--paper);
+}
+.gate-inner {
+  width: 100%;
+  max-width: 620rpx;
+}
+.gate-en {
+  display: block;
+  font: 600 20rpx/1 var(--mono);
+  letter-spacing: 3rpx;
+  color: var(--rust);
+}
+.gate-title {
+  display: block;
+  margin-top: 16rpx;
+  font: 700 44rpx/1.3 var(--serif);
+  color: var(--ink);
+}
+
+.pt {
+  display: flex;
+  gap: 18rpx;
+  margin-top: 30rpx;
+}
+.pt-n {
+  flex: none;
+  width: 34rpx;
+  height: 34rpx;
+  margin-top: 4rpx;
+  border-radius: 50%;
+  text-align: center;
+  font: 600 21rpx/34rpx var(--mono);
+  color: var(--paper);
+  background: var(--rust);
+}
+.pt-b { flex: 1; min-width: 0; }
+.pt-h {
+  display: block;
+  font: 600 27rpx/1.4 var(--serif);
+  color: var(--ink);
+}
+.pt-p {
+  display: block;
+  margin-top: 8rpx;
+  font: 400 24rpx/1.72 var(--sans);
+  color: rgba(33, 30, 26, .68);
+}
+
+.docs {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  margin-top: 34rpx;
+  padding-top: 22rpx;
+  border-top: 2rpx solid var(--line);
+}
+.doc-link {
+  font: 500 24rpx/1 var(--sans);
+  color: var(--rust);
+  padding: 10rpx 0;
+}
+.doc-dot { font: 400 22rpx/1 var(--sans); color: var(--faint); }
+
+.refused {
+  margin-top: 24rpx;
+  padding: 18rpx 20rpx;
+  border-radius: 14rpx;
+  background: rgba(33, 30, 26, .04);
+}
+.refused-t {
+  display: block;
+  font: 600 24rpx/1.4 var(--sans);
+  color: var(--ink);
+}
+.refused-p {
+  display: block;
+  margin-top: 6rpx;
+  font: 400 22rpx/1.6 var(--sans);
+  color: rgba(33, 30, 26, .55);
+}
+
+.acts {
+  display: flex;
+  gap: 16rpx;
+  margin-top: 32rpx;
+}
+.btn {
+  flex: 1;
+  min-height: 92rpx;
+  border-radius: 999rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font: 600 28rpx/1 var(--serif);
+}
+.btn.ghost {
+  flex: 0 0 200rpx;
+  color: var(--muted);
+  border: 2rpx solid var(--line);
+}
+.btn.primary {
+  color: var(--paper);
+  background: var(--rust);
+}
+.btn:active { opacity: .82; }
+</style>

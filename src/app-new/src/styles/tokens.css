@@ -1,0 +1,184 @@
+/* ============================================================
+ * 方案 B · FROSTED EDITORIAL（奶油杂志）
+ * 全局设计 token —— 唯一真源，4 页共用，改一处全生效
+ * 数值来源：《宠物对话APP_布局与功能排版优化计划》2.5
+ * 视觉红线：色值 / 字体栈 / 玻璃质感与方案 B 完全一致
+ * ============================================================ */
+:root,
+page,
+uni-page-body,
+body {
+  /* ---------- 颜色：方案 B 原色，不动 ---------- */
+  --paper: #f3eee4;
+  --ink: #211e1a;
+  --rust: #a9502f;
+  --muted: rgba(33, 30, 26, .68); /* .55 → .68：对比度由 ≈3.5:1 提到 ≈4.8:1，不换色只提不透明度 */
+  /* faint 从来没定义过 —— 全站 30 处 var(--faint) 一直静默失效、回落到继承色，
+     于是「有的地方够深有的地方糊」纯看父级是谁。这里补成实色：
+     在纸底 #f3eee4 上约 5.4:1，能承载 11–12px 的元信息。 */
+  --faint: #6b635a;
+  /* rust-deep 和当初的 faint 一样：全站 23 处写着 var(--rust-deep)，但从来没定义过，
+     于是这些地方一直在「静默回落到继承色」——想加深的标签实际都是正文墨色。
+     补成实色，纸底上约 6:1，能安全承载 11px 的小标签。 */
+  --rust-deep: #8a4022;
+  --line: rgba(33, 30, 26, .12);
+  --rust-soft: rgba(169, 80, 47, .10);
+
+  /* ---------- 可点性箭头：全站统一规格 ----------
+     原来各页各写：11px 也有、12px 也有、18px 也有；颜色从 faint 到 rust 都有；
+     还有的地方收起用 ›、展开用 ˅（语义正好反）。结果「这行能不能点」全靠猜。
+
+     两档语义，不许混：
+       进入下级（打开弹层 / 跳页）  → 右向，--caret-size
+       展开 / 收起（内容在下面）    → 下向 chevron，展开转 180°
+
+     14px 的下限来自实测：› 在 411dp 屏上 11px 时笔画不足 1px，等于没画；
+     14px 时笔画约 1.6px，扫视能看见但不抢主按钮。 */
+  --caret: #6b635a;               /* 同 faint，语义独立，方便单独调而不影响元信息文字 */
+  --caret-size: max(28rpx, 14px);
+  --chev-size: 16px;              /* 展开箭头用 CSS 画，尺寸笔画都可控 */
+  --chev-stroke: 2px;
+
+  /* ---------- 字体栈：沿用方案 B ---------- */
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif;
+  --serif: "Songti SC", "STSong", "Noto Serif SC", "SimSun", Georgia, serif;
+  --mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+
+  /* ---------- 字号阶梯（7 档，取消 16rpx） ----------
+     micro 从 20rpx 提到 22rpx：20rpx 在 390 屏上只有 10.4px，
+     全站所有元信息（已发送 / 认识天数 / 推荐 / ENGINE）都吃这一档，
+     低于 11px 长时间读会累。22rpx = 11.4px，是可读下限内的最小值。 */
+  /* 每条都带物理下限：rpx 随屏宽等比缩小，320dp 机器上 22rpx 只有 9.4px、
+     96rpx 只有 41px，同时低于 WCAG 可读下限和 44pt 触控下限。
+     max() 保证小屏不再继续缩，大屏仍按设计值走。 */
+  --fs-micro: max(22rpx, 10px);
+  --fs-caption: max(22rpx, 10px);
+  --fs-body: max(28rpx, 13px);
+  --fs-sub: 32rpx;
+  --fs-card: 38rpx;
+  --fs-title: 50rpx;
+  --fs-hero: 76rpx;
+
+  /* ---------- 间距刻度（4pt 栅格） ---------- */
+  --sp-1: 8rpx;
+  --sp-2: 12rpx;
+  --sp-3: 16rpx;
+  --sp-4: 24rpx;
+  --sp-5: 32rpx;
+  --sp-6: 40rpx;
+
+  /* ---------- 圆角 ---------- */
+  --r-input: 12rpx;
+  --r-card-in: 24rpx;
+  --r-bubble: 32rpx;
+  --r-card: 36rpx;
+  --r-pill: 999rpx;
+
+  /* ---------- 阴影 ---------- */
+  --sh-glass: inset 0 2rpx 0 rgba(255, 255, 255, .95), inset 0 0 0 2rpx rgba(120, 96, 60, .06), 0 28rpx 76rpx rgba(92, 70, 42, .16);
+  --sh-lift: 0 16rpx 36rpx rgba(92, 70, 42, .18);
+
+  /* ---------- 点击热区 ---------- */
+  /* 触控目标物理下限：iOS HIG 44pt / Material 48dp（以官方当前版本为准） */
+  --tap-primary: max(96rpx, 44px);
+  --tap-secondary: max(88rpx, 44px);
+  --gap-min: 16rpx;
+
+  /* ---------- 安全区 ---------- */
+  --safe-top: env(safe-area-inset-top);
+  --safe-bottom: env(safe-area-inset-bottom);
+
+  background: var(--paper);
+  color: var(--ink);
+}
+
+/* ============================================================
+ * 全局磨砂奶玻璃：全工程只定义一次
+ * （页面内特殊变体如 .bubble.cat / .bubble.me 仍留在各自页面）
+ * ============================================================ */
+.glass {
+  background: linear-gradient(155deg, rgba(255, 255, 255, .74), rgba(255, 255, 255, .52));
+  -webkit-backdrop-filter: blur(24px) saturate(120%);
+  backdrop-filter: blur(24px) saturate(120%);
+  border: 2rpx solid rgba(255, 255, 255, .86);
+  box-shadow: var(--sh-glass);
+}
+
+/* ============================================================
+ * 全局 Toast：4 页统一，位置固定在输入区上方（bottom 240rpx）
+ * 各页保留自己的 .toast 调用逻辑，只共用这一份样式
+ * 注意：z-index 必须高于页内弹层，否则提示会被遮住（见下方说明）
+ * ============================================================ */
+.toast {
+  position: absolute;
+  /* 必须高于页内弹层（抽屉遮罩 1000、picker 2100），否则提示会被盖住，
+     表现就是"点了没反应"。 */
+  z-index: 2500;
+  left: 50%;
+  bottom: 240rpx;
+  transform: translateX(-50%) translateY(8rpx);
+  opacity: 0;
+  pointer-events: none;
+  padding: 18rpx 28rpx;
+  border-radius: var(--r-pill);
+  font: 600 var(--fs-micro)/1 var(--mono);
+  letter-spacing: 1rpx;
+  color: var(--paper);
+  background: rgba(33, 30, 26, .92);
+  transition: .22s;
+  white-space: nowrap;
+  max-width: 92%;
+  text-align: center;
+}
+.toast.on {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+/* ============================================================
+ * 触控热区补足（hit area）
+ * 全站实测：大量小图标的视觉尺寸只有 27~35px，低于 iOS 44pt /
+ * Android 48dp 的最小触控目标（以官方当前文档为准）。
+ * 直接把图标画大只会让界面变笨重，所以视觉尺寸不动，
+ * 用一个居中伪元素把可点区域撑到 88rpx = 44px。
+ * 伪元素属于宿主元素，点在它上面同样会触发宿主的 @tap。
+ *
+ * 用法：<view class="cat-next hit44" @tap="...">
+ * 注意：只给"周围没有相邻同级控件"的东西用。两个 hit44 挨太近会互相
+ * 盖住热区，点哪个都不准 —— 那种情况要么拉开间距，要么别做成可点元素。
+ * ============================================================ */
+.hit44 { position: relative; }
+.hit44::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 88rpx;
+  height: 88rpx;
+}
+
+/* ============================================================
+ * 层级规范（z-index）
+ *
+ * 硬约束：uni-app H5 的底部 tabBar z-index 是 998。
+ * 任何需要盖住它的浮层都必须 ≥1000。
+ *
+ * 2026-12-09 修正：settings 的 .sheet-mask 原为 100、
+ * index 的 .menu-mask 原为 90、health 的 .rep-mask 原为 900，
+ * 三者都低于 998 —— 弹层底部区域会被 tabBar 压住，表现为
+ * 「按钮看得到但点不到」。
+ *
+ * 分层表（新增浮层按此选档，不要再随手写 9999/10000）：
+ *   1      页面内部相对层级（相机 / 顶栏 / 消息区），各页自管，不跨页
+ *   998    uni tabBar —— 框架写死，不可改
+ *   1000   普通弹层遮罩：.sheet-mask / .menu-mask
+ *   1100   全屏查看器：.viewer / .rep-mask
+ *   1200   弹层里再开的弹层：.rx-mask
+ *   2100   uni picker（App.vue 已提升）
+ *   2400   操作表：.ps-mask
+ *   2500   Toast
+ *   9999   需压过一切：.lic-mask / .report-viewer / .wp-mask
+ *   10000  授权闸门：.gate
+ *   10001  全局对话框：.dl-mask
+ * ============================================================ */
