@@ -1164,7 +1164,6 @@ export function courseDays(now = Date.now()): number {
  */
 export function rangeReview(from: number, to: number, now = Date.now()): WeekRow[] {
   const todayStart = startOfDay(now)
-  const hourNow = new Date(now).getHours() + new Date(now).getMinutes() / 60
   const fromStart = startOfDay(from)
   const toStart = startOfDay(to)
   // 天数按日差算，最少 1 天，避免传反了算出 0 列
@@ -1184,7 +1183,6 @@ export function rangeReview(from: number, to: number, now = Date.now()): WeekRow
     const endAt = ends.length ? Math.max(...ends) : 0
 
     const log = Array.isArray(p.givenLog) ? p.givenLog : []
-    const slots = DOSE_SLOTS[need] || []
     const cells: WeekCell[] = []
     let givenTotal = 0
     let targetTotal = 0
@@ -1200,18 +1198,22 @@ export function rangeReview(from: number, to: number, now = Date.now()): WeekRow
         continue
       }
 
-      // 今天只算到此刻；往日按整天算
-      const denom = isToday ? slots.filter(h => hourNow >= h).length : need
+      /* 分母一律按整天的「该喂几次」，今天也不例外。
+         原来今天只算"此刻之前已到点的顿数"：每天 2 次（早/晚）的药下午打开
+         分母=1，只喂一次显示「1 / 1 次 · 记满」，再补记一次变成不可能的「2 / 1 次」
+         （17 台真机测试 major）。目标是每天几次就是几次，少记标「记了一部分」。 */
+      const denom = need
       const given = log.filter(t => t >= dayStart && t < dayStart + 86400000).length
 
       let state: WeekCell['state']
-      if (denom === 0) state = 'na'          // 今天还没到第一个用药点
+      if (denom === 0) state = 'na'          // 不按天算的药（解析不出频次）
       else if (given >= denom) state = 'full'
       else if (given > 0) state = 'part'
       else state = 'none'
 
       if (state !== 'na') {
-        givenTotal += given
+        // 汇总的分子不超过分母：一天多补记的条数不能让周报出现 3/2
+        givenTotal += Math.min(given, denom)
         targetTotal += denom
       }
       cells.push({

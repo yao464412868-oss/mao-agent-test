@@ -227,7 +227,10 @@
              原来发送按钮内嵌在输入框里、常驻半透明、只有箭头：
              看起来像输入框的一部分，且被 📷/＋ 挤在中间，拇指够不到。
              现在发送在最右——那是右手拇指最省力的位置。 -->
-        <view v-if="hasText" class="send-btn" @tap="sendText"><text>{{$t('chat.t17')}}</text></view>
+        <!-- 键盘开着时第一次点发送：只触发 input blur → 键盘收起 → 输入条整体下移，
+             手指抬起时已经不在按钮上了，tap 永远不触发（真机实测 major）。
+             在 touchstart 里 prevent 掉默认动作（不让 input 先失焦/版面上移）并直接发送。 -->
+        <view v-if="hasText" class="send-btn" @touchstart.stop.prevent="sendText" @touchend.stop.prevent="sendText" @tap="sendText"><text>{{$t('chat.t17')}}</text></view>
         <block v-else>
           <!-- 召唤已收进 ＋ 面板：一排 5 个圆钮会把输入框压到 94px，placeholder 都显示不全 -->
           <!-- P1-3：拍主子 1 击可达，96rpx 热区 -->
@@ -311,6 +314,24 @@
         <view class="ps-item" @tap="sheetSwitch"><text>{{$t('chat.t25')}}</text></view>
         <view class="ps-item danger" @tap="sheetClearChat"><text>{{$t('chat.t18')}}</text></view>
         <view class="ps-cancel" @tap="petSheet = false"><text>{{$t('chat.t26')}}</text></view>
+      </view>
+    </view>
+
+    <!-- 换一只说话：直接列家里的猫，点一只就切过去。
+         原来 sheetSwitch 跳到设置页（停在备份/反馈中间），根本没有猫选择器（实测 major）。 -->
+    <view v-if="switchSheet" class="ps-mask" @tap="switchSheet = false" role="dialog" aria-modal="true">
+      <view class="ps-card glass" @tap.stop>
+        <view class="ps-head">
+          <text class="ps-name">{{ $t('chat.t25') }}</text>
+          <text class="ps-sub">{{ $t('chat.t27') }}</text>
+        </view>
+        <view
+          v-for="p in switchPets"
+          :key="p.id"
+          class="ps-item"
+          @tap="doSwitchPet(p.id)"
+        ><text>{{ p.id === activePetId() ? '✓ ' + p.name : p.name }}</text></view>
+        <view class="ps-cancel" @tap="switchSheet = false"><text>{{ $t('chat.t26') }}</text></view>
       </view>
     </view>
   </view>
@@ -785,16 +806,17 @@ function migrateIntimacy() {
 
 async function renamePet() {
   const v = await dlg.value?.prompt({
-    en: 'ITS NAME',
-    title: '它的名字',
+    en: t('eyebrow.itsName'),
+    title: t('engineFix.dlgRenameTitle'),
     value: petName.value,
-    placeholder: '例如：汤圆',
-    confirmText: '改好了',
+    placeholder: t('profile.t57'),
+    confirmText: t('engineFix.dlgRenameConfirm'),
     maxlength: 12
   })
   // null = 用户取消；空字符串 = 用户清空了，两种情况都不改名
   if (v == null) return
-  const n = String(v).trim().slice(0, 12)
+  // 按字符截：slice(0,12) 会把 8 个 emoji 切成 6 个，还可能劈开代理对
+  const n = Array.from(String(v).trim()).slice(0, 12).join('')
   if (!n) return
   petName.value = n
   writePetName(n)
@@ -1268,9 +1290,24 @@ function sheetProfile() {
   petSheet.value = false
   uni.switchTab({ url: '/pages/profile/profile', fail: () => {} })
 }
-function sheetSwitch() {
+/** 换猫面板：只列家里的猫，点一只切过去（不再跳到设置页） */
+const switchSheet = ref(false)
+const switchPets = ref<{ id: string; name: string }[]>([])
+function openSwitchSheet() {
   petSheet.value = false
-  uni.switchTab({ url: '/pages/settings/settings', fail: () => {} })
+  switchPets.value = listPets().map(p => ({ id: p.id, name: p.name }))
+  setTimeout(() => { switchSheet.value = true }, 180)
+}
+function sheetSwitch() { openSwitchSheet() }
+function doSwitchPet(id: string) {
+  switchSheet.value = false
+  if (!id || id === activePetId()) return
+  if (!setActivePet(id)) { showToast(say('toast.t011')); return }
+  const p = switchPets.value.find(x => x.id === id)
+  petName.value = readPetName()
+  refreshGroup()
+  try { refreshAvatars() } catch { /* 忽略 */ }
+  showToast(say('toast.t109', [p ? p.name : petName.value]))
 }
 
 /* ---- 空状态唯一动作：把光标送进输入框 ---- */
@@ -1443,11 +1480,11 @@ function onFeedback(came: boolean) {
 async function clearChat() {
   if (!messages.value.length) { showToast(say('toast.t049')); return }
   const ok = await dlg.value?.ask({
-    en: 'CLEAR CHAT',
-    title: '清空当前对话',
-    content: '清空后这段对话记录就没了，确定吗？',
-    confirmText: '清空',
-    cancelText: '算了'
+    en: t('eyebrow.clearChat'),
+    title: t('chat.clearTitle'),
+    content: t('chat.clearBody'),
+    confirmText: t('chat.clearOk'),
+    cancelText: t('chat.t26')
   })
   if (!ok) return
   messages.value = []
@@ -1458,7 +1495,8 @@ async function clearChat() {
 
 function onTool(key: string) {
   activePanel.value = null
-  if (key === 'switch') { openPetSheet(); return }
+  // 「换只猫说」直接弹猫列表，别先绕一层猫名菜单
+  if (key === 'switch') { openSwitchSheet(); return }
   if (key === 'record') { takeVideo(); return }
   if (key === 'summon') { summonCat(); return }
   // 记录类：跳过去并「直接打开记录界面」，不让用户到了再找按钮
@@ -3603,6 +3641,11 @@ onUnmounted(() => {
   font-size: var(--fs-body);
   line-height: 1.65;
   color: var(--ink);
+  /* 超长无空格串（连续 X、URL、emoji 串）必须在气泡内折行，
+     否则整串从右缘溢出被视口切掉，用户以为消息丢了一半（真机实测 major）。 */
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  min-width: 0;
   transform-origin: left center;
   backface-visibility: hidden;
   transition: background .28s, backdrop-filter .28s, -webkit-backdrop-filter .28s, color .28s, border-color .28s;

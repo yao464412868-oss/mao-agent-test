@@ -11,6 +11,27 @@
     </script>
     <title></title>
     <link rel="icon" type="image/png" href="/static/icons/android-192.png" />
+    <!-- 旧 WebView 兜底：整段是 ES5 语法，保证在任何 WebView 都能跑。
+         17 台实测里 Android 10 / WebView 74 会白屏（解析不了 ?. 和 ??），
+         虽然构建已降到 es2015，这里再兜一层：万一还是挂了，给可见提示而不是空白。 -->
+    <script>
+      (function () {
+        var modern = true
+        try { new Function('return ({a:1})?.a') } catch (e) { modern = false }
+        try { new Function('return null ?? 1') } catch (e) { modern = false }
+        if (modern) return
+        // 延迟到 body 就绪再替换，避免和 uni 的 #app 渲染打架
+        window.addEventListener('DOMContentLoaded', function () {
+          setTimeout(function () {
+            var app = document.getElementById('app')
+            if (!app || app.children.length) return   // 已渲染正常就不打扰
+            app.innerHTML = '<div style="padding:48px 28px;font-family:system-ui,sans-serif;color:#5b5148;text-align:center">' +
+              '<div style="font-size:20px;font-weight:600;margin-bottom:16px">需要更新系统组件</div>' +
+              '<div style="font-size:14px;line-height:1.7">当前手机的浏览器组件太旧，无法打开猫语手记。<br>请到「应用商店 → 系统更新 / Android System WebView」升级后重开。</div></div>'
+          }, 2500)
+        })
+      })()
+    </script>
     <meta name="theme-color" content="#f3eee4" />
     <!--preload-links-->
     <!--app-context-->

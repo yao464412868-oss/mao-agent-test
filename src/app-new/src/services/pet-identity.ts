@@ -11,6 +11,7 @@
  */
 
 import { activePetId, listPets } from './store'
+import { t } from '../locale'
 
 function store(): any {
   try { return (globalThis as any).localStorage || null } catch { return null }
@@ -42,7 +43,7 @@ function scopedKey(base: string): string {
  * 读出来还是上一只猫的名字——用户看到的现象就是"切了半天没反应"。
  * 索引里的 name 是加猫/改名时写的，才是权威。
  */
-export function readPetName(fallback = '汤圆'): string {
+export function readPetName(fallback = t('engineFix.defaultPetName')): string {
   const id = activePetId()
   const p = listPets().find(x => x.id === id)
   if (p && p.name) return p.name
@@ -55,7 +56,7 @@ export function writePetName(name: string): void {
   rawSet(scopedKey('cat_name_v1'), name)
 }
 
-export function readAddressName(fallback = '铲屎的'): string {
+export function readAddressName(fallback = t('engineFix.defaultAddressName')): string {
   return rawGet(scopedKey('cat_address_v1')) || fallback
 }
 

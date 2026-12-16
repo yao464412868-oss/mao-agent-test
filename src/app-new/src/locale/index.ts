@@ -73,35 +73,46 @@ export function guessFromSystem(): LocaleId {
   } catch {
     /* 极少数 WebView 取不到 */
   }
-  if (!candidates.length) {
-    try {
-      const u: any = uni as any
-      const l = String(u.getLocale?.() || u.getSystemInfoSync?.().language || '')
-      if (l) candidates.push(l)
-    } catch {
-      /* 忽略 */
-    }
+  // uni 兜底恒加（不只是没候选时）：有些机型桥返回的 tag 只有 "zh"（无地区），
+  // 单看它会误判成简体；多一个来源就能纠正。
+  try {
+    const u: any = uni as any
+    const l = String(u.getLocale?.() || '')
+    if (l) candidates.push(l)
+    const sys = String(u.getSystemInfoSync?.().language || '')
+    if (sys) candidates.push(sys)
+  } catch {
+    /* 忽略 */
   }
 
+  // 关键：先看有没有「任一候选是繁体」，再决定简体。
+  // 旧写法遇到第一个中文候选就 return，若桥先给出裸 "zh" / "zh-CN"，
+  // 后面 navigator 里的 zh-Hant 根本没机会看 → 首次启动仍落简体（真机复现过）。
+  let hasChinese = false
   for (const raw of candidates) {
     const s = raw.toLowerCase().replace(/_/g, '-')
-    // 只认中文候选：非中文不参与判断，最终自然落到简体
     if (s !== 'zh' && !s.startsWith('zh-')) continue
+    hasChinese = true
     // 繁体区：zh-Hant / zh-TW / zh-HK / zh-MO（含 zh-Hant-TW 这种组合）
     if (/(^|-)(hant|tw|hk|mo)(-|$)/.test(s)) return 'zh-Hant'
-    // zh、zh-CN、zh-SG、zh-Hans-* 都是简体
-    return 'zh-Hans'
   }
+  // 没有任何中文候选、或全是 zh / zh-CN / zh-Hans-* → 简体
+  void hasChinese
   return 'zh-Hans'
 }
 
 export function savedLocale(): LocaleId | '' {
+  // 全 App 的数据（含备份 snapshot / clearLocalData）都走 globalThis.localStorage，
+  // 只有这里当初用了 uni.getStorageSync。H5 构建里两者未必同一份存储，
+  // 结果就是「切换后重开仍简体」。改成优先读裸 localStorage，uni 只做兜底。
+  let v = ''
   try {
-    const v = String(uni.getStorageSync(STORE_KEY) || '')
-    if (v === 'zh-Hans' || v === 'zh-Hant') return v
-  } catch {
-    /* 隐私模式 */
+    v = String((globalThis as any).localStorage?.getItem(STORE_KEY) || '')
+  } catch { /* 隐私模式 */ }
+  if (!v) {
+    try { v = String(uni.getStorageSync(STORE_KEY) || '') } catch { /* 忽略 */ }
   }
+  if (v === 'zh-Hans' || v === 'zh-Hant') return v
   return ''
 }
 
@@ -258,6 +269,11 @@ export function applyChrome(route?: string) {
 /** 改语言：写存储 + 同步 uni 自身文案 + 刷框架文字 */
 export function setLocale(id: LocaleId) {
   ;(i18n.global as any).locale.value = id
+  // 和 savedLocale 对称：裸 localStorage 为主，uni 再写一次兜底。
+  // 备份 snapshot（backup.ts 扫 cat_ 前缀）才会带到这台机器上。
+  try {
+    ;(globalThis as any).localStorage?.setItem(STORE_KEY, id)
+  } catch { /* 隐私模式 */ }
   try {
     uni.setStorageSync(STORE_KEY, id)
   } catch {

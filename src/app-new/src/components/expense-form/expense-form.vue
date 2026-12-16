@@ -13,7 +13,7 @@
         @touchend="onDragEnd" @touchcancel="onDragEnd"
       >
         <view class="grab" aria-hidden="true"></view>
-        <text class="exp-en">COST</text>
+        <text class="exp-en">{{ $t('eyebrow.cost') }}</text>
         <text class="exp-title">{{ titleText }}</text>
       </view>
 

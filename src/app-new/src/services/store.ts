@@ -14,6 +14,7 @@
  * 零依赖，纯 TypeScript。
  */
 
+import { t } from '../locale'
 /* ==================== 原始存储适配 ==================== */
 
 /** 静态写这两个 API，动态取值会被 uni-app 摇树掉 */
@@ -265,8 +266,9 @@ export function setActivePet(id: string): boolean {
 export function addPet(name: string): Pet {
   const idx = readPetIndex()
   const pet: Pet = {
+    // slice 按 UTF-16 码元会把 emoji 从中间劈开（8 个 emoji 只剩 6 个），按字符截
     id: newPetId(),
-    name: (name || '').trim().slice(0, 12) || '新猫',
+    name: Array.from((name || '').trim()).slice(0, 12).join('') || '新猫',
     createdAt: Date.now(),
     profile: {},
     personaId: pickFreshPersona(idx ? idx.pets : [])
@@ -298,7 +300,8 @@ export function patchPetProfile(id: string, patch: Partial<PetProfile>): void {
 export function renamePet(id: string, name: string): void {
   const idx = readPetIndex()
   if (!idx) return
-  const clean = (name || '').trim().slice(0, 12)
+  // 按字符截，不按 UTF-16 码元：8 个 emoji 被劈成 6 个还可能出现半个代理对
+  const clean = Array.from((name || '').trim()).slice(0, 12).join('')
   if (!clean) return
   patchPetIndex({ pets: idx.pets.map(p => p.id === id ? { ...p, name: clean } : p) })
 }
@@ -461,7 +464,7 @@ export function migrateIfNeeded(): void {
   // 所以必须先读完再初始化 v2，不能边读边让页面跑。
   const profileRaw = readRawJSON<any>(SCOPED_DOMAINS.profile.old)
   const nameRaw = rawGet0('cat_name_v1')
-  const name = nameRaw || profileRaw?.name || '汤圆'
+  const name = nameRaw || profileRaw?.name || t('engineFix.defaultPetName')
   const id = newPetId()
 
   // 先写一个 legacy 索引：此时页面行为完全等同迁移前

@@ -73,10 +73,10 @@ const DRUG_WORDS = [
 ]
 
 /** 行首常见但绝不是药名的开头词：用来排除启发式误判 */
-const NOT_DRUG_HEAD = /^(今天|明天|每天|每日|禁止|不要|注意|复查|复诊|用法|用量|处方|建议|观察|配合|饭后|饭前|空腹|如有|若|请|喂|给|带|连续|疗程|外用|口服|注射|每次|一日|一天)/
+const NOT_DRUG_HEAD = /^(今天|明天|每天|每日|一天|一日|禁止|不要|注意|留意|觀察|观察|复查|複查|復查|复诊|複診|復診|回診|复诊|拆線|拆线|用法|用量|处方|處方|建议|建議|觀察|配合|饭后|飯後|饭前|飯前|空腹|如有|若|请|請|喂|餵|给|給|带|帶|连续|連續|疗程|療程|外用|口服|注射|每次|一日|一天)/
 
 /** 剂量单位：只认原文写法，不做 ml↔mg 换算 */
-const DOSE_RE = /(\d+(?:\.\d+)?)\s*(ml|毫升|mg|毫克|g|克|iu|片|粒|支)/i
+const DOSE_RE = /(\d+(?:\.\d+)?)\s*(ml|毫升|mg|毫克|g|克|iu|片|粒|顆|颗|支|袋|滴|瓶)/i
 /** 频次：英文缩写 + 中文写法。驱虫药的"每月/每周/隔天"原来一条都不认 */
 const FREQ_MAP: [RegExp, string][] = [
   [/\bqd\b/i, '每天 1 次'],
@@ -84,32 +84,36 @@ const FREQ_MAP: [RegExp, string][] = [
   [/\btid\b/i, '每天 3 次'],
   [/\bqid\b/i, '每天 4 次'],
   [/\bqod\b/i, '隔天 1 次'],
-  [/每\s*(?:隔)?\s*(?:两|2)\s*周|每两周/, '每两周 1 次'],
-  [/每月|一个月一次|一月一次/, '每月 1 次'],
-  [/每周|一星期一次|一周一次/, '每周 1 次'],
-  [/隔天|隔日|每两天/, '隔天 1 次'],
-  [/需要时|必要时|按需|\bprn\b/i, '需要时'],
-  [/饭前|饭前服/, '饭前'],
-  [/饭后|饭后服/, '饭后'],
-  [/空腹/, '空腹'],
-  [/每天\s*([一二两三四1-4])\s*次/, ''],
-  [/一日\s*([一二两三四1-4])\s*次/, ''],
-  [/一天\s*([一二两三四1-4])\s*次/, '']
+  // 「早晚各一次 / 早中晚各一次」：医生最常见的口语频次，原来整条不认，
+  // 含这种写法的药整条被分类器当成「观察」。（2026-12-17 17 台真机测试）
+  [/(?:每天|每日|一天|一日)?\s*早(?:上)?\s*[、，,/]?\s*中(?:午)?\s*[、，,/]?\s*晚(?:上)?\s*各\s*[一1]\s*次/, '每天 3 次'],
+  [/(?:每天|每日|一天|一日)?\s*早(?:上)?\s*[、，,/和]?\s*晚(?:上)?\s*各\s*[一1]\s*次/, '每天 2 次'],
+  [/每\s*(?:隔)?\s*(?:两|兩|2)\s*[周週]|每两[周週]|每兩[周週]/, '每两周 1 次'],
+  [/每月|一个月一次|一個月一次|一月一次/, '每月 1 次'],
+  [/每[周週]|一星期一次|一[周週]一次/, '每周 1 次'],
+  [/隔天|隔日|每两天|每兩天/, '隔天 1 次'],
+  [/需要时|需要時|必要时|必要時|按需|\bprn\b/i, '需要时'],
+  [/每天\s*([一二两兩三四1-4])\s*次/, ''],
+  [/每日\s*([一二两兩三四1-4])\s*次/, ''],
+  [/一日\s*([一二两兩三四1-4])\s*次/, ''],
+  [/一天\s*([一二两兩三四1-4])\s*次/, '']
+  // 「饭前/饭后/空腹」是服药时段不是频次，不能塞进 freq 字段：
+  // 塞了之后 perDayOfFreq 会兜底成 1、「饭后」又被当成真实频次，打卡/提醒全错。
 ]
-const CN_NUM: Record<string, number> = { '一': 1, '二': 2, '两': 2, '三': 3, '四': 4, '1': 1, '2': 2, '3': 3, '4': 4 }
+const CN_NUM: Record<string, number> = { '一': 1, '二': 2, '两': 2, '兩': 2, '三': 3, '四': 4, '1': 1, '2': 2, '3': 3, '4': 4 }
 
 /** 禁忌关键：只有明确否定词才算，不能从普通描述推断 */
-const FORBID_RE = /(不能|不要|禁止|别|避免|暂停|不许)/
+const FORBID_RE = /(不能|不要|禁止|避免|暂停|暫停|不许|不許|别(?:喂|餵|吃|用|给|給)|別(?:餵|喂|吃|用|給|给))/
 
 /** 观察项词表：只认明确写出来的，不猜；长词在前避免被短词截断 */
 const WATCH_WORDS = [
-  '精神状态', '精神面貌', '食欲', '吃食', '吃饭', '进水', '饮水', '喝水',
-  '伤口', '外伤', '精神', '体重', '排便', '便便', '猫砂', '体温', '排尿', '用药',
+  '精神状态', '精神狀態', '精神面貌', '食欲', '食慾', '吃食', '吃饭', '吃飯', '进水', '進水', '饮水', '飲水', '喝水',
+  '伤口', '傷口', '外伤', '外傷', '精神', '体重', '體重', '排便', '便便', '猫砂', '貓砂', '体温', '體溫', '排尿', '用药', '用藥',
   // 多猫场景实测补：医生说"观察耳朵"时原来只抓到"精神"，耳朵那一项整个漏掉
-  '耳朵', '耳道', '眼睛', '鼻子', '皮肤', '毛发', '走路', '跛行', '疼痛',
+  '耳朵', '耳道', '眼睛', '鼻子', '皮肤', '皮膚', '毛发', '毛髮', '走路', '跛行', '疼痛',
   // 症状类：医嘱最常见的嘱咐就是"观察呕吐/腹泻几次"，词表原来一个都没有，
   // 只能靠"观察X"的兜底启发式（医生说"留意呕吐次数"就抓不到了）
-  '呕吐次数', '呕吐', '腹泻', '软便', '咳嗽', '喷嚏', '打喷嚏', '呼吸', '心率'
+  '呕吐次数', '嘔吐次數', '呕吐', '嘔吐', '腹泻', '腹瀉', '软便', '軟便', '咳嗽', '喷嚏', '噴嚏', '打喷嚏', '打噴嚏', '呼吸', '心率'
 ]
 /**
  * 观察项抽取：词表命中优先；词表没命中时，从「观察X」后面的并列短语里兜底取，
@@ -121,7 +125,7 @@ function pickWatchItems(line: string): string[] {
     /* 词表里同时有「呕吐」和「呕吐次数」，两个都会命中 ——
        不去重的话卡片上会并列出现两项几乎一样的观察。 */
     .filter(w => !WATCH_WORDS.some(o => o !== w && o.length > w.length && o.includes(w) && line.includes(o)))
-  const m = /观察([^\n，,。；;]+)/.exec(line)
+  const m = /(?:观察|觀察|留意|注意看|注意|监测|監測)([^\n，,。；;]+)/.exec(line)
   if (m) {
     const parts = m[1].split(/[、／/和及]/).map(s => s.trim()).filter(Boolean)
     for (const p of parts) {
@@ -167,14 +171,18 @@ function guessDrug(line: string): string | undefined {
   return cand
 }
 
-function pickDose(line: string): RxField<string> {  const m = DOSE_RE.exec(line)
+function pickDose(line: string): RxField<string> {
+  // 「每次半顆 / 半片」：繁体处方和手工医嘱里非常常见，原来 半 不是数字直接丢掉
+  const half = /半\s*(片|顆|颗|粒|支|袋)/.exec(line)
+  if (half) return { value: '半' + half[1], confidence: 'high', raw: half[0] }
+  const m = DOSE_RE.exec(line)
   if (!m) return { value: undefined, confidence: 'low' }
   const n = parseFloat(m[1])
   const unit = m[2]
   if (!Number.isFinite(n) || n <= 0) return { value: undefined, confidence: 'low', blockedReason: '剂量数值异常' }
 
   // 异常值：超出常见范围的直接不填（10 倍跳变最常见的形态）
-  const upper: Record<string, number> = { ml: 20, 毫升: 20, mg: 500, 毫克: 500, g: 5, 克: 5, iu: 5000, 片: 4, 粒: 6, 支: 3 }
+  const upper: Record<string, number> = { ml: 20, 毫升: 20, mg: 500, 毫克: 500, g: 5, 克: 5, iu: 5000, 片: 4, 粒: 6, 顆: 6, 颗: 6, 支: 3, 袋: 6, 滴: 20, 瓶: 3 }
   if (n > (upper[unit.toLowerCase()] || 20)) {
     return { value: undefined, confidence: 'low', raw: m[0], blockedReason: `剂量 ${m[0]} 看起来偏大，请对着原单手填` }
   }
@@ -182,6 +190,9 @@ function pickDose(line: string): RxField<string> {  const m = DOSE_RE.exec(line)
 }
 
 function pickFreq(line: string): RxField<string> {
+  // 「2次/日」「3 次/天」：西式写法，和中文「每天 N 次」等价
+  const perDay = /([1-4])\s*次\s*\/\s*(?:日|天)/.exec(line)
+  if (perDay) return { value: '每天 ' + perDay[1] + ' 次', confidence: 'high', raw: perDay[0] }
   for (const [re, tpl] of FREQ_MAP) {
     const m = re.exec(line)
     if (!m) continue
@@ -198,12 +209,11 @@ function pickDays(line: string, allowBare = false): RxField<number> {
   // 「吃7天」是饲主最自然的写法（实测第一条输入就是它），原来没认，
   // 于是疗程天数根本没进模型，卡片上也没有「第 N/M 天」。
   // 观察医嘱例外：医生口述就是「观察伤口、食欲 10天」，没有「连续」二字。
-  const m = /[×x×＊*]\s*(\d+)\s*天|连(?:续|服|用)?\s*(\d+)\s*天|(?:吃|喂|服|用)\s*(\d+)\s*天|(\d+)\s*天疗程/.exec(line)
+  const m = /[×x×＊*]\s*(\d+)\s*天|连(?:续|續|服|用)?\s*(\d+)\s*天|(?:吃|喂|餵|服|用)\s*(\d+)\s*天|(\d+)\s*天(?:疗程|療程)/.exec(line)
     || (allowBare ? /(?:^|[\s，,、])(\d+)\s*天(?:[\s，,。]|$)/.exec(line) : null)
   if (!m) return { value: undefined, confidence: 'low' }
   // 四个分支各自的捕获组：×N / 连N / 吃N / N天疗程。少写一个就会「匹配到了但取不出数」
-  // 四个分支各自的捕获组：×N / 连N / 吃N / N天疗程。少写一个就会「匹配到了但取不出数」
-  const rawNum = m[1] || m[2] || m[3] || m[4] || m[4]
+  const rawNum = m[1] || m[2] || m[3] || m[4]
   const n = parseInt(rawNum, 10)
   if (!Number.isFinite(n) || n <= 0 || n > 30) {
     return { value: undefined, confidence: 'low', raw: m[0], blockedReason: '天数超出 1-30，请手填' }
@@ -236,16 +246,37 @@ function pickDueAt(line: string, now: Date): RxField<number> {
 function splitIntents(line: string): string[] {
   /* 复查短语要连前面的时间一起带走：「10天后复查」里的「10天后」必须留在复查那条，
      否则复诊拿到只剩「复查」两个字，解析不出日期，提醒根本排不出来。 */
-  const m = /(?:\d+\s*天后|明天|后天|下周[一二三四五六日]?|周[一二三四五六日]|\d+\s*周后|\d+\s*月后|(?:\d+月)?\d+\s*[日号])\s*(?:再|去|回来)?\s*(?:复查|复诊|拆线|回来检查)|复查|复诊|拆线|回来检查/.exec(line)
+  const m = /(?:\d+\s*天[后後]|明天|后天|後天|下[周週][一二三四五六日天]?|[周週][一二三四五六日天]|\d+\s*[周週][后後]|\d+\s*月[后後]|(?:\d+月)?\d+\s*[日号號])?\s*(?:再|去|回来|回來)?\s*(?:复查|複查|復查|复诊|複診|復診|回診|拆线|拆線|回来检查|回來檢查)|复查|複查|復查|复诊|複診|復診|回診|拆线|拆線|回来检查|回來檢查/.exec(line)
   if (!m || m.index === 0) return [line]
   const before = line.slice(0, m.index).replace(/[，,；;、\s]+$/, '').trim()
   const after = line.slice(m.index).trim()
   if (!before || !after) return [line]
   const looksLikeOtherIntent = pickWatchItems(before).length > 0
-    || /观察|留意|注意看|精神|食欲|伤口/.test(before)
+    || /观察|觀察|留意|注意看|注意|精神|食欲|食慾|伤口|傷口/.test(before)
     || pickDrug(before).confidence === 'high'
     || DOSE_RE.test(before)
   return looksLikeOtherIntent ? [before, after] : [line]
+}
+
+/**
+ * 一条里药和「观察 XX」并排写：「速诺 50mg ... 吃 7 天，观察精神食欲」
+ * 原来是整条当用药，观察那半句被吞掉（真机实测）。按逗号拆出纯观察子句，
+ * 让它独立成为一条 watch，才能进护理观察任务。
+ */
+function peelWatchClause(line: string): string[] {
+  const parts = line.split(/[，,]/).map(s => s.trim()).filter(Boolean)
+  if (parts.length < 2) return [line]
+  const watch: string[] = []
+  const rest: string[] = []
+  for (const p of parts) {
+    const startsWatch = /^(观察|觀察|留意|注意|监测|監測|看看)/.test(p)
+    const isRecheck = /复查|複查|復查|复诊|複診|復診|回診|拆线|拆線|回来检查|回來檢查/.test(p)
+    const hasMedCue = /药|藥|服用|口服|喂|餵|吃|片|粒|顆|颗|剂量|劑量|mg|ml/i.test(p)
+    if (startsWatch && !hasMedCue && !isRecheck) watch.push(p)
+    else rest.push(p)
+  }
+  if (!watch.length || !rest.length) return [line]
+  return [rest.join('，'), watch.join('，')]
 }
 
 /* ==================== 主入口 ==================== */
@@ -266,23 +297,30 @@ export function extractPrescriptionText(text: string, now = new Date()): RxExtra
 
   const out: RxExtracted[] = []
   for (const whole of lines) {
-   for (const line of splitIntents(whole)) {
+   const clauses: string[] = []
+   for (const part of splitIntents(whole)) clauses.push(...peelWatchClause(part))
+   for (const line of clauses) {
     const isForbid = FORBID_RE.test(line)
-    const hasRevisit = /复查|复诊|拆线|回来检查/.test(line)
+    const hasRevisit = /复查|複查|復查|复诊|複診|復診|回診|拆线|拆線|回来检查|回來檢查/.test(line)
     const drugProbe = pickDrug(line)
+    const freqProbe = pickFreq(line)
     // 品类判定放宽：原来只认「药名在白名单」或「数字+单位」，
     // 于是「博来恩 一支 背部滴」「大宠爱 滴剂 每月一次」全被判成"观察"，
     // 连药名框都不出现。驱虫药多数没有数字剂量，靠剂型和周期一样能认出来。
-    const hasForm = /滴剂|喷剂|胶囊|粉剂|膏|片|粒|支|包/.test(line)
-    const hasCycle = /每月|每周|隔天|每两周|两周一次|一周一次/.test(line)
+    // 繁体处方「每日兩次，每次半顆，飯後服用」同理：剂型/频次 + 服用动词就该是用药。
+    const hasForm = /滴剂|滴劑|喷剂|噴劑|胶囊|膠囊|粉剂|粉劑|膏|片|粒|顆|颗|支|包|袋|药水|藥水|药膏|藥膏/.test(line)
+    const hasCycle = /每月|每[周週]|每\s*(?:隔|隔)?\s*(?:两|兩|2)\s*[周週]|隔天|隔日|一[周週]一次|一星期一次/.test(line)
+    const hasTakeCue = /吃|喝|喂|餵|服|用|滴|塗|涂|擦|抹|藥|药|片|粒|顆|颗|支|包|ml|mg/i.test(line)
     const hasMed = drugProbe.confidence === 'high' || DOSE_RE.test(line) || hasForm || hasCycle
+      || /服用|口服|喂服|餵服|内服|內服|外用|涂抹|塗抹/.test(line)
+      || (freqProbe.confidence === 'high' && hasTakeCue)
 
     let kind: RxKind
     if (isForbid) kind = 'forbid'
     else if (hasRevisit) kind = 'recheck'
     // 饮食判断必须在 hasMed 之前：处方粮、少食多餐不是"用药"，
     // 原来因为顺序反了，处方粮一律被当药条
-    else if (/处方粮|喂食|喂粮|少食多餐|换粮|饮食|处方罐/.test(line)) kind = 'diet'
+    else if (/处方粮|處方糧|喂食|餵食|喂粮|餵糧|少食多餐|换粮|換糧|饮食|飲食|处方罐|處方罐/.test(line)) kind = 'diet'
     else if (hasMed) kind = 'medicine'
     else kind = 'watch'
 
@@ -290,7 +328,7 @@ export function extractPrescriptionText(text: string, now = new Date()): RxExtra
     // 词表命中 → 直接用；没命中但判成用药 → 用行首启发式猜一个
     const drugFallback = kind === 'medicine' && drug.confidence !== 'high' ? guessDrug(line) : undefined
     const dose = pickDose(line)
-    const freq = pickFreq(line)
+    const freq = freqProbe
     const days = pickDays(line, kind === 'watch')
     const dueAt = kind === 'recheck' ? pickDueAt(line, now) : { value: undefined, confidence: 'low' as const }
 

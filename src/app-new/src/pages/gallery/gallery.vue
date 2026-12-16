@@ -32,7 +32,7 @@
              原来 TO DO 和它是同一份数据（都过 isPendingReminder），
              所以这里只留一套，用日程版的展示 —— 带分类图标、重复标签、可编辑、可加。 -->
         <view class="block-head">
-          <text class="block-en">REMINDERS</text>
+          <text class="block-en">{{ $t('eyebrow.reminders') }}</text>
           <text class="block-title">{{$t('gallery.t01')}}</text>
           <text v-if="todoList.length" class="block-count">{{ $t('galleryIn.t102', [todoList.length]) }}</text>
           <view class="head-gap"></view>
@@ -138,7 +138,7 @@
         <!-- 医嘱标题行只留「＋ 记医嘱」：「记观察」已经搬到下面观察摘要卡自己身上
              （两个动作挤在一行时，用户容易在错误的入口点错东西） -->
         <view class="rx-head">
-          <text class="block-en">PRESCRIPTION</text>
+          <text class="block-en">{{ $t('eyebrow.prescription') }}</text>
           <text class="block-title">{{$t('gallery.t04')}}</text>
           <!-- 两个记录入口并排：记医嘱（医生开了单子）和记观察（出现异常）。
                它们是这一页最常做的两件事，放同一行比分散到两张卡上更好找。
@@ -246,7 +246,7 @@
         <!-- ③ 对话录像：有录像才出现。新用户不需要先知道「这里什么都没有」 -->
         <block v-if="videos.length">
           <view class="block-head">
-            <text class="block-en">RECORDINGS</text>
+            <text class="block-en">{{ $t('eyebrow.recordings') }}</text>
             <text class="block-title">{{$t('gallery.t08')}}</text>
           </view>
           <view class="video-list">
@@ -285,7 +285,7 @@
             <text class="rec-day-n">{{ $t('health.items', [g.items.length]) }}</text>
           </view>
           <view v-show="recOpen[g.day] !== false" class="rec-list">
-            <view v-for="e in g.items" :key="e.id" class="rec-row" role="button" @tap="openEventInHealth">
+            <view v-for="e in g.items" :key="e.id" class="rec-row" role="button" @tap="openEventInHealth(e)">
               <text class="rec-time">{{ clockOf(e.at) }}</text>
               <text class="rec-t">{{ evTitle(e) }}</text>
               <text v-if="evDetail(e)" class="rec-s">{{ evDetail(e) }}</text>
@@ -310,7 +310,10 @@
         <view class="rx-grab" @touchstart.stop="dragStart" @touchmove.stop="dragMove" @touchend.stop="dragEnd">
           <view class="rx-grab-bar"></view>
         </view>
-        <text class="rx-sheet-en">PRESCRIPTION</text>
+        <!-- 内容可滚 + 底部操作固定：小屏 iPhone 上原文/条目很长，原来整块高过屏幕，
+             「收好」「删除确认」被挤出。拆成两段后按钮始终贴底可见可点。 -->
+        <scroll-view scroll-y class="rx-scroll">
+        <text class="rx-sheet-en">{{ $t('eyebrow.prescription') }}</text>
         <text class="rx-sheet-title">{{ rxTitle(curRx) }}</text>
         <text class="rx-sheet-src">{{ rxSourceFull(curRx) }}</text>
         <!-- 这张单是从哪次就诊来的：能跳回去看一眼当时的记录。
@@ -335,18 +338,6 @@
           <text class="rx-ck">{{ it.confirmed ? $t('galleryIn.t05') : $t('galleryIn.t06') }}</text>
         </view>
         <view v-if="curRx.imageMomentId" class="rx-origin" @tap="openRxOrigin">{{ $t('gallery.t29') }}</view>
-        <!-- 原来只能看和删，录错了得整个重来 -->
-        <view v-if="!rxConfirmDel" class="rx-acts">
-          <view class="rx-act" @tap="editRx"><text>{{$t('gallery.t09')}}</text></view>
-          <view class="rx-act del" @tap="rxConfirmDel = true"><text>{{$t('gallery.t10')}}</text></view>
-        </view>
-        <view v-else class="rx-del-confirm">
-          <text>{{$t('gallery.t11')}}</text>
-          <view class="rx-del-acts">
-            <view class="rx-del-btn" @tap="rxConfirmDel = false"><text>{{$t('gallery.t12')}}</text></view>
-            <view class="rx-del-btn danger" @tap="doDeleteRx"><text>{{$t('gallery.t13')}}</text></view>
-          </view>
-        </view>
         <!-- 喂药打卡：从"记了一张单子"走到"今天喂过了" -->
         <view class="rx-given">
           <view class="rx-given-info" @tap="rxHistOpen = !rxHistOpen" :aria-expanded="rxHistOpen">
@@ -413,15 +404,35 @@
           </view>
           <text class="rx-hist-note">{{$t('gallery.t15')}}</text>
         </view>
-        <view class="rx-sheet-btn" @tap="closeRx"><text>{{$t('gallery.t16')}}</text></view>
+        </scroll-view><!-- /.rx-scroll -->
+        <!-- 底部固定操作：编辑/删掉/删除确认/收好，永远可见 -->
+        <view class="rx-foot">
+          <view v-if="!rxConfirmDel" class="rx-acts">
+            <view class="rx-act" @tap="editRx"><text>{{$t('gallery.t09')}}</text></view>
+            <view class="rx-act del" @tap="rxConfirmDel = true"><text>{{$t('gallery.t10')}}</text></view>
+          </view>
+          <view v-else class="rx-del-confirm">
+            <text>{{$t('gallery.t11')}}</text>
+            <view class="rx-del-acts">
+              <view class="rx-del-btn" @tap="rxConfirmDel = false"><text>{{$t('gallery.t12')}}</text></view>
+              <view class="rx-del-btn danger" @tap="doDeleteRx"><text>{{$t('gallery.t13')}}</text></view>
+            </view>
+          </view>
+          <view class="rx-sheet-btn" @tap="closeRx"><text>{{$t('gallery.t16')}}</text></view>
+        </view>
       </view>
     </view>
 
     <!-- ============ 底部升起：记一件事 / 改一件事（随日程一起从档案页搬来） ============ -->
     <view v-if="showRemForm" class="sheet-mask bottom" @tap="closeRemForm" role="dialog" aria-modal="true">
       <view class="sheet sheet-bottom" :class="{ dragging: remDrag.dragging }" :style="remDrag.style" @tap.stop>
+        <!-- 弹层改成「可滚区 + 吸底操作区」两段：
+             这套 WebView 里 scroll 容器内的 sticky 不可靠，原来「取消/保存」用
+             position:sticky 会压在分类行上（平板实测）。改成 flex 列 + 独立
+             flex:none 页脚，按钮永远贴弹层底部、不盖表单。 -->
+        <view class="sheet-scroll">
         <view class="grab" aria-hidden="true" @touchstart="remDrag.start" @touchmove.stop="remDrag.move" @touchend="remDrag.end" @touchcancel="remDrag.end"></view>
-        <text class="sheet-en">REMINDER</text>
+        <text class="sheet-en">{{ $t('eyebrow.reminder') }}</text>
         <text class="sheet-title">{{ editingId ? $t('galleryIn.t10') : $t('galleryIn.t11') }}</text>
 
         <view class="fld">
@@ -457,7 +468,7 @@
               v-for="o in REPEAT_OPTS" :key="o.value" class="fld-pill"
               :class="{ sel: formRepeat === o.value }" @tap="formRepeat = o.value"
               role="radio" :aria-checked="formRepeat === o.value"
-            >{{ o.label }}</text>
+            >{{ $t(o.label) }}</text>
           </view>
         </view>
 
@@ -479,7 +490,7 @@
               v-for="o in ADVANCE_OPTS" :key="o.v" class="fld-pill"
               :class="{ sel: formAdvance === o.v }" @tap="formAdvance = o.v"
               role="radio" :aria-checked="formAdvance === o.v"
-            >{{ o.label }}</text>
+            >{{ $t(o.label) }}</text>
           </view>
         </view>
 
@@ -489,6 +500,7 @@
         </view>
 
         <view v-if="editingId" class="del-line" @tap="deleteEditing">{{ $t('gallery.t31') }}</view>
+        </view><!-- /.sheet-scroll -->
         <view class="sheet-actions">
           <view class="sheet-btn ghost" @tap="closeRemForm">{{ $t('common.cancel') }}</view>
           <view class="sheet-btn primary" :class="{ off: !canSave }" @tap="saveReminder">{{ editingId ? $t('galleryIn.t12') : $t('galleryIn.t13') }}</view>
@@ -773,7 +785,7 @@ const rxLastGiven = computed(() => {
 })
 
 /** 标题里已经写了「上次 …」时，下面这行不必再说一遍 */
-const rxHeadHasLast = computed(() => rxTodayText.value.startsWith('上次'))
+const rxHeadHasLast = computed(() => rxTodayText.value.startsWith(t('gallery.givenLast', [''])))
 
 /** 这张卡有没有会生成提醒的条目（用药 / 复诊且已核对） */
 const rxItemCount = computed(() => {
@@ -806,11 +818,11 @@ const rxTodayText = computed(() => {
   if (rxLineStatus(p).done) return t('gallery.rxDone')
   const hasLog = !!(p.givenLog && p.givenLog.length)
   // 频次算不出来的（每月一次/需要时）不做"今天该喂几次"的判断，只说上次
-  if (!st || !st.need) return hasLog ? '上次 ' + rxLastGiven.value : '还没记过喂药'
+  if (!st || !st.need) return hasLog ? t('gallery.givenLast', [rxLastGiven.value]) : t('gallery.rxNoLog')
   // 只说"记了几次 / 一天几次"，不写"够了/还差一次"——
   // 那是替兽医下判断，我们来路只是用户自己填的频次
-  if (st.given === 0) return '今天还没喂 · 一天 ' + st.need + ' 次'
-  return '今天已喂 ' + st.given + ' 次 · 一天 ' + st.need + ' 次'
+  if (st.given === 0) return t('rxIn.doseNotYet', [String(st.need)])
+  return t('rxIn.doseGiven', [String(st.given), String(st.need)])
 })
 
 /** 到点了还没喂——卡片上要给一个明确的状态，不能等用户自己算 */
@@ -1082,20 +1094,32 @@ function evTitle(e: any): string {
 function evDetail(e: any): string {
   const bits: string[] = []
   if (e.kind === 'daily') {
-    const lab = (v: any, map: string[]) => (typeof v === 'number' && map[v]) ? map[v] : ''
     // 键名要跟病情观察页对齐（health.d.no/half/ok）：原来这里写的是 health.appetitePoor 一族，
     // 语言包里根本没有，记录 tab 会直接把这串原始 key 显示给用户
-    const a = lab(e.appetite, ['', t('health.d.no'), t('health.d.half'), t('health.d.ok')])
-    if (a) bits.push(a)
+    // 索引必须对齐 Gambit 的取值 0=不吃 / 1=吃一半 / 2=正常（见 health-event.ts 与 health.vue 的 dailyRows）。
+    // 原来前面多挂一个 ''，把 2（正常）顶成了「吃一半」——日程记录列表显示错就是这个。
+    // 和病情观察页时间线同一口径：四项都带标签列出来，摘要和详情才不会再打架。
+    const pick = (v: any, keys: string[]) => (typeof v === 'number' && keys[v] !== undefined) ? t(keys[v]) : ''
+    const ap = pick(e.appetite, ['health.d.no', 'health.d.half', 'health.d.ok'])
+    const wt = pick(e.water, ['health.d.less', 'health.d.ok', 'health.d.more'])
+    const lt = pick(e.litter, ['health.d.none', 'health.d.ok', 'health.d.less', 'health.d.loose'])
+    const en = pick(e.energy, ['health.d.low', 'health.d.mid', 'health.d.good'])
+    if (ap) bits.push(t('health.d.appetite') + ' ' + ap)
+    if (wt) bits.push(t('health.d.water') + ' ' + wt)
+    if (lt) bits.push(t('health.d.litter') + ' ' + lt)
+    if (en) bits.push(t('health.d.energy') + ' ' + en)
   }
   if (e.kind === 'symptom' && (e.count || 1) > 1) bits.push('×' + e.count)
   if (e.note) bits.push(String(e.note).slice(0, 24))
   return bits.join(' · ')
 }
 
-function openEventInHealth() {
-  // 记录的详情/编辑仍在病情观察页（那里有完整表单），这里只负责"找得到、跳得过去"
-  uni.navigateTo({ url: '/pages/health/health?seg=record' })
+function openEventInHealth(e?: any) {
+  // 记录的详情/编辑仍在病情观察页（那里有完整表单）。
+  // 必须把点中的那条 id 带过去：原来固定跳 ?seg=record，落地在"补记"分段，
+  // 看不到刚点的那条详情（实测 major）。带上 eventId 让健康页打开后直接铺这条。
+  const id = e && e.id ? String(e.id) : ''
+  uni.navigateTo({ url: '/pages/health/health?seg=record' + (id ? '&eventId=' + encodeURIComponent(id) : '') })
 }
 
 /** 删除卡片：级联取消它派生的提醒（deletePrescription 内部处理） */
@@ -1212,12 +1236,12 @@ function repeatTagKey(r: Reminder): string {
 
 /** 表单里的重复档位 ↔ 存储字段（repeat + intervalDays）的唯一映射点 */
 const REPEAT_OPTS: { value: string; label: string; days: number }[] = [
-  { value: 'none', label: '就这一次', days: 0 },
-  { value: 'daily', label: '每天', days: 1 },
-  { value: 'every2', label: '隔天', days: 2 },
-  { value: 'weekly', label: '每周', days: 7 },
-  { value: 'biweekly', label: '每两周', days: 14 },
-  { value: 'monthly', label: '每月', days: 30 }
+  { value: 'none', label: 'l10nFix.repOnce', days: 0 },
+  { value: 'daily', label: 'galleryIn.t01', days: 1 },
+  { value: 'every2', label: 'galleryIn.repEvery2', days: 2 },
+  { value: 'weekly', label: 'galleryIn.t02', days: 7 },
+  { value: 'biweekly', label: 'galleryIn.repBiweekly', days: 14 },
+  { value: 'monthly', label: 'galleryIn.repMonthly', days: 30 }
 ]
 
 /** 老数据没有 intervalDays：weekly 认成每周，其余 daily 认成每天 */
@@ -1231,10 +1255,10 @@ function repeatOptValueOf(r: Reminder): string {
   return r.repeat === 'weekly' ? 'weekly' : 'daily'
 }
 const ADVANCE_OPTS: { v: number; label: string }[] = [
-  { v: 0, label: '到点提醒' },
-  { v: 10, label: '提前 10 分' },
-  { v: 30, label: '提前 30 分' },
-  { v: 60, label: '提前 1 小时' }
+  { v: 0, label: 'l10nFix.advNone' },
+  { v: 10, label: 'l10nFix.adv10' },
+  { v: 30, label: 'l10nFix.adv30' },
+  { v: 60, label: 'l10nFix.adv60' }
 ]
 const CAT_OPTS: { value: ReminderCategory; icon: string; label: string }[] = [
   { value: 'medicine', icon: '💊', label: '用药' },
@@ -1278,9 +1302,9 @@ function fmtTimeText(d: string, t: string): string {
   const today = new Date(); today.setHours(0, 0, 0, 0)
   const that = new Date(target.getFullYear(), target.getMonth(), target.getDate())
   const diff = Math.round((that.getTime() - today.getTime()) / 86400000)
-  if (diff === 0) return '今天 ' + t
-  if (diff === 1) return '明天 ' + t
-  if (diff === 2) return '后天 ' + t
+  if (diff === 0) return say('gallery.today') + ' ' + t
+  if (diff === 1) return say('gallery.tomorrow') + ' ' + t
+  if (diff === 2) return say('gallery.dayAfter') + ' ' + t
   return (target.getMonth() + 1) + '/' + target.getDate() + ' ' + t
 }
 /** 列表里时间只占一列：2026-12-06T20:00 → 12/6 20:00 */
@@ -1294,15 +1318,15 @@ function shortTime(t: string): string {
   return hm ? head + ' ' + hm : head
 }
 const formDateLabel = computed(() => {
-  if (!formDate.value) return '选个日期'
+  if (!formDate.value) return t('gallery.pickDate')
   const target = new Date(composeRemindAt(formDate.value, formTime.value || '00:00'))
   const today = new Date(); today.setHours(0, 0, 0, 0)
   const that = new Date(target.getFullYear(), target.getMonth(), target.getDate())
   const diff = Math.round((that.getTime() - today.getTime()) / 86400000)
   const md = (target.getMonth() + 1) + '/' + target.getDate()
   if (diff === 0) return t('gallery.todayDot', [md])
-  if (diff === 1) return '明天 · ' + md
-  if (diff === 2) return '后天 · ' + md
+  if (diff === 1) return t('gallery.tomorrow') + ' · ' + md
+  if (diff === 2) return t('gallery.dayAfter') + ' · ' + md
   if (target.getFullYear() !== today.getFullYear()) {
     return target.getFullYear() + '/' + (target.getMonth() + 1) + '/' + target.getDate()
   }
@@ -1563,7 +1587,7 @@ onShow(() => { refreshNotifyState(); refreshBatteryState(); healthRev.value++ })
 
 onLoad(() => {
   uni.setNavigationBarColor({ frontColor: '#000000', backgroundColor: '#f3eee4' })
-  uni.setNavigationBarTitle({ title: '日程' })
+  uni.setNavigationBarTitle({ title: t('nav.gallery') })
 })
 onShow(() => {
   // 导航栏标题 / tabBar 文字来自静态配置，按当前语言重设一遍
@@ -1760,10 +1784,10 @@ onShow(() => {
   background: var(--rust-soft); border: 2rpx solid rgba(169,80,47,.26);
 }
 .add-pill text { font: 500 max(26rpx, 11px)/1 var(--sans); color: var(--rust-deep); }
-/* 药丸视觉只有 35px 高，伪元素把热区补到 88rpx=44px */
+/* 药丸视觉只有 35px 高，伪元素把热区补到 96rpx=48px（平板实测「＋记件事」80×35dp）。 */
 .add-pill::after {
   content: ''; position: absolute; left: -6rpx; right: -6rpx;
-  top: 50%; transform: translateY(-50%); height: 88rpx;
+  top: 50%; transform: translateY(-50%); height: 96rpx;
 }
 .add-pill:active { transform: scale(.96); }
 /* 并排两个药丸时，只有第一个保留 auto 外边距，否则两颗会被推到看不见 */
@@ -1979,8 +2003,22 @@ onShow(() => {
   display: flex; align-items: flex-end; justify-content: center;
 }
 .rx-sheet {
-  width: 100%; max-height: 86vh; overflow-y: auto;
-  padding: 32rpx 36rpx calc(40rpx + env(safe-area-inset-bottom)); border-radius: 32rpx 32rpx 0 0;
+  width: 100%; max-height: 86vh;
+  /* flex 列：内容区滚动 + 底部操作固定。原来整块 overflow-y:auto，
+     小屏 iPhone 上「收好/删除确认」被挤出屏幕底部、够不到。 */
+  display: flex; flex-direction: column;
+  overflow: hidden;
+  padding: 32rpx 36rpx 0; border-radius: 32rpx 32rpx 0 0;
+  background: var(--paper);
+}
+.rx-scroll {
+  flex: 1 1 auto; min-height: 0;
+  overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+}
+.rx-scroll::-webkit-scrollbar { width: 0; height: 0; }
+.rx-foot {
+  flex: 0 0 auto;
+  padding: 12rpx 0 calc(28rpx + env(safe-area-inset-bottom));
   background: var(--paper);
 }
 .rx-sheet-en { font: 600 max(22rpx, 10px)/1 var(--mono); letter-spacing: 3rpx; color: var(--rust); }
@@ -2016,12 +2054,14 @@ onShow(() => {
 .rx-raw {
   display: block; padding: 18rpx; border-radius: 12rpx; background: rgba(255,255,255,.7);
   font: 400 max(25rpx, 11px)/1.65 var(--sans); color: var(--ink); white-space: pre-wrap;
+  /* 连续 ASCII/emoji 长串不折行会从右缘溢出被切掉（真机实测 major） */
+  overflow-wrap: anywhere; word-break: break-word;
 }
 .rx-item { display: flex; align-items: baseline; gap: 12rpx; padding: 18rpx 0; border-bottom: 2rpx solid var(--line-soft); }
 .rx-kind { flex: none; font: 600 max(22rpx, 10px)/1 var(--sans); color: var(--rust-deep); }
 .rx-item-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4rpx; }
-.rx-detail { font: 400 max(24rpx, 11px)/1.5 var(--sans); color: var(--ink); }
-.rx-raw-line { font: 400 max(21rpx, 10px)/1.4 var(--sans); color: var(--faint); }
+.rx-detail { font: 400 max(24rpx, 11px)/1.5 var(--sans); color: var(--ink); overflow-wrap: anywhere; word-break: break-word; }
+.rx-raw-line { font: 400 max(21rpx, 10px)/1.4 var(--sans); color: var(--faint); overflow-wrap: anywhere; word-break: break-word; }
 /* 自动 · 来源「BID」 · 改：不写"系统自动"，写成可追溯的原文出处 */
 .rx-auto { font: 400 max(21rpx, 10px)/1.4 var(--sans); color: var(--muted); }
 .rx-auto-go { margin-left: 10rpx; color: var(--rust-deep); border-bottom: 1rpx solid rgba(140,74,52,.4); }
@@ -2487,7 +2527,9 @@ onShow(() => {
 /* ============ 记一件事抽屉 ============ */
 .sheet-mask {
   position: fixed; inset: 0; z-index: 1000;
-  display: flex; align-items: flex-end;
+  /* 必须 justify-content:center：平板上 .sheet 被 App.vue 限到 max-width，
+     不居中就会贴屏幕左边缘（实测弹层只占左上角 1/4）。手机上 max-width 不生效，居中无副作用。 */
+  display: flex; align-items: flex-end; justify-content: center;
   background: rgba(33, 30, 26, .42);
 }
 /* 下滑关闭：把手只接顶部，不和表单输入冲突 */
@@ -2496,10 +2538,11 @@ onShow(() => {
 .sheet-bottom.dragging { transition: none; }
 .sheet-bottom {
   width: 100%; max-width: 750rpx; box-sizing: border-box;
-  max-height: 92%; overflow-y: auto;
-  overscroll-behavior: contain;
-  -webkit-overflow-scrolling: touch;
-  padding: 20rpx 36rpx calc(32rpx + env(safe-area-inset-bottom));
+  /* flex 列：可滚区 + 吸底操作区。max-height 封顶，避免平板上内容撑出屏幕。 */
+  max-height: 92%;
+  display: flex;
+  flex-direction: column;
+  padding: 20rpx 36rpx 0;
   border-radius: 32rpx 32rpx 0 0;
   /* 这一页没有 .glass 底色，抽屉必须自带不透明背景，否则会透出底下的列表 */
   background: var(--paper);
@@ -2511,17 +2554,28 @@ onShow(() => {
      元素自身样式，inline transform 才能生效。 */
   animation: sheet-up .26s ease backwards;
 }
+/* 可滚表单区：单独拿走剩余高度并滚动，触点不与底部按钮重叠 */
+.sheet-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  padding-bottom: 8rpx;
+}
+.sheet-scroll::-webkit-scrollbar { width: 0; height: 0; }
 .sheet-bottom::-webkit-scrollbar { width: 0; height: 0; }
 .grab { width: 72rpx; height: 8rpx; margin: 0 auto 18rpx; border-radius: var(--r-pill); background: rgba(33, 30, 26, .18); }
 .sheet-en { display: block; font: 600 var(--fs-micro)/1 var(--mono); letter-spacing: 4rpx; color: var(--rust); }
 .sheet-title { display: block; font: 700 var(--fs-card)/1.2 var(--serif); letter-spacing: 4rpx; color: var(--ink); margin-top: 10rpx; }
+/* 吸底操作区：flex:none 独立在滚动区之外，始终贴弹层底部、不压分类行。
+   用不透明纸底而非 backdrop-filter，避开「玻璃成为 fixed 包含块」的坑。 */
 .sheet-actions {
-  display: flex; gap: 16rpx; margin-top: 28rpx;
-  position: sticky; bottom: 0;
-  padding: 16rpx 0 4rpx;
-  background: linear-gradient(to top, rgba(247, 243, 235, .99) 62%, rgba(247, 243, 235, .78));
-  -webkit-backdrop-filter: blur(8px);
-  backdrop-filter: blur(8px);
+  flex: 0 0 auto;
+  display: flex; gap: 16rpx; margin-top: 12rpx;
+  padding: 16rpx 0 calc(24rpx + env(safe-area-inset-bottom));
+  background: var(--paper);
+  border-top: 2rpx solid var(--line);
 }
 .sheet-btn {
   flex: 1; min-height: var(--tap-primary);

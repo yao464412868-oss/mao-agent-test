@@ -90,7 +90,7 @@
              只是把页面拉长，不如省掉。 -->
         <template v-if="hasTrend">
           <view class="block-head">
-            <text class="block-en" aria-hidden="true">TREND</text>
+            <text class="block-en" aria-hidden="true">{{ $t('eyebrow.trend') }}</text>
             <text class="block-title">{{ $t('health.cmpTrend') }}</text>
           </view>
 

@@ -8,7 +8,7 @@
         <view class="hero">
           <view class="hero-h">
             <text class="hh-b">{{$t('wiki.t01')}}</text>
-            <text class="hh-en">BODY LANGUAGE</text>
+            <text class="hh-en">{{ $t('eyebrow.bodyLanguage') }}</text>
             <view class="hh-go" @tap="pickCat('signal')" role="button">
               <text>{{ $t('wikiIn.t101') }}</text>
               <text class="hh-go-i" aria-hidden="true">›</text>
@@ -248,7 +248,8 @@ function refreshAgeReco() {
 refreshAgeReco()
 
 /* 首页索引（v3）：它在说什么置顶 + 三组各 4 条，只挑不解释；解释留给结果行 */
-const EN_OF: Record<string, string> = { symptom: 'SICK', problem: 'BEHAVIOR', care: 'CARE', signal: 'BODY LANGUAGE' }
+// 眉标走 i18n：简体保留设计感英文（eyebrow.*），繁体显示中文（与其它页一致）
+const EN_OF: Record<string, string> = { symptom: 'eyebrow.sick', problem: 'eyebrow.behavior', care: 'eyebrow.care', signal: 'eyebrow.bodyLanguage' }
 const HERO_IDS = ['tail_up', 'slow_blink', 'loaf', 'tail_lashing']
 const signalAll = byKind(['signal'])
 const signalTotal = signalAll.length
@@ -268,7 +269,7 @@ const HOME_GROUPS = computed(() =>
   ['symptom', 'problem', 'care'].map((key) => {
     const c = CATEGORIES.find(x => x.key === key)!
     const all = byKind(c.kinds)
-    return { key, lk: c.lk, en: EN_OF[key] || '', total: all.length, list: all.slice(0, 4) }
+    return { key, lk: c.lk, en: EN_OF[key] ? t(EN_OF[key]) : '', total: all.length, list: all.slice(0, 4) }
   })
 )
 // 兜底条目按当前搜索词算相关度：说了整句话时，不相关的干脆不给
@@ -559,7 +560,10 @@ const _unused: Kind[] = []
 .content {
   flex: 1;
   height: 0;
-  padding: 16rpx 32rpx 24rpx;
+  /* 底部留白 = 搜索条高度（88rpx）+ 上下内边距 + 安全区：
+     原来只有 24rpx，最后一项/免责声明藏在固定搜索条后面，要多滑一次才露出来。
+     这里的余量让滚到底时页脚完整露出，搜索条不再压内容。 */
+  padding: 16rpx 32rpx calc(140rpx + env(safe-area-inset-bottom));
   box-sizing: border-box;
 }
 

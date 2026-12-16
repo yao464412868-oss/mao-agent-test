@@ -136,7 +136,7 @@
 
       <!-- ③ 日常检查：十秒，四个按钮组 -->
       <view class="block-head">
-        <text class="block-en">DAILY</text>
+        <text class="block-en">{{ $t('eyebrow.daily') }}</text>
         <text class="block-title">{{ $t('health.daily') }}</text>
         <text class="block-hint">{{ $t('health.dailyHint') }}</text>
       </view>
@@ -179,7 +179,7 @@
 
       <!-- ④ 症状快记：8 个芯片，点完即记 -->
       <view class="block-head">
-        <text class="block-en">SYMPTOMS</text>
+        <text class="block-en">{{ $t('eyebrow.symptoms') }}</text>
         <text class="block-title">{{ $t('health.symptom') }}</text>
         <text class="block-hint">{{ $t('health.symptomHint') }}</text>
       </view>
@@ -374,7 +374,7 @@
 
       <!-- ⑥.5.5 体检结果：把化验单上的数字记下来，才有趋势可比 -->
       <view class="block-head">
-        <text class="block-en">LAB</text>
+        <text class="block-en">{{ $t('eyebrow.lab') }}</text>
         <text class="block-title">{{ $t('lab.title') }}</text>
         <text class="block-hint">{{ $t('lab.hint') }}</text>
       </view>
@@ -547,7 +547,7 @@
 
       <!-- ⑥.7 趋势：记录多了要看"在变好还是变差"，光看时间线看不出来 -->
       <view v-if="hasTrend" class="block-head">
-        <text class="block-en">TREND</text>
+        <text class="block-en">{{ $t('eyebrow.trend') }}</text>
         <text class="block-title">{{ $t('health.trendTitle') }}</text>
       </view>
       <view v-if="hasTrend" class="trend-card glass">
@@ -631,7 +631,7 @@
       <!-- ⑥.8 自由备注：症状芯片覆盖不到的事（"今天一直躲床底""换了新粮"），
            写一句、插张图、或者直接拍一张。医生问"还有别的吗"时，这些最有用。 -->
       <view class="block-head">
-        <text class="block-en">NOTE</text>
+        <text class="block-en">{{ $t('eyebrow.note') }}</text>
         <text class="block-title">{{ $t('health.noteTitle') }}</text>
         <text class="block-hint">{{ $t('health.noteHint') }}</text>
       </view>
@@ -659,7 +659,7 @@
 
       <!-- ⑦ 时间线：按天聚合 -->
       <view class="block-head">
-        <text class="block-en">TIMELINE</text>
+        <text class="block-en">{{ $t('eyebrow.timeline') }}</text>
         <text class="block-title">{{ $t('health.timeline') }}</text>
       </view>
       <!-- 筛选：记录一多，找"上次吐是什么时候"就靠它 -->
@@ -740,7 +740,7 @@
 
       <!-- 数据管理：导出 / 清空。健康数据必须让用户能拿走、能删掉 -->
       <view class="block-head">
-        <text class="block-en">DATA</text>
+        <text class="block-en">{{ $t('eyebrow.data') }}</text>
         <text class="block-title">{{ $t('health.dataTitle') }}</text>
       </view>
       <view class="data-card glass">
@@ -1036,7 +1036,7 @@ function syncStuck() {
    不是视口（实测导航栏底边是 44，写 top:44 却落到 88）。量一次、补一次，两步内收敛。 */
 let calibTries = 0
 function calibrate() {
-  if (calibTries >= 2) return
+  if (calibTries >= 4) return
   try {
     const el = document.querySelector('.seg-fixed') as HTMLElement | null
     const box = document.querySelector('.content') as HTMLElement | null
@@ -1046,7 +1046,10 @@ function calibrate() {
     if (Math.abs(diff) <= 1) return
     const next = segFixedTop.value - diff
     calibTries++
-    if (next < 0) { segFixedTop.value = 0; return }
+    /* 不能再把 next<0 夹到 0：包含块是带 transform 的祖先时，
+       视口顶部 ≠ 包含块顶部，算出的 top 本来就可能要往上挪（负值）。
+       夹到 0 会让影子条停在导航栏底下、文字被盖住且点不动（折叠外屏实测）。
+       自校准会再量一次并收敛，让它按真实差值走。 */
     segFixedTop.value = next
     nextTick(calibrate)
   } catch { /* 校准失败就按原值显示，不影响使用 */ }
@@ -1078,7 +1081,15 @@ const folds = ref<Record<FoldKey, boolean>>({ more: true, trend: false })
 onLoad((q: any) => {
   const want = String((q && q.seg) || '')
   if (want === 'today' || want === 'record' || want === 'review') seg.value = want as HealthSeg
+  /* 从日程「记录」列表点某条进来：带上 eventId，等 reload() 把 events 读出来后
+     直接铺这条的编辑态。原来只跳 ?seg=record、落地在补记分段，看不到刚点的详情。 */
+  const eventId = String((q && q.eventId) || '')
+  if (eventId) {
+    pendingOpenEventId.value = eventId
+  }
 })
+/** 跨页点记录进来的待打开事件 id；onShow 的 reload() 之后消费一次 */
+const pendingOpenEventId = ref('')
 /* ===== 回到顶部 =====
    只有越过 600px（时间线中后段）才出现：一进页面就挂个箭头，会让人以为页面坏了。
    每次滚动只在越过阈值时改一次状态，避免每帧触发重渲染。 */
@@ -1209,7 +1220,7 @@ function jumpToToday() {
 async function recordEpisodeWatch(task: { label: string; watchKey?: string }) {
   const label = task.watchKey || task.label
   const v = await dlg.value?.prompt({
-    en: 'OBSERVE',
+    en: t('eyebrow.observe'),
     title: label,
     value: '',
     placeholder: t('health.epWatchPh'),
@@ -1259,7 +1270,9 @@ function feedFromRx(rxId: string) {
   if (!next) return
   rxRev.value++
   reload()
-  showToast(say('health.medSaved'))
+  // 17 台真机测试抓到：这里原来写 showToast(...)，但本页没有这个局部函数
+  // （其余 40 多处都用 uni.showToast），点「喂了」直接 ReferenceError。
+  uni.showToast({ title: say('health.medSaved'), icon: 'none' })
 }
 
 /* 旧的「医嘱观察 · 第 N/M 天」条已删除：和下面的 .ep-card 说的是同一件事，
@@ -2329,6 +2342,14 @@ function reload() {
   }
   // 危险信号横幅 / 今日速览会随时变高变矮，把分段条往下推 → 阈值必须重量
   nextTick(() => measureSeg())
+  // 从日程「记录」列表点某条进来：events 现在已就位，直接铺那条详情并切到对应段。
+  // 消费一次就清掉，避免下次 reload（切猫/重进）又把它弹出来。
+  if (pendingOpenEventId.value) {
+    const id = pendingOpenEventId.value
+    pendingOpenEventId.value = ''
+    const target = events.value.find(e => e.id === id)
+    if (target) editEvent(target)
+  }
 }
 
 onShow(() => {
@@ -2409,9 +2430,52 @@ function pickDaily(key: DailyKey, v: number) {
   reload()
 }
 
+/**
+ * 症状芯片：文案承诺「点一下，立刻记下」，原来只选中不落库，
+ * 用户必须滚到卡片下面再按一次「记下」（真机实测 major）。
+ *
+ * 现在点芯片立刻按默认值（中度 / 1 次）写一条并挂 5 秒撤销条；
+ * 卡片仍会展开，想补严重度/次数/备注/照片就改完点「保存修改」，
+ * 改的是刚写的同一条，不会重复记。
+ * 从时间线点进来编辑旧记录时保持原语义：只切类型，点保存才更新。
+ */
 function pickSymptom(k: SymptomKind) {
-  picked.value = picked.value === k ? null : k
   if (k !== 'diarrhea') { stoolScore.value = null; stoolColor.value = null }
+
+  // 编辑既有记录（非芯片刚写的）：只切类型，点保存才更新
+  if (editingId.value && !quickSavedId.value) {
+    picked.value = picked.value === k ? null : k
+    return
+  }
+
+  // 再点同一颗：收起详情卡（记录已经存好，不撤销，撤销走底部条）
+  if (picked.value === k && quickSavedId.value) {
+    picked.value = null
+    quickSavedId.value = ''
+    editingId.value = ''
+    return
+  }
+
+  picked.value = k
+  severity.value = 2
+  count.value = 1
+  note.value = ''
+  photoId.value = ''
+  const ev = addEventOnce({
+    kind: 'symptom',
+    symptom: k,
+    severity: severity.value,
+    count: count.value,
+    at: symAtResolved()
+  })
+  if (ev) {
+    quickSavedId.value = ev.id
+    editingId.value = ev.id
+    const meta = SYMPTOMS.find(x => x.kind === k)
+    armUndo(ev.id, meta ? t(meta.labelKey) : '')
+    resetSymAt()
+  }
+  reload()
 }
 
 /** 照片标签：兽医看图第一句一定问"这是什么"，光有图没法用 */
@@ -2528,6 +2592,8 @@ async function addPhoto() {
 
 /** 正在编辑的记录 id；有值就是"改"，没值就是"新增" */
 const editingId = ref('')
+/** 芯片「点一下立刻记下」刚写进去的那条 id；和从时间线进来的编辑区分开 */
+const quickSavedId = ref('')
 
 /**
  * 点时间线一条 → 把它的值填回表单，按钮变成"保存修改"。
@@ -2579,6 +2645,7 @@ function editEvent(e: HealthEvent) {
     return
   }
   editingId.value = e.id
+  quickSavedId.value = ''
   picked.value = e.symptom || null
   stoolScore.value = e.stoolScore || null
   stoolColor.value = e.stoolColor || null
@@ -2591,7 +2658,7 @@ function editEvent(e: HealthEvent) {
 
 async function editNoteOnly(e: HealthEvent) {
   const v = await dlg.value?.prompt({
-    en: 'NOTE',
+    en: t('eyebrow.note'),
     title: t('health.editNoteTitle'),
     value: e.note || '',
     placeholder: t('health.notePh'),
@@ -2605,6 +2672,7 @@ async function editNoteOnly(e: HealthEvent) {
 
 function cancelEdit() {
   editingId.value = ''
+  quickSavedId.value = ''
   picked.value = null
   stoolScore.value = null
   stoolColor.value = null
@@ -2638,6 +2706,8 @@ function doUndo() {
   if (undoTimer) { clearTimeout(undoTimer); undoTimer = null }
   try { removeEvent(u.id) } catch { /* 删失败也把条收掉，不留一个点了没反应的按钮 */ }
   undoEvent.value = null
+  // 撤掉的正是展开着的这条（芯片即点即存）→ 把详情卡也一起收掉，别留个改不存在的表单
+  if (editingId.value === u.id) { picked.value = null; editingId.value = ''; quickSavedId.value = '' }
   reload()
   uni.showToast({ title: t('health.undone'), icon: 'none' })
 }
@@ -2863,7 +2933,7 @@ function saveVitals() {
 
 async function askDelete(e: HealthEvent) {
   const ok = await dlg.value?.ask({
-    en: 'DELETE',
+    en: t('eyebrow.delete'),
     title: t('health.delTitle'),
     content: t('health.delBody'),
     confirmText: t('health.delOk'),
@@ -3526,7 +3596,7 @@ async function clearAll() {
   lines.push(t('health.clearKeepNote'))
 
   const ok = await dlg.value?.ask({
-    en: 'CLEAR',
+    en: t('eyebrow.clear'),
     // 标题带猫名：多猫时"所有记录"会让用户以为连别的猫一起清
     title: t('health.clearTitle', [petName.value]),
     content: lines.join('\n'),
@@ -3807,6 +3877,8 @@ function openDanger(d: DangerSignal) {
 .stool-scale { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10rpx; }
 .stool-opt {
   display: flex; flex-direction: column; gap: 8rpx;
+  /* 4 列网格里每颗约 46×27dp，低于 48dp 触控下限；给足最小高度不挤坏网格。 */
+  min-height: 48px; box-sizing: border-box;
   padding: 16rpx 12rpx; border-radius: var(--r-input); border: 2rpx solid var(--line);
 }
 .stool-opt.hard { background: rgba(107,99,90,.06); }
@@ -3823,6 +3895,9 @@ function openDanger(d: DangerSignal) {
 .stool-shape { font: 400 max(20rpx, 10px)/1.3 var(--sans); color: var(--faint); }
 .stool-colors { display: flex; gap: 8rpx; margin-top: 16rpx; flex-wrap: wrap; }
 .color-dot {
+  /* 6 颗颜色按钮原约 46×27dp，热区不足 48dp；抬到 48px 高，视觉靠 padding 居中不变。 */
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: 48px; box-sizing: border-box;
   padding: 10rpx 16rpx; border-radius: var(--r-pill); border: 2rpx solid var(--line);
   font: 400 max(20rpx, 10px)/1 var(--sans); color: var(--muted);
 }
@@ -3833,6 +3908,9 @@ function openDanger(d: DangerSignal) {
 .detail-label { width: 96rpx; font: 400 max(24rpx, 11px)/1.3 var(--sans); color: var(--muted); flex: none; }
 .sev-opts, .count-opts { display: flex; gap: 10rpx; flex-wrap: wrap; }
 .sev-opt, .count-opt {
+  /* 程度/次数按钮约 44×27dp，同样抬到 48dp 触控下限。 */
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: 48px; box-sizing: border-box;
   padding: 12rpx 20rpx; border-radius: var(--r-pill); border: 2rpx solid var(--line);
   font: 400 max(22rpx, 10px)/1 var(--sans); color: var(--muted);
 }

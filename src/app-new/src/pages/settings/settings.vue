@@ -28,7 +28,7 @@
       <view id="card-engine" class="card glass">
         <view class="section-head-inner head-tap" @tap="engineOpen = !engineOpen" :aria-expanded="engineOpen">
           <view>
-            <text class="section-en">ENGINE</text>
+            <text class="section-en">{{ $t('eyebrow.engine') }}</text>
             <text class="card-title">{{$t('settings.t02')}}</text>
           </view>
           <view class="head-right">
@@ -51,10 +51,10 @@
           <view class="engine-icon" :class="e.tone" aria-hidden="true"><text>{{ e.icon }}</text></view>
           <view class="engine-info">
             <view class="ename-row">
-              <text class="ename">{{ e.name }}</text>
+              <text class="ename">{{ $t(e.name) }}</text>
               <text v-if="e.recommend" class="rec">{{$t('settings.t03')}}</text>
             </view>
-            <text class="edesc">{{ e.desc }}</text>
+            <text class="edesc">{{ $t(e.desc) }}</text>
           </view>
           <view class="radio" :class="{ on: engine === e.id }" aria-hidden="true"><view class="radio-dot"></view></view>
         </view>
@@ -207,7 +207,7 @@
       <view id="card-lang" class="card glass">
         <view class="section-head-inner">
           <view>
-            <text class="section-en">LANGUAGE</text>
+            <text class="section-en">{{ $t('eyebrow.language') }}</text>
             <text class="card-title">{{$t('settings.t23')}}</text>
           </view>
           <text class="card-rule">02</text>
@@ -229,7 +229,7 @@
       <view id="card-voice" class="card glass">
         <view class="section-head-inner">
           <view>
-            <text class="section-en">VOICE · NOTICE</text>
+            <text class="section-en">{{ $t('eyebrow.voiceNotice') }}</text>
             <text class="card-title">{{$t('settings.t26')}}</text>
           </view>
           <text class="card-rule">03</text>
@@ -298,7 +298,7 @@
       <view id="card-cats" class="card glass">
         <view class="section-head-inner">
           <view>
-            <text class="section-en">MY CATS</text>
+            <text class="section-en">{{ $t('eyebrow.myCats') }}</text>
             <text class="card-title">{{$t('settings.t32')}}</text>
           </view>
           <text class="card-rule">04</text>
@@ -327,7 +327,7 @@
       <view id="card-notice" class="card glass">
         <view class="section-head-inner">
           <view>
-            <text class="section-en">NOTICE · DATA</text>
+            <text class="section-en">{{ $t('eyebrow.noticeData') }}</text>
             <text class="card-title">{{$t('settings.t37')}}</text>
           </view>
           <text class="card-rule">05</text>
@@ -370,7 +370,7 @@
       <view id="card-storage" class="card glass">
         <view class="section-head-inner">
           <view>
-            <text class="section-en">STORAGE</text>
+            <text class="section-en">{{ $t('eyebrow.storage') }}</text>
             <text class="card-title">{{$t('settings.t46')}}</text>
           </view>
           <text class="card-rule">06</text>
@@ -401,7 +401,7 @@
       <view id="card-backup" class="card glass">
         <view class="section-head-inner">
           <view>
-            <text class="section-en">BACKUP</text>
+            <text class="section-en">{{ $t('eyebrow.backup') }}</text>
             <text class="card-title">{{$t('settings.t51')}}</text>
           </view>
           <text class="card-rule">07</text>
@@ -453,7 +453,7 @@
       <view id="card-feedback" class="card glass">
         <view class="section-head-inner">
           <view>
-            <text class="section-en">FEEDBACK</text>
+            <text class="section-en">{{ $t('eyebrow.feedback') }}</text>
             <text class="card-title">{{$t('settings.t58')}}</text>
           </view>
           <text class="card-rule">08</text>
@@ -476,7 +476,7 @@
       <view id="card-about" class="card glass">
         <view class="section-head-inner">
           <view>
-            <text class="section-en">ABOUT</text>
+            <text class="section-en">{{ $t('eyebrow.about') }}</text>
             <text class="card-title">{{$t('settings.t63')}}</text>
           </view>
           <text class="card-rule">09</text>
@@ -514,7 +514,7 @@
     <view v-if="oemOpen" class="sheet-mask" @tap="oemOpen = false" role="dialog" aria-modal="true">
       <view class="sheet glass" :class="{ dragging: oemDrag.dragging }" :style="oemDrag.style" @tap.stop>
         <view class="drag-handle" @touchstart="oemDrag.start" @touchmove.stop="oemDrag.move" @touchend="oemDrag.end" @touchcancel="oemDrag.end"></view>
-        <text class="sheet-en">BACKGROUND</text>
+        <text class="sheet-en">{{ $t('eyebrow.background') }}</text>
         <text class="sheet-title">{{ $t('oem.title') }}</text>
         <text class="sheet-body">{{ $t('oem.intro') }}</text>
         <text class="oem-state" :class="{ on: batteryOk }">{{ batteryOk ? $t('oem.stateOn') : $t('oem.stateOff') }}</text>
@@ -540,7 +540,7 @@
     <view v-if="aboutOpen" class="sheet-mask" @tap="aboutOpen = false" role="dialog" aria-modal="true">
       <view class="sheet glass" :class="{ dragging: aboutDrag.dragging }" :style="aboutDrag.style" @tap.stop>
         <view class="drag-handle" @touchstart="aboutDrag.start" @touchmove.stop="aboutDrag.move" @touchend="aboutDrag.end" @touchcancel="aboutDrag.end"></view>
-        <text class="sheet-en">ABOUT</text>
+        <text class="sheet-en">{{ $t('eyebrow.about') }}</text>
         <text class="sheet-title">{{ $t('settings.t108', [APP_VERSION]) }}</text>
         <text class="sheet-body">{{$t('settings.t67')}}</text>
         <text class="sheet-body">{{$t('settings.t68')}}</text>
@@ -555,7 +555,7 @@
     <view v-if="fbOpen" class="sheet-mask" @tap="closeFeedback" role="dialog" aria-modal="true">
       <view class="sheet glass" :class="{ dragging: fbDrag.dragging }" :style="fbDrag.style" @tap.stop>
         <view class="drag-handle" @touchstart="fbDrag.start" @touchmove.stop="fbDrag.move" @touchend="fbDrag.end" @touchcancel="fbDrag.end"></view>
-        <text class="sheet-en">FEEDBACK</text>
+        <text class="sheet-en">{{ $t('eyebrow.feedback') }}</text>
         <text class="sheet-title">{{$t('settings.t70')}}</text>
         <text class="sheet-body">{{$t('settings.t71')}}</text>
 
@@ -583,7 +583,7 @@
     <view v-if="bkOpen" class="sheet-mask" @tap="bkOpen = false" role="dialog" aria-modal="true">
       <view class="sheet glass bk-sheet" :class="{ dragging: bkDrag.dragging }" :style="bkDrag.style" @tap.stop>
         <view class="drag-handle" @touchstart="bkDrag.start" @touchmove.stop="bkDrag.move" @touchend="bkDrag.end" @touchcancel="bkDrag.end"></view>
-        <text class="sheet-en">BACKUP</text>
+        <text class="sheet-en">{{ $t('eyebrow.backup') }}</text>
         <text class="sheet-title">{{$t('settings.t73')}}</text>
         <text class="sheet-body">{{$t('settings.t74')}}</text>
         <!-- 照片在私有目录 / IndexedDB，不在纯文本备份里。
@@ -624,7 +624,7 @@
       <view class="sheet glass guide-sheet" :class="{ dragging: apiGuideDrag.dragging }" :style="apiGuideDrag.style" @tap.stop>
         <view class="drag-handle" @touchstart="apiGuideDrag.start" @touchmove.stop="apiGuideDrag.move" @touchend="apiGuideDrag.end" @touchcancel="apiGuideDrag.end"></view>
         <view class="guide-scroll">
-          <text class="sheet-en">SETUP GUIDE</text>
+          <text class="sheet-en">{{ $t('eyebrow.setupGuide') }}</text>
           <text class="sheet-title">{{$t('settings.t75')}}</text>
           <text class="sheet-body">{{$t('settings.t76')}}</text>
 
@@ -705,7 +705,7 @@
     <view v-if="leaveOpen" class="sheet-mask" @tap="leaveOpen = false" role="dialog" aria-modal="true">
       <view class="sheet glass" :class="{ dragging: leaveDrag.dragging }" :style="leaveDrag.style" @tap.stop>
         <view class="drag-handle" @touchstart="leaveDrag.start" @touchmove.stop="leaveDrag.move" @touchend="leaveDrag.end" @touchcancel="leaveDrag.end"></view>
-        <text class="sheet-en">BEFORE UNINSTALL</text>
+        <text class="sheet-en">{{ $t('eyebrow.beforeUninstall') }}</text>
         <text class="sheet-title">{{ $t('settings.t138') }}</text>
         <text class="sheet-body">{{ $t('settings.t139') }}</text>
 
@@ -747,7 +747,7 @@
     <view v-if="petsOpen" class="sheet-mask" @tap="petsOpen = false" role="dialog" aria-modal="true">
       <view class="sheet glass pet-sheet" :class="{ dragging: petsDrag.dragging }" :style="petsDrag.style" @tap.stop>
         <view class="drag-handle" @touchstart="petsDrag.start" @touchmove.stop="petsDrag.move" @touchend="petsDrag.end" @touchcancel="petsDrag.end"></view>
-        <text class="sheet-en">MY CATS</text>
+        <text class="sheet-en">{{ $t('eyebrow.myCats') }}</text>
         <text class="sheet-title">{{$t('settings.t32')}}</text>
         <text class="sheet-body">{{$t('settings.t87')}}</text>
 
@@ -831,11 +831,11 @@ import {
 
 /** 主动行为的开关与打扰程度。轻打扰的前提是用户随时能关 */
 const presenceCfg = ref(readPresenceCfg())
-const presenceLevels: { id: PresenceLevel; name: string; desc: string }[] = [
-  { id: 'rare', name: '偶尔', desc: '久别才开口' },
-  { id: 'normal', name: '正常', desc: '日常问候' },
-  { id: 'clingy', name: '黏人', desc: '天天要你陪' }
-]
+const presenceLevels = computed<{ id: PresenceLevel; name: string; desc: string }[]>(() => [
+  { id: 'rare', name: t('level.rare'), desc: t('level.rare_d') },
+  { id: 'normal', name: t('level.normal'), desc: t('level.normal_d') },
+  { id: 'clingy', name: t('level.clingy'), desc: t('level.clingy_d') }
+])
 /** 关系阶段：第几天、到哪一步了。要跟档案页用同一套（时间 ∩ 亲密度） */
 const relation = computed(() => relationStage(undefined, readIntimacyFor(activePetId())))
 
@@ -857,10 +857,10 @@ function readIntimacyFor(petId: string | undefined): number {
 /** 开关下方那行字要随档位变化，让用户知道选了会发生什么 */
 const activeLevelText = computed(() => {
   const n = LEVEL_LIMIT[presenceCfg.value.level]
-  const scene = presenceCfg.value.level === 'rare' ? '只在久别重逢时开口'
-    : presenceCfg.value.level === 'clingy' ? '催你睡、也会要吃的'
-      : '久没来、饭点会问候'
-  return `${scene} · 每天最多 ${n} 次`
+  const scene = presenceCfg.value.level === 'rare' ? t('engineFix.sceneRare')
+    : presenceCfg.value.level === 'clingy' ? t('engineFix.sceneClingy')
+      : t('engineFix.sceneNormal')
+  return t('engineFix.sceneMax', [scene, String(n)])
 })
 function toggleQuiet() {
   presenceCfg.value = { ...presenceCfg.value, quiet: !presenceCfg.value.quiet }
@@ -931,7 +931,10 @@ const bkArchiveAt = ref(0)
 const bkNative = ref(false)
 /** 备份目录是否已授权。未授权时"上次备份/位置"都得改口径，否则会骗人 */
 const bkTreeReady = ref(false)
-const bkWhere = computed(() => bkTreeReady.value ? '文档/猫言猫语/' : '还没选位置，点一下选')
+const bkWhere = computed(() => {
+  void localeNow.value // 建立语言依赖，切语言要重算
+  return bkTreeReady.value ? t('l10nFix.bkWhereReady') : t('l10nFix.bkNoWhere')
+})
 
 function refreshBackup(): void {
   try {
@@ -949,8 +952,9 @@ const bkTimeText = computed(() => {
   // 这里显示"你上次主动备份"的时间，不显示自动落盘的时间：
   // 自动备份每次聊天都跑，用它算出来永远是"刚刚"，既看不出问题，
   // 也跟首页那条"七天没备份"的提醒对不上。
-  if (!bkTreeReady.value) return '还没选位置'
-  if (!bkManualAt.value) return '还没备份'
+  void localeNow.value // 建立语言依赖
+  if (!bkTreeReady.value) return t('l10nFix.bkNoWhere')
+  if (!bkManualAt.value) return t('l10nFix.bkNoBackupTime')
   const d = new Date(bkManualAt.value)
   const p = (n: number) => (n < 10 ? '0' + n : String(n))
   return `${d.getMonth() + 1}月${d.getDate()}日 ${p(d.getHours())}:${p(d.getMinutes())}`
@@ -958,7 +962,8 @@ const bkTimeText = computed(() => {
 
 /** 自动备份（每次聊天后落盘）的最近时间，只用来告诉用户"自动那套还活着" */
 const bkAutoText = computed(() => {
-  if (!bkAt.value) return '还没跑过'
+  void localeNow.value // 建立语言依赖
+  if (!bkAt.value) return t('l10nFix.bkNoRun')
   const d = new Date(bkAt.value)
   const p = (n: number) => (n < 10 ? '0' + n : String(n))
   return `${p(d.getHours())}:${p(d.getMinutes())}`
@@ -966,7 +971,8 @@ const bkAutoText = computed(() => {
 
 /** 最近一次周归档的时间，没有就直说，别拿"已开启"糊弄用户 */
 const bkArchiveText = computed(() => {
-  if (!bkArchiveAt.value) return '还没到一周'
+  void localeNow.value // 建立语言依赖
+  if (!bkArchiveAt.value) return t('l10nFix.bkNoWeek')
   const d = new Date(bkArchiveAt.value)
   return `${d.getMonth() + 1}月${d.getDate()}日`
 })
@@ -1030,40 +1036,40 @@ async function copyBackup(): Promise<void> {
     refreshBackup()
   }
   bkTip.value = ok
-    ? '已复制 ' + bkText.value.length + ' 个字符，存进备忘录或发给自己'
-    : '复制失败 · 长按输入框全选后手动复制'
+    ? t('engineFix.bkCopied', [String(bkText.value.length)])
+    : t('engineFix.bkCopyFail')
 }
 
 async function pullFromPhone(): Promise<void> {
   // 这个按钮的语义就是"去文件里挑一份"，所以先开选择器：
   // 直接读 MediaStore 只会读到当前这次安装自己写的那份（重装后往往还是空的），
   // 真正要找回的是上一次安装留下的、只有用户点得开的那份。
-  bkTip.value = '正在打开文件选择器…'
+  bkTip.value = t('engineFix.bkOpening')
   let raw = await pickFromPhone()
   if (!raw) raw = readFromPhone()
   if (!raw) {
-    bkTip.value = '没读到备份。可以到「文档/猫言猫语」里看看那份 json 还在不在'
+    bkTip.value = t('engineFix.bkNotFound')
     return
   }
   bkText.value = raw
-  bkTip.value = '已读入 ' + raw.length + ' 个字符，点「恢复这段」写进去'
+  bkTip.value = t('engineFix.bkReadChars', [raw.length])
 }
 
 async function restoreBackup(): Promise<void> {
   const text = String(bkText.value || '').trim()
-  if (!text) { bkTip.value = '先把备份文本粘进上面的框'; return }
+  if (!text) { bkTip.value = t('engineFix.bkPasteFirst'); return }
   const ok = await dlg.value?.ask({
-    en: 'FROM BACKUP',
-    title: '恢复备份？',
-    content: '备份里的猫和聊天记录会盖掉现在的内容。',
-    confirmText: '恢复',
-    cancelText: '取消'
+    en: t('eyebrow.fromBackup'),
+    title: t('engineFix.bkRestoreTitle'),
+    content: t('engineFix.bkRestoreBody'),
+    confirmText: t('engineFix.bkRestoreOk'),
+    cancelText: t('common.cancel')
   })
   if (!ok) return
   const r = restoreFromText(text)
   if (!r.ok) { bkTip.value = r.msg; return }
   saveToPhone(true)
-  bkTip.value = '已恢复 ' + r.count + ' 项，正在重开…'
+  bkTip.value = t('toast.t108', [String(r.count)])
   setTimeout(() => { try { (globalThis as any).location?.reload() } catch { /* 忽略 */ } }, 900)
 }
 
@@ -1130,20 +1136,20 @@ function cloudAcked(): boolean {
 async function confirmCloudUse(onOk: () => void) {
   if (cloudAcked()) { onOk(); return }
   const host = (() => {
-    try { return new URL(cloudBase.value.trim() || 'https://api.openai.com/v1').host } catch { return '该服务商' }
+    try { return new URL(cloudBase.value.trim() || 'https://api.openai.com/v1').host } catch { return t('engineFix.hostFallback') }
   })()
   const abroad = /openai\.com|anthropic|googleapis/.test(host)
   const detail = [
-    '开启后，你的对话文本会发送到 ' + host + ' 处理。',
-    abroad ? '该服务在境外，属于个人信息出境。' : '该服务在境内，由服务商按其隐私政策处理。',
-    '照片、视频、设备标识不会发送。随时可以关掉这个开关停止外发。'
+    t('engineFix.cloudAskL1', [host]),
+    abroad ? t('engineFix.cloudAskAbroad') : t('engineFix.cloudAskDomestic'),
+    t('engineFix.cloudAskL3')
   ].join('\n')
   const ok = await dlg.value?.ask({
-    en: 'CLOUD AI',
-    title: '要开启云端 AI 吗',
+    en: t('eyebrow.cloudAi'),
+    title: t('engineFix.cloudAskTitle'),
     content: detail,
-    confirmText: '同意并开启',
-    cancelText: '先不开'
+    confirmText: t('engineFix.cloudAskOk'),
+    cancelText: t('engineFix.cloudAskCancel')
   })
   if (!ok) return
   try { localStorage.setItem(CLOUD_ACK_KEY, '1') } catch { /* 隐私模式 */ }
@@ -1202,20 +1208,25 @@ const connDetail = ref('')
 const cloudOn = computed(() => engine.value === 'cloud')
 
 const connTitle = computed(() => {
-  if (connState.value === 'testing') return '连接中…'
-  if (connState.value === 'ok') return '连接成功'
-  if (connState.value === 'fail') return '连接失败'
-  return '还没测过'
+  void localeNow.value // 建立语言依赖
+  if (connState.value === 'testing') return t('engineFix.connTesting')
+  if (connState.value === 'ok') return t('engineFix.connOk')
+  if (connState.value === 'fail') return t('engineFix.connFail')
+  return t('engineFix.connIdle')
 })
 const connSub = computed(() => {
+  void localeNow.value // 建立语言依赖
   if (connState.value === 'ok') return connDetail.value
   if (connState.value === 'fail') return connMsg.value
-  if (connState.value === 'testing') return '正在请求 ' + hostOf(cloudBase.value) + ' · 最多等 12 秒'
+  if (connState.value === 'testing') return t('engineFix.connTestingSub', [hostOf(cloudBase.value)])
   return apiKey.value.trim()
-    ? '点右边测一下 ' + hostOf(cloudBase.value)
-    : '先填 Key · 没有 Key 测不了'
+    ? t('engineFix.connIdleSubKey', [hostOf(cloudBase.value)])
+    : t('engineFix.connIdleSubNoKey')
 })
-const connAct = computed(() => (connState.value === 'idle' ? '测一下' : '重测'))
+const connAct = computed(() => {
+  void localeNow.value
+  return connState.value === 'idle' ? t('engineFix.connActIdle') : t('engineFix.connActAgain')
+})
 
 /** 补协议、去尾斜杠：用户常把 https:// 漏掉，或者从文档里带着 / 一起粘进来 */
 function normalizeBase(b: string): string {
@@ -1225,7 +1236,7 @@ function normalizeBase(b: string): string {
   return s
 }
 function hostOf(b: string): string {
-  try { return normalizeBase(b).replace(/^https?:\/\//, '').split('/')[0] || '这个地址' } catch { return '这个地址' }
+  try { return normalizeBase(b).replace(/^https?:\/\//, '').split('/')[0] || t('engineFix.thisAddr') } catch { return t('engineFix.thisAddr') }
 }
 
 let connAbort: AbortController | null = null
@@ -1267,7 +1278,7 @@ async function testCloud() {
   const model = cloudModel.value.trim() || 'gpt-4o-mini'
   if (!key) {
     connState.value = 'fail'
-    connMsg.value = '还没填 Key · 上面点「不会填？看攻略」拿一个'
+    connMsg.value = t('engineFix.connNoKey')
     return
   }
   if (connAbort) { try { connAbort.abort() } catch { /* 忽略 */ } }
@@ -1296,7 +1307,7 @@ async function testCloud() {
       signal: ctrl.signal
     })
     if (resp.status === 401 || resp.status === 403) {
-      done('fail', 'Key 不对或已过期（' + resp.status + '）· 去官网重新复制一次')
+      done('fail', t('engineFix.connKeyBad', [String(resp.status)]))
       return
     }
     if (resp.ok) {
@@ -1306,38 +1317,38 @@ async function testCloud() {
         ids = Array.isArray(d?.data) ? d.data.map((x: any) => String(x?.id || '')) : []
       } catch { /* 有些端点返回空体，也算通 */ }
       if (!ids.length || ids.includes(model)) {
-        done('ok', model + ' 可用')
+        done('ok', t('engineFix.connModelOk', [model]))
         return
       }
       // 名字不在列表里：先当成别名，实测一次再下结论
       const p = await probeChat(base, key, model, ctrl.signal)
-      if (p === 'ok') { done('ok', model + ' 可用'); return }
-      if (p === 'auth') { done('fail', 'Key 不对或没有权限 · 去官网重新复制'); return }
+      if (p === 'ok') { done('ok', t('engineFix.connModelOk', [model])); return }
+      if (p === 'auth') { done('fail', t('engineFix.connKeyNoPerm')); return }
       if (p === 'nomodel') {
-        done('fail', '这个地址没有「' + model + '」· 列表里有 ' + ids.slice(0, 2).join(' / '))
+        done('fail', t('engineFix.connNoSuchModel', [model, ids.slice(0, 2).join(' / ')]))
         return
       }
-      done('fail', '对方返回 HTTP ' + p + ' · 稍后再试')
+      done('fail', t('engineFix.connHttpRetry', [String(p)]))
       return
     }
     if (resp.status === 404 || resp.status === 405) {
       // 不提供 /models 的端点：同样用一次最小对话确认
       const p = await probeChat(base, key, model, ctrl.signal)
-      if (p === 'ok') { done('ok', model + ' 可用'); return }
-      if (p === 'auth') { done('fail', 'Key 不对或没有权限 · 去官网重新复制'); return }
-      if (p === 'nomodel') { done('fail', '没有这个模型「' + model + '」· 检查第三栏'); return }
-      done('fail', '对方返回 HTTP ' + p + ' · 稍后再试')
+      if (p === 'ok') { done('ok', t('engineFix.connModelOk', [model])); return }
+      if (p === 'auth') { done('fail', t('engineFix.connKeyNoPerm')); return }
+      if (p === 'nomodel') { done('fail', t('engineFix.connNoModel', [model])); return }
+      done('fail', t('engineFix.connHttpRetry', [String(p)]))
       return
     }
-    if (resp.status === 429) { done('fail', '被限流了（429）· 等一下再测'); return }
-    if (resp.status >= 500) { done('fail', '对方服务器出错（' + resp.status + '）· 不是你的问题'); return }
-    done('fail', '对方返回 HTTP ' + resp.status + ' · 检查地址与 Key')
+    if (resp.status === 429) { done('fail', t('engineFix.connRateLimited')); return }
+    if (resp.status >= 500) { done('fail', t('engineFix.connServerErr', [String(resp.status)])); return }
+    done('fail', t('engineFix.connHttpCheck', [String(resp.status)]))
   } catch (e: any) {
     clearTimeout(timer)
     const aborted = e && (e.name === 'AbortError' || String(e).indexOf('abort') >= 0)
     done('fail', aborted
-      ? '超时了（12 秒）· 检查网络'
-      : '连不上 ' + hostOf(base) + ' · 地址写错，或该接口不允许网页直连')
+      ? t('engineFix.connTimeout')
+      : t('engineFix.connUnreach', [hostOf(base)]))
   }
 }
 
@@ -1388,27 +1399,29 @@ function openApiGuide() {
  * 只填地址和模型名，不碰 Key——Key 必须用户自己去官网领，
  * 我们不代注册、不代传，也不做任何账号跳转（WebView 里跳外部链接会白屏）。
  */
-const API_PROVIDERS = [
+type ApiProvider = { id: string; name: string; base: string; model: string; site: string }
+// computed：切语言要重算（「通义千问」繁体显示「通義千問」）
+const API_PROVIDERS = computed<ApiProvider[]>(() => [
   { id: 'deepseek', name: 'DeepSeek', base: 'https://api.deepseek.com/v1', model: 'deepseek-chat', site: 'https://platform.deepseek.com' },
-  { id: 'qwen', name: '通义千问', base: 'https://dashscope.aliyuncs.com/compatible-mode/v1', model: 'qwen-plus', site: 'https://bailian.console.aliyun.com' },
+  { id: 'qwen', name: t('engineFix.providerQwen'), base: 'https://dashscope.aliyuncs.com/compatible-mode/v1', model: 'qwen-plus', site: 'https://bailian.console.aliyun.com' },
   { id: 'kimi', name: 'Kimi', base: 'https://api.moonshot.cn/v1', model: 'moonshot-v1-8k', site: 'https://platform.moonshot.cn' },
   { id: 'openai', name: 'OpenAI', base: 'https://api.openai.com/v1', model: 'gpt-4o-mini', site: 'https://platform.openai.com' }
-]
+])
 
-function applyProvider(p: typeof API_PROVIDERS[number]) {
+function applyProvider(p: ApiProvider) {
   cloudBase.value = p.base
   cloudModel.value = p.model
   saveEngineCfg()
-  guideTip.value = '✓ 地址和模型已填好，把 ' + p.name + ' 的 Key 粘进设置页那两栏'
+  guideTip.value = t('engineFix.guideFilled', [p.name])
   showToast(say('toast.t116', [p.name]))
 }
 
 /** 官网只复制不跳：壳里没有系统浏览器接手，location.href 会把页面顶白 */
-async function copyProviderSite(p: typeof API_PROVIDERS[number]) {
+async function copyProviderSite(p: ApiProvider) {
   const ok = await copyText(p.site)
   guideTip.value = ok
-    ? '✓ 官网地址已复制：' + p.site
-    : '复制失败 · 可长按选中：' + p.site
+    ? t('engineFix.guideCopied', [p.site])
+    : t('engineFix.guideCopyFail', [p.site])
   showToast(ok ? say('toast.t032') : say('toast.t025'))
 }
 
@@ -1447,24 +1460,24 @@ const deviceInfo = computed(() => {
   // 用原生真实状态分开表述，别再说一句"已就绪"却配一个"立即加载"按钮。
   const woken = isDeviceWoken()
   const labels: Record<string, string> = {
-    not_downloaded: '未配置', downloading: '准备中', preparing: '准备中',
-    ready: bundled ? '已内置 · 未唤醒' : '已就绪 · 未唤醒',
-    loading: '唤醒中', loaded: woken ? '已唤醒' : '已就绪 · 未唤醒',
-    unsupported: '设备不支持', error: '不可用'
+    not_downloaded: t('engineFix.localNotCfg'), downloading: t('engineFix.localPreparing'), preparing: t('engineFix.localPreparing'),
+    ready: bundled ? t('engineFix.localBundledIdle') : t('engineFix.localReadyIdle'),
+    loading: t('engineFix.localWaking'), loaded: woken ? t('engineFix.localAwake') : t('engineFix.localReadyIdle'),
+    unsupported: t('engineFix.localUnsupported'), error: t('engineFix.localUnavailable')
   }
   let detail = ''
   if (st.state === 'not_downloaded') detail = ''
-  else if (st.state === 'downloading') detail = '请保持 App 在前台'
-  else if (st.state === 'preparing') detail = '内置模型解压到手机，约 10-30 秒，只需一次'
+  else if (st.state === 'downloading') detail = t('engineFix.localKeepFg')
+  else if (st.state === 'preparing') detail = t('engineFix.localUnzip')
   else if (st.state === 'ready') detail = bundled
-    ? '模型已随安装包装好 · 首次对话时唤醒，全程离线'
-    : '已存到手机 · 首次对话时唤醒，全程离线'
-  else if (st.state === 'loading') detail = '正在唤醒到本地推理引擎，首次约 10-30 秒'
+    ? t('engineFix.localBundledDesc')
+    : t('engineFix.localSavedDesc')
+  else if (st.state === 'loading') detail = t('engineFix.localWakingDesc')
   else if (st.state === 'loaded') detail = woken
-    ? '已唤醒，聊天直接离线生成'
-    : '已就绪 · 下次对话时自动唤醒，全程离线'
-  else if (st.state === 'unsupported') detail = st.reason || '设备不满足要求'
-  else if (st.state === 'error') detail = st.error || '端侧模型出错，先用本机台词'
+    ? t('engineFix.localAwakeDesc')
+    : t('engineFix.localReadyDesc')
+  else if (st.state === 'unsupported') detail = st.reason || t('engineFix.localUnsupportedDesc')
+  else if (st.state === 'error') detail = st.error || t('engineFix.modelLocalErr')
   return {
     state: st.state,
     stateLabel: labels[st.state] || st.state,
@@ -1508,9 +1521,9 @@ async function tryLoadDevice() {
 // 「AI 深度对话」(local-device) 已下线：端侧 0.6B 跑不动完整 prompt，
 // 实测只会回「哼。」「然后。」，延迟 1.2-3.3 秒。要更聪明就用云端。
 const ALL_ENGINES = [
-  { id: 'preset', name: '秒回', desc: '台词立刻回 · 模型可选补话 · 离线可用', icon: '⚡', tone: 'amber', recommend: true },
-  { id: 'cloud', name: '云端大模型', desc: '你填的 API · 效果最好 · 费用付给模型厂商', icon: '☁️', tone: 'pink', recommend: false },
-  { id: 'local', name: '开发机小模型 Qwen3', desc: '仅 H5 预览可用 · 连 localhost:8788', icon: '🧠', tone: 'amber', recommend: false }
+  { id: 'preset', name: 'engineFix.engPresetName', desc: 'engineFix.engPresetDesc', icon: '⚡', tone: 'amber', recommend: true },
+  { id: 'cloud', name: 'engineFix.engCloudName', desc: 'engineFix.engCloudDesc', icon: '☁️', tone: 'pink', recommend: false },
+  { id: 'local', name: 'engineFix.engLocalName', desc: 'engineFix.engLocalDesc', icon: '🧠', tone: 'amber', recommend: false }
 ]
 // 默认只露出"本机"；云端/纯预设藏在进阶里，避免用户以为不填 Key 就不能用。
 // 开发机小模型只在 H5 有地址可连，放给真机用户点，点了一定失败。
@@ -1555,7 +1568,8 @@ const engineOpen = ref(false)
 const voiceOpen = ref(false)
 const curEngineName = computed(() => {
   const e = engines.value.find(x => x.id === engine.value)
-  return e ? e.name : '本机台词'
+  void localeNow.value
+  return e ? t(e.name) : t('engineFix.engFallback')
 })
 const engineHint = computed(() => {
   localeNow.value // 建立语言依赖，否则切语言不会重算
@@ -1588,7 +1602,7 @@ async function probeTts() {
 /** 真机上 localhost 不通，要能改成局域网/公网地址 */
 async function editTtsBase() {
   const v = await dlg.value?.prompt({
-    en: 'TTS ENDPOINT',
+    en: t('eyebrow.ttsEndpoint'),
     title: t('settings.t132'),
     value: ttsBaseUrl.value,
     placeholder: 'http://192.168.1.2:8000',
@@ -1690,7 +1704,7 @@ async function leaveKeepBackup() {
 async function leaveWipe() {
   leaveOpen.value = false
   const ok = await dlg.value?.ask({
-    en: 'WIPE',
+    en: t('eyebrow.wipe'),
     title: t('settings.t148'),
     content: t('settings.t149'),
     confirmText: t('settings.t150'),
@@ -1721,12 +1735,12 @@ type SheetData = { kind: SheetKind; en: string; title: string; body: string; lin
 type SheetDef = { en: string; tk: string; bk: string; lks?: string[]; pk: string }
 const SHEETS: Record<SheetKind, SheetDef> = {
   compliance: {
-    en: 'NOTICE', tk: 'settings.t123', bk: 'settings.t124',
+    en: t('eyebrow.notice'), tk: 'settings.t123', bk: 'settings.t124',
     lks: ['settings.t125', 'settings.t126', 'settings.t127', 'settings.t128'],
     pk: 'settings.t129'
   },
   clear: {
-    en: 'RESET', tk: 'settings.t130', bk: 'settings.t122',
+    en: t('eyebrow.reset'), tk: 'settings.t130', bk: 'settings.t122',
     pk: 'settings.t131'
   }
 }
@@ -1797,11 +1811,11 @@ function feedbackBody() {
   const text = fbText.value.trim()
   // 正文里附带收件地址：粘到邮件里不用再回来抄一遍
   return [
-    text || '（在这儿写你想说的）',
+    text || t('engineFix.fbPlaceholder'),
     '',
     '——',
     t('settings.t108', [APP_VERSION]) + (device ? ' · ' + device : ''),
-    '发到：' + SUPPORT_EMAIL
+    t('engineFix.fbTo', [SUPPORT_EMAIL])
   ].join('\n')
 }
 
@@ -2002,7 +2016,9 @@ onShow(() => {
 }
 
 /* ---------- 内容 ---------- */
-.content { flex: 1; min-height: 0; width: 100%; box-sizing: border-box; padding: 0 32rpx 24rpx; }
+/* 底部留出导航栏 + 安全区的高度：原来只有 24rpx，滚到最底最后一行（FEEDBACK 末句、
+   开源许可）被固定 tabBar 盖住。tabBar 约 100rpx，再叠安全区，多留一屏余量确保完整露出。 */
+.content { flex: 1; min-height: 0; width: 100%; box-sizing: border-box; padding: 0 32rpx calc(140rpx + env(safe-area-inset-bottom)); }
 
 /* 吸顶导航：横排胶囊，可横向滚动。背景做成纸上渐变，滚到底下时不会露出卡片 */
 .secnav {
@@ -2013,27 +2029,27 @@ onShow(() => {
   padding: 10rpx 32rpx 12rpx;
   background: linear-gradient(180deg, var(--paper) 74%, rgba(243, 238, 228, .86) 100%);
 }
-/* 右缘渐隐：告诉用户标签还能往右滑，别以为露出的半截是全部。
-   纯装饰 + pointer-events:none，不挡最后一颗标签的点击。 */
+.secnav-scroll { width: 100%; white-space: nowrap; }
+/* 右缘渐隐常驻提示"还能往右滑"，别让被切一半的「反馈」看着像全部。
+   纯装饰、pointer-events:none，不挡最后一颗标签的点击。 */
 .secnav::after {
   content: '';
   position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  width: 72rpx;
+  top: 0; right: 0; bottom: 0;
+  width: 92rpx;
   pointer-events: none;
-  background: linear-gradient(90deg, rgba(243, 238, 228, 0), var(--paper) 88%);
+  background: linear-gradient(90deg, rgba(243, 238, 228, 0), var(--paper) 82%);
 }
-.secnav-scroll { width: 100%; white-space: nowrap; }
-.secnav-inner { display: inline-flex; gap: 12rpx; padding-right: 32rpx; }
+.secnav-inner { display: inline-flex; gap: 8rpx; padding-right: 72rpx; }
 .navchip {
   flex: none;
   /* 原 64rpx(35dp) 点不准。设 46px 而不是 44：
      2rpx 边框 + box-sizing 在 WebView 里实测会把 44 量成 43，留 2px 余量。 */
   height: 46px;
   box-sizing: border-box;
-  padding: 0 24rpx;
+  /* 8 个二级标签在 390 屏放不下：24rpx→16rpx，配合 gap 收窄，
+     让「反馈」尽量露全；真放不下仍可横滑，右缘渐隐已给出提示。 */
+  padding: 0 16rpx;
   border-radius: 999rpx;
   display: flex;
   align-items: center;

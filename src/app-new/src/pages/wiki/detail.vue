@@ -50,7 +50,7 @@
         </view>
         <view class="flags-head">
           <text class="flags-title">{{$t('wikiDetail.t06')}}</text>
-          <text class="flags-en">RED FLAGS</text>
+          <text class="flags-en">{{ $t('eyebrow.redFlags') }}</text>
         </view>
         <view v-for="(f, i) in entry.red_flags" :key="i" class="flag">
           <text class="flag-dot"></text>

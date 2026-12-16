@@ -22,7 +22,7 @@ export type TodoExtraction = {
 /* ==================== 中文数字 / 星期 ==================== */
 
 const CN_DIGITS: Record<string, number> = {
-  '零': 0, '〇': 0, '一': 1, '二': 2, '两': 2, '三': 3, '四': 4,
+  '零': 0, '〇': 0, '一': 1, '二': 2, '两': 2, '兩': 2, '三': 3, '四': 4,
   '五': 5, '六': 6, '七': 7, '八': 8, '九': 9
 };
 
@@ -38,9 +38,9 @@ function parseCNNum(s: string): number | null {
   }
   if (CN_DIGITS[s] != null) return CN_DIGITS[s];
   if (s === '十') return 10;
-  let m = /^十([零一二三四五六七八九])$/.exec(s);
+  let m = /^十([零一二三四五六七八九兩两])$/.exec(s);
   if (m) return 10 + CN_DIGITS[m[1]];
-  m = /^([二三四五六七八九])十([零一二三四五六七八九])?$/.exec(s);
+  m = /^([二兩两三四五六七八九])十([零一二三四五六七八九兩两])?$/.exec(s);
   if (m) return CN_DIGITS[m[1]] * 10 + (m[2] ? CN_DIGITS[m[2]] : 0);
   return null;
 }
@@ -77,35 +77,35 @@ function matchDatePart(text: string, now: Date): DateHit | null {
     return { date: d, text: m[0], index: m.index };
   };
 
-  // 1) 大后天 / 后天 / 明天 / 今天
-  let hit = pick(/(大后天|后天|明天|今天)/, (m) => {
-    const map: Record<string, number> = { '今天': 0, '明天': 1, '后天': 2, '大后天': 3 };
+  // 1) 大后天 / 后天 / 明天 / 今天（繁体 後天/大後天 同义）
+  let hit = pick(/(大[后後]天|[后後]天|明天|今天)/, (m) => {
+    const map: Record<string, number> = { '今天': 0, '明天': 1, '后天': 2, '後天': 2, '大后天': 3, '大後天': 3 };
     return addDays(map[m[0]]);
   });
   if (hit) return hit;
 
   // 2) 周末 / 周未 → 本周六（方案 2B.5；时刻由时间补丁补 09:00）
-  hit = pick(/周末|周未/, () => weekDay(6, 0));
+  hit = pick(/[周週]末|[周週]未/, () => weekDay(6, 0));
   if (hit) return hit;
 
   // 3) 下下周X / 下周X / 这周X / 本周X
-  hit = pick(/(下下周|下周|这周|本周|这|本)周?([一二三四五六日天])/, (m) => {
-    const offset = m[1] === '下下周' ? 2 : m[1] === '下周' ? 1 : 0;
+  hit = pick(/(下下[周週]|下[周週]|这周|這[周週]|本周|本[周週]|这|這|本)[周週]?([一二三四五六日天])/, (m) => {
+    const offset = /下下/.test(m[1]) ? 2 : /^下/.test(m[1]) ? 1 : 0;
     return weekDay(WEEKDAY[m[2]], offset);
   });
   if (hit) return hit;
 
-  // 4) 单独“周X” → 最近的未来周X
-  hit = pick(/周([一二三四五六日天])/, (m) => weekDay(WEEKDAY[m[1]], 0));
+  // 4) 单独“周X / 週X” → 最近的未来周X
+  hit = pick(/[周週]([一二三四五六日天])/, (m) => weekDay(WEEKDAY[m[1]], 0));
   if (hit) return hit;
 
-  // 5) X天后 / X周后
-  hit = pick(/(\d+|[零一二三四五六七八九十两]{1,3})天后/, (m) => {
+  // 5) X天后 / X天後 / X周后 / X週後
+  hit = pick(/(\d+|[零一二三四五六七八九十两兩]{1,3})天[后後]/, (m) => {
     const n = parseCNNum(m[1]);
     return n == null ? null : addDays(n);
   });
   if (hit) return hit;
-  hit = pick(/(\d+|[零一二三四五六七八九十两]{1,3})周后/, (m) => {
+  hit = pick(/(\d+|[零一二三四五六七八九十两兩]{1,3})[周週][后後]/, (m) => {
     const n = parseCNNum(m[1]);
     return n == null ? null : addDays(n * 7);
   });
@@ -193,18 +193,18 @@ function matchTimePart(text: string): TimeHit | null {
  */
 function matchRelativeOffset(text: string, now: Date): { date: Date; text: string } | null {
   const cn: Record<string, number> = {
-    '零': 0, '一': 1, '两': 2, '二': 2, '三': 3, '四': 4, '五': 5,
+    '零': 0, '一': 1, '两': 2, '兩': 2, '二': 2, '三': 3, '四': 4, '五': 5,
     '六': 6, '七': 7, '八': 8, '九': 9, '十': 10, '半': 0.5,
   }
   const num = (raw: string): number => {
     if (!raw) return 0
     if (/^\d+(\.\d+)?$/.test(raw)) return Number(raw)
-    if (raw === '半个' || raw === '半') return 0.5
+    if (raw === '半个' || raw === '半個' || raw === '半') return 0.5
     if (raw.indexOf('十') === 0) {
       const tail = raw.slice(1)
       return 10 + (tail ? (cn[tail] ?? 0) : 0)
     }
-    if (raw.indexOf('十') === 10 || /^[一二两三四五六七八九]十/.test(raw)) {
+    if (raw.indexOf('十') === 10 || /^[一二两兩三四五六七八九]十/.test(raw)) {
       const head = cn[raw[0]] ?? 1
       const tail = raw.slice(2)
       return head * 10 + (tail ? (cn[tail] ?? 0) : 0)
@@ -213,21 +213,21 @@ function matchRelativeOffset(text: string, now: Date): { date: Date; text: strin
   }
 
   // 分钟：两分钟后 / 半小时后 / 30 分钟以后
-  const mMin = /(半个?|[0-9]+|[零一两二三四五六七八九十]+)\s*分钟?(?:以)?后/.exec(text)
+  const mMin = /(半个?|半個?|[0-9]+|[零一两二兩三四五六七八九十]+)\s*分钟?(?:以)?[后後]/.exec(text)
   if (mMin) {
     const n = num(mMin[1])
     if (Number.isFinite(n) && n > 0) return { date: new Date(now.getTime() + n * 60000), text: mMin[0] }
   }
 
   // 小时：一小时后 / 1.5 小时后 / 两个钟头后
-  const mHour = /(半个?|[0-9]+(?:\.[0-9]+)?|[零一两二三四五六七八九十]+)\s*(?:个)?\s*(?:小时|钟头)(?:以)?后/.exec(text)
+  const mHour = /(半个?|半個?|[0-9]+(?:\.[0-9]+)?|[零一两二兩三四五六七八九十]+)\s*(?:个|個)?\s*(?:小时|小時|钟头|鐘頭)(?:以)?[后後]/.exec(text)
   if (mHour) {
     const n = num(mHour[1])
     if (Number.isFinite(n) && n > 0) return { date: new Date(now.getTime() + n * 3600000), text: mHour[0] }
   }
 
-  // 天：三天后（"明天"等走日期分支，不在这里）
-  const mDay = /([0-9]+|[零一两二三四五六七八九十]+)\s*天(?:以)?后/.exec(text)
+  // 天：三天后 / 3天後（"明天"等走日期分支，不在这里）
+  const mDay = /([0-9]+|[零一两二兩三四五六七八九十]+)\s*天(?:以)?[后後]/.exec(text)
   if (mDay) {
     const n = num(mDay[1])
     if (Number.isFinite(n) && n > 0) return { date: new Date(now.getTime() + n * 86400000), text: mDay[0] }

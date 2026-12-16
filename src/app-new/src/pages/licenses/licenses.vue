@@ -2,7 +2,7 @@
   <view class="page">
     <scroll-view scroll-y class="content">
       <view class="doc-head">
-        <text class="doc-en">OPEN SOURCE</text>
+        <text class="doc-en">{{ $t('eyebrow.openSource') }}</text>
         <text class="doc-title">{{$t('licenses.t01')}}</text>
         <text class="doc-meta">{{$t('licenses.t02')}}</text>
       </view>

@@ -357,6 +357,10 @@ function draftHasContent(): boolean {
 }
 
 function clearDraft() {
+  // 先把还在排队的那次自动存草稿取消掉：只删 key 不撤定时器的话，
+  // 保存后 800ms 它又把刚存完的这张单写回草稿，下次打开新表单又被恢复出来
+  // （真机实测：已保存的草稿清不掉，还弹「别的猫还有草稿」挡住录入）。
+  if (draftTimer) { clearTimeout(draftTimer); draftTimer = null }
   try { uni.removeStorageSync(draftKey()) } catch { /* 隐私模式 */ }
 }
 
@@ -832,8 +836,9 @@ watch([rawText, clinic, doctor, visitDate, items],
 /**
  * 「写一句就有提醒」：用户只打了原文、没点拆条，保存时自动拆一次。
  *
- * 高置信度（字段齐、没被拦截）直接 `confirmed=true` 并排提醒；
- * 低置信度仍留「待核对」——不能为了自动而让没核实的内容进医疗记录。
+ * 只负责把原文拆成条目填进表单；**一律不替用户勾「已核对」**。
+ * 原来高置信度自动 confirmed=true + confirmedAt，卡片直接写「你已核对」，
+ * 真机测试两次报 major（自动拆条保存后跳过核对步骤）。核对这个动作只能由用户做。
  */
 function autoFillFromRaw(): number {
   const raw = rawText.value.trim()
@@ -843,14 +848,13 @@ function autoFillFromRaw(): number {
   try { found = extractPrescriptionText(raw) } catch { return 0 }
   if (!found.length) return 0
   items.value = found.map(f => {
-    /* 能不能自动排，看的是**时间信息**，不是药名写得多准：
-       - 频次高置信（bid/一天两次…）+ 有药名 → 自动排提醒
-       - 药名是"猜的"时只标在 low 里让用户改显示，不因此剥夺提醒
-       - 被硬拦的值（频次>4次、天数额度）仍留待核对，不猜 */
-    const blocked = !!f.blockedReason
-    const okTime = f.freq.confidence === 'high' && !!f.freq.value
-    const hasDrug = !!f.drug.value
-    const auto = !blocked && (f.kind !== 'medicine' || (okTime && hasDrug))
+    // 缺哪格就挂哪格的琥珀提示，和点「自动拆条」走同一套口径
+    const low: string[] = []
+    if (f.kind === 'medicine') {
+      if (f.drug.confidence !== 'high') low.push('drug')
+      if (!f.dose.value) low.push('dose')
+      if (!f.freq.value) low.push('freq')
+    }
     return {
       key: 'i_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
       kind: f.kind,
@@ -861,21 +865,12 @@ function autoFillFromRaw(): number {
       daysText: f.days.value ? String(f.days.value) : '',
       dateText: f.dueAt.value ? ymd(f.dueAt.value) : '',
       timeText: f.dueAt.value ? hm(f.dueAt.value) : '',
-      confirmed: auto,
-      // 自动确认才记来源：手动核对/手填的条目没有"凭什么"，不该冒充自动
-      autoFrom: auto
-        ? (f.kind === 'medicine'
-            ? freqSource(f.freq.raw, f.freq.value)
-            : (f.dueAt.raw || ''))
-        : undefined,
-      // 观察/饮食/禁忌不是"药名猜的"，不该挂琥珀提醒
-      low: f.kind === 'medicine'
-        ? (f.drug.confidence === 'high' ? (auto ? [] : ['freq']) : ['drug'])
-        : [],
+      confirmed: false,
+      low,
       watchItems: f.watchItems
     }
   })
-  return items.value.filter(it => it.confirmed).length
+  return 0
 }
 
 async function save() {
@@ -1249,11 +1244,23 @@ onLoad(async (q: any) => {
 .confirm-row text { font: 400 max(23rpx, 11px)/1.3 var(--sans); color: var(--muted); }
 .confirm-row.done { border-style: solid; border-color: rgba(169,80,47,.4); background: rgba(169,80,47,.06); }
 .confirm-row.done text { color: var(--rust-deep); }
-.ck { width: 28rpx; height: 28rpx; border-radius: 6rpx; border: 2rpx solid rgba(33,30,26,.3); flex: none; }
+/* 视觉 28rpx 不动，触控热区用伪元素撑到 48×48px（无障碍实测「确认这条」只有 20×21dp）。
+   必须 position:relative 让伪元素落在自身上；伪元素属于宿主，点它同样触发 @tap.stop。
+   两处 .ck（折叠行 + 逐条确认行）共用这条规则。 */
+.ck { width: 28rpx; height: 28rpx; border-radius: 6rpx; border: 2rpx solid rgba(33,30,26,.3); flex: none; position: relative; }
+.ck::before {
+  content: '';
+  position: absolute;
+  left: 50%; top: 50%;
+  width: 48px; height: 48px;
+  transform: translate(-50%, -50%);
+}
 .confirm-row.done .ck { background: var(--rust); border-color: var(--rust); }
 .add-item { display: flex; align-items: center; justify-content: center; min-height: 88rpx; padding: 8rpx 0 4rpx; text-align: center; font: 500 max(25rpx, 11px)/1 var(--sans); color: var(--rust-deep); }
 .bottom-note { padding: 8rpx 12rpx 20rpx; font: 400 max(22rpx, 10px)/1.55 var(--sans); color: var(--faint); }
-.pad { height: 40rpx; }
+/* 表单末尾留白：底部「保存修改」吸底条会盖住最后几行（展开条目/键盘弹起时更明显），
+   把滚动余量加到 ~120rpx，保证「开始·补记」这类末行能完整滚到吸底条上方。 */
+.pad { height: calc(120rpx + env(safe-area-inset-bottom)); }
 .dock { flex: none; padding: 14rpx 28rpx 24rpx; background: rgba(243,238,228,.96); border-top: 2rpx solid var(--line); }
 .dock-btn {
   min-height: 96rpx; border-radius: 999rpx; display: flex; align-items: center; justify-content: center;

@@ -2,7 +2,8 @@
   <view class="page">
     <scroll-view scroll-y class="content">
       <view class="doc-head">
-        <text class="doc-en" aria-hidden="true">{{ doc.en }}</text>
+        <!-- 眉标走 eyebrow：简体保留设计感英文，繁体显示中文 -->
+        <text class="doc-en" aria-hidden="true">{{ $t(kind === 'terms' ? 'eyebrow.termsOfService' : 'eyebrow.privacyPolicy') }}</text>
         <text class="doc-title" role="heading" aria-level="1">{{ doc.title }}</text>
         <text class="doc-meta">{{ $t('legal.t01', [doc.version, doc.effective]) }}</text>
       </view>

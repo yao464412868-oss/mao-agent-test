@@ -89,7 +89,7 @@
     <view v-if="medMenuOpen" class="sheet-mask bottom" @tap="medMenuOpen = false">
       <view class="sheet sheet-bottom glass" :class="{ dragging: medMenuDrag.dragging }" :style="medMenuDrag.style" @tap.stop>
         <view class="grab" @touchstart="medMenuDrag.start" @touchmove.stop="medMenuDrag.move" @touchend="medMenuDrag.end" @touchcancel="medMenuDrag.end"></view>
-        <text class="sheet-en">SEND TO VET</text>
+        <text class="sheet-en">{{ $t('eyebrow.sendToVet') }}</text>
         <text class="sheet-title">{{$t('profile.t03')}}</text>
         <!-- 复诊间隔常常不是 7 天。医生想看的是「上次开药到现在」 -->
         <view class="range-row">
@@ -133,7 +133,7 @@
     <view v-if="momentMenuIndex >= 0" class="sheet-mask bottom" @tap="closeMomentMenu">
       <view class="sheet sheet-bottom" :class="{ dragging: momentMenuDrag.dragging }" :style="momentMenuDrag.style" @tap.stop>
         <view class="grab" @touchstart="momentMenuDrag.start" @touchmove.stop="momentMenuDrag.move" @touchend="momentMenuDrag.end" @touchcancel="momentMenuDrag.end"></view>
-        <text class="sheet-en">THIS PHOTO</text>
+        <text class="sheet-en">{{ $t('eyebrow.thisPhoto') }}</text>
         <text class="sheet-title">{{$t('profile.t11')}}</text>
         <view class="menu-list">
           <view class="menu-row" @tap="menuMomentSave"><text>{{$t('profile.t12')}}</text><text class="menu-arrow">›</text></view>
@@ -149,7 +149,7 @@
     <view v-if="catMenuOpen" class="sheet-mask bottom" @tap="catMenuOpen = false">
       <view class="sheet sheet-bottom" :class="{ dragging: catMenuDrag.dragging }" :style="catMenuDrag.style" @tap.stop>
         <view class="grab" @touchstart="catMenuDrag.start" @touchmove.stop="catMenuDrag.move" @touchend="catMenuDrag.end" @touchcancel="catMenuDrag.end"></view>
-        <text class="sheet-en">MANAGE</text>
+        <text class="sheet-en">{{ $t('eyebrow.manage') }}</text>
         <text class="sheet-title">{{ catMenuCat ? catMenuCat.name : '' }}</text>
         <view class="menu-list">
           <view class="menu-row" @tap="menuRename"><text>{{$t('profile.t14')}}</text><text class="menu-arrow">›</text></view>
@@ -166,7 +166,7 @@
     <view v-if="renamingCat" class="sheet-mask bottom" @tap="renamingCat = null">
       <view class="sheet sheet-bottom" :class="{ dragging: renameDrag.dragging }" :style="renameDrag.style" @tap.stop>
         <view class="grab" @touchstart="renameDrag.start" @touchmove.stop="renameDrag.move" @touchend="renameDrag.end" @touchcancel="renameDrag.end"></view>
-        <text class="sheet-en">RENAME</text>
+        <text class="sheet-en">{{ $t('eyebrow.rename') }}</text>
         <text class="sheet-title">{{$t('profile.t17')}}</text>
         <text class="sheet-sub">{{$t('profile.t18')}}</text>
         <input
@@ -196,7 +196,7 @@
         <view class="age-stage">
           <!-- ① 分叉入口 -->
           <view v-if="ageStep === 'menu'" key="menu" class="age-page">
-            <text class="sheet-en">AGE</text>
+            <text class="sheet-en">{{ $t('eyebrow.age') }}</text>
             <text class="sheet-title">{{ $t('age.title') }}</text>
             <text class="sheet-sub">{{ $t('age.sub') }}</text>
             <view class="age-choice" @tap="ageStep = 'birth'" role="button">
@@ -228,7 +228,7 @@
 
           <!-- ② 精确生日：分格数字输入 -->
           <view v-else-if="ageStep === 'birth'" key="birth" class="age-page">
-            <text class="sheet-en">BIRTHDAY</text>
+            <text class="sheet-en">{{ $t('eyebrow.birthday') }}</text>
             <text class="sheet-title">{{ $t('age.exact') }}</text>
             <!-- 顺序按中文习惯：年 → 月 → 日。先填年能框定范围，
                  月日留空也可以，精度会如实降级标注。 -->
@@ -252,7 +252,7 @@
 
           <!-- ③ 估算年龄：岁 + 月 + 来源 -->
           <view v-else-if="ageStep === 'estimate'" key="estimate" class="age-page">
-            <text class="sheet-en">ESTIMATE</text>
+            <text class="sheet-en">{{ $t('eyebrow.estimate') }}</text>
             <text class="sheet-title">{{ $t('age.estimated') }}</text>
             <view class="est-boxes">
               <input v-model.number="estY" class="est-box" type="number" maxlength="2" inputmode="numeric"
@@ -277,7 +277,7 @@
 
           <!-- ④ 不确定：先看体征估，估不出来再直接选阶段 -->
           <view v-else key="stage" class="age-page">
-            <text class="sheet-en">GUESS</text>
+            <text class="sheet-en">{{ $t('eyebrow.guess') }}</text>
             <text class="sheet-title">{{ $t('age.guess') }}</text>
             <text class="sheet-sub">{{ $t('age.guessLook') }}</text>
 
@@ -348,7 +348,7 @@
     <view v-if="leavingCat" class="sheet-mask bottom" @tap="leavingCat = null">
       <view class="sheet sheet-bottom" @tap.stop>
         <view class="grab"></view>
-        <text class="sheet-en">GOODBYE</text>
+        <text class="sheet-en">{{ $t('eyebrow.goodbye') }}</text>
         <text class="sheet-title">{{ $t('profileIn.t101', [leavingCat.name]) }}</text>
         <text class="leave-body">{{$t('profile.t21')}}</text>
         <text class="leave-body dim">{{$t('profile.t22')}}</text>
@@ -392,7 +392,7 @@
       <view class="card glass">
         <view class="section-head-inner">
           <view>
-            <text class="section-en">RELATION</text>
+            <text class="section-en">{{ $t('eyebrow.relation') }}</text>
             <text class="card-title">{{$t('profile.t25')}}</text>
           </view>
           <text class="card-rule">01</text>
@@ -434,7 +434,7 @@
         </view>
         <view class="name-row">
           <text class="label">{{$t('profile.t29')}}</text>
-          <input v-model="petName" class="input" :placeholder="$t('profile.t57')" @blur="persistPetName" />
+          <input v-model="petName" class="input" :placeholder="$t('profile.t57')" maxlength="24" confirm-type="done" @blur="persistPetName" @confirm="persistPetName" />
         </view>
         <view class="name-row address-row">
           <text class="label">{{$t('profile.t30')}}</text>
@@ -447,7 +447,7 @@
       <view class="card glass">
         <view class="section-head-inner">
           <view>
-            <text class="section-en">BABY · PROFILE</text>
+            <text class="section-en">{{ $t('eyebrow.babyProfile') }}</text>
             <text class="card-title">{{$t('profile.t32')}}</text>
           </view>
           <text class="card-rule">{{$t('profile.t33')}}</text>
@@ -692,7 +692,7 @@
       <view class="card glass">
         <view class="section-head-inner">
           <view>
-            <text class="section-en">MEMORY</text>
+            <text class="section-en">{{ $t('eyebrow.memory') }}</text>
             <text class="card-title">{{$t('profile.t28')}}</text>
           </view>
           <text class="card-rule">{{ petNo }}</text>
@@ -739,7 +739,7 @@
       <view class="card glass">
         <view class="section-head-inner">
           <view>
-            <text class="section-en">MOMENTS</text>
+            <text class="section-en">{{ $t('eyebrow.moments') }}</text>
             <text class="card-title">{{$t('profile.t48')}}</text>
           </view>
           <view class="rem-head-right">
@@ -798,7 +798,7 @@
       <view class="card glass">
         <view class="section-head-inner">
           <view>
-            <text class="section-en">COST</text>
+            <text class="section-en">{{ $t('eyebrow.cost') }}</text>
             <text class="card-title">{{ $t('expense.segmentName') }}</text>
           </view>
           <view class="cost-acts">
@@ -941,7 +941,7 @@
       <view class="card glass calendar-card">
         <view class="section-head-inner">
           <view>
-            <text class="section-en">CHECK-IN</text>
+            <text class="section-en">{{ $t('eyebrow.checkin') }}</text>
             <text class="card-title">{{$t('profile.t40')}}</text>
           </view>
           <text class="card-rule">{{ $t('profileIn.t102', [monthChecked]) }}</text>
@@ -967,7 +967,7 @@
       <view v-if="weekRows.length" class="card glass med-week" @longpress="openMedMenu">
         <view class="section-head-inner">
           <view>
-            <text class="section-en">MEDS · THIS WEEK</text>
+            <text class="section-en">{{ $t('eyebrow.medsThisWeek') }}</text>
             <text class="card-title">{{$t('profile.t41')}}</text>
           </view>
           <text class="card-rule">{{ $t('profileIn.t103', [weekTotal.given, weekTotal.target]) }}</text>
@@ -1076,7 +1076,7 @@
         <view class="day-x" @tap="dayDetail = null" role="button" :aria-label="$t('common.close')">
           <text>×</text>
         </view>
-        <text class="day-en">COST</text>
+        <text class="day-en">{{ $t('eyebrow.cost') }}</text>
         <text class="day-title">{{ dayTitle(dayDetail.key) }}</text>
         <text class="day-sum">{{ fmtMoney(dayDetail.cents) }} · {{ dayDetail.count }}{{ $t('expense.nItems') }}</text>
         <scroll-view scroll-y class="day-list">
@@ -1360,7 +1360,7 @@ function doLeave() {
 
 async function doPurge(c: Pet) {
   const ok = await dlg.value?.ask({
-    en: 'DELETE',
+    en: t('eyebrow.delete'),
     title: t('profile.t98'),
     content: t('profile.t99', [c.name]),
     confirmText: t('profile.t100'),
@@ -1387,6 +1387,9 @@ function reloadForCurrentPet() {
   // 账目的 computed 依赖 expRev，不 ++ 就会继续显示上一只猫的总额与列表。
   expRev.value++
   nowRev.value++
+  // 服药周报原来没挂任何 tick：切猫后 weekRows 走缓存，仍显示上一只猫的药
+  // （多猫实测：Mimi 名下出现汤圆的 Amoxicil）。
+  medRev.value++
   const idx = cats.value.findIndex(x => x.id === currentPetId.value)
   if (idx >= 0) catCardIndex.value = idx
   petName.value = readPetName()
@@ -1440,16 +1443,16 @@ const memories = ref<MemoryFact[]>(loadList(pk('cat_memories_v1'), DEFAULT_MEMOR
    分两处展示只会让人疑惑哪一边才是准的。 */
 type SegKey = 'relation' | 'memory' | 'checkin' | 'moment' | 'cost'
 const SEGMENTS: { key: SegKey; en: string; lk: string }[] = [
-  { key: 'relation', en: 'RELATION', lk: 'profile.t71' },
+  { key: 'relation', en: t('eyebrow.relation'), lk: 'profile.t71' },
   // 「记忆」→「它记得」：底部 tab 那页叫「日程」（未来要做的事），
   // 这一页是过去发生的事。两个词原来都像"记录本"，用户分不清哪是哪。
-  { key: 'memory', en: 'MEMORY', lk: 'profile.t72' },
+  { key: 'memory', en: t('eyebrow.memory'), lk: 'profile.t72' },
   // 顺序调整（2026-12-09）：瞬间提到打卡前面。
   // 打卡是低频被动行为（想起来才点），瞬间是主动回忆，优先级更高。
-  { key: 'moment', en: 'MOMENTS', lk: 'profile.t73' },
+  { key: 'moment', en: t('eyebrow.moments'), lk: 'profile.t73' },
   // 账单：主动记录的实际花销，排在「打卡」这个"要求每天做但无关紧要"的项前面
-  { key: 'cost', en: 'COST', lk: 'expense.segmentName' },
-  { key: 'checkin', en: 'CHECK-IN', lk: 'profile.t90' }
+  { key: 'cost', en: t('eyebrow.cost'), lk: 'expense.segmentName' },
+  { key: 'checkin', en: t('eyebrow.checkin'), lk: 'profile.t90' }
 ]
 const segIndex = ref(0)
 /** 刚记完账的那一天：月历高亮一下，让用户的眼睛直接落到结果上 */
@@ -2187,6 +2190,9 @@ const temperOpts: { value: Temper; lk: string }[] = [
   { value: 'independent', lk: 'profile.t85' }, { value: 'active', lk: 'profile.t86' }
 ]
 const catProfile = ref<CatProfile>(loadCatProfile())
+/** 「宝贝档案」展开态。模板里一直在切这个开关，但脚本从来没声明过它，
+    所以点「改一下」/摘要行永远没反应（真机实测 major）。 */
+const profileOpen = ref(false)
 /** 基本信息默认收起：一年改一次的东西，不该占首屏 */
 /**
  * 正在用药（只读）。
@@ -3036,7 +3042,7 @@ async function saveMomentQuick(m: any) {
 
 async function askRemoveMoment(m: any) {
   const ok = await dlg.value?.ask({
-    en: 'THIS PHOTO',
+    en: t('eyebrow.thisPhoto'),
     title: '删掉这张？',
     content: '照片只存在这台手机上，删了就找不回来了。',
     confirmText: '删掉',
@@ -3104,15 +3110,24 @@ const dlg = ref<InstanceType<typeof AppDialog> | null>(null)
 const { text: toastText, show: showToast } = useToast(2000)
 
 function persistPetName() {
-  const n = petName.value.trim().slice(0, 12) || '汤圆'
+  // 按字符截：8 个 emoji 原来被 slice(0,12) 切成 6 个
+  const n = Array.from(petName.value.trim()).slice(0, 12).join('')
+  if (!n) { petName.value = readPetName(); return }
   petName.value = n
   writePetName(n)
+  // 索引里的 name 是 readPetName 的第一优先级；不写索引的话，
+  // 离开切回来 onShow → readPetName 又读回旧名，看起来就是「改名不保存」（实测 major）。
+  try {
+    const id = currentPetId.value || activePetId()
+    if (id) renamePet(id, n)
+  } catch { /* 索引改名失败不挡本地存储 */ }
+  cats.value = listPets()
   syncLegacyName()
 }
 
 /** 它怎么称呼你：自定义称谓，存 cat_address_v1，对话页生成台词时会带上 */
 function persistAddressName() {
-  const n = addressName.value.trim().slice(0, 8) || '铲屎的'
+  const n = Array.from(addressName.value.trim()).slice(0, 8).join('') || t('engineFix.defaultAddressName')
   addressName.value = n
   writeAddressName(n)
 }
@@ -3405,7 +3420,8 @@ onShow(() => {
   height: 100%;
   width: 100%;
   box-sizing: border-box;
-  padding: 8rpx 32rpx 24rpx;
+  /* 底部给固定 tabBar 留安全区：原来只有 24rpx，档案各段滚到底最后一行被导航栏切掉。 */
+  padding: 8rpx 32rpx calc(140rpx + env(safe-area-inset-bottom));
 }
 .card {
   position: relative;
@@ -3514,12 +3530,13 @@ onShow(() => {
   font: 600 32rpx/1 var(--sans);
   box-shadow: 0 6rpx 16rpx rgba(120, 60, 34, .32), 0 0 0 4rpx var(--paper);
 }
-/* 图形 60rpx，热区撑到 88rpx（44pt），往外扩不占布局 */
+/* 图形 60rpx 不变，热区撑到 96rpx（48dp）满足 Material 下限，往外扩不占布局。
+   原来 88rpx=44pt，无障碍实测「换个头像」仍报 30×31dp，抬到 48px 才达标。 */
 .avatar-edit::after {
   content: '';
   position: absolute;
   left: 50%; top: 50%;
-  width: 88rpx; height: 88rpx;
+  width: 96rpx; height: 96rpx;
   transform: translate(-50%, -50%);
 }
 .avatar-no {

@@ -107,13 +107,8 @@ public class MainActivity extends Activity {
         }
 
         // 打开 WebView 远程调试：adb forward 之后可用 CDP 精确定位元素，
-        // 免去"按截图猜坐标"点到隔壁 tab。仅调试用，正式包应关掉。
-        if (Build.VERSION.SDK_INT >= 19) {
-            WebView.setWebContentsDebuggingEnabled(true);
-        }
-
-        // 打开 WebView 远程调试：adb forward 之后可用 CDP 精确定位元素，
-        // 免去"按截图猜坐标"点到隔壁 tab。仅调试用，正式包应关掉。
+        // 免去"按截图猜坐标"点到隔壁 tab。
+        // TODO 上架前关掉：正式包开着等于任何人插 USB 都能读 App 数据。
         if (Build.VERSION.SDK_INT >= 19) {
             WebView.setWebContentsDebuggingEnabled(true);
         }

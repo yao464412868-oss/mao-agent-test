@@ -1,45 +1,53 @@
 <template>
+  <!-- 整体改成纵向 flex：上方「可滚区」+ 下方「吸底操作区」两段。
+       200% 字号时正文变高，滚动区自己滚；按钮独立成 flex:none 的一段永远贴底可见。
+       绝不把可滚内容放进 align-items:center 的 flex 容器——内容一超高，
+       顶部标题就被顶到视口外裁掉、底部按钮掉出屏幕，且无法滚动（真机踩过）。 -->
   <view class="gate">
-    <view class="gate-inner">
-      <text class="gate-en">BEFORE YOU START</text>
-      <text class="gate-title">{{$t('consent.t01')}}</text>
+    <scroll-view scroll-y class="gate-scroll">
+      <view class="gate-inner">
+        <text class="gate-en">{{ $t('eyebrow.beforeYouStart') }}</text>
+        <text class="gate-title">{{$t('consent.t01')}}</text>
 
-      <view class="pt">
-        <text class="pt-n">1</text>
-        <view class="pt-b">
-          <text class="pt-h">{{$t('consent.t02')}}</text>
-          <text class="pt-p">{{$t('consent.t03')}}</text>
+        <view class="pt">
+          <text class="pt-n">1</text>
+          <view class="pt-b">
+            <text class="pt-h">{{$t('consent.t02')}}</text>
+            <text class="pt-p">{{$t('consent.t03')}}</text>
+          </view>
+        </view>
+
+        <view class="pt">
+          <text class="pt-n">2</text>
+          <view class="pt-b">
+            <text class="pt-h">{{$t('consent.t04')}}</text>
+            <text class="pt-p">{{$t('consent.t05')}}</text>
+          </view>
+        </view>
+
+        <view class="pt">
+          <text class="pt-n">3</text>
+          <view class="pt-b">
+            <text class="pt-h">{{$t('consent.t06')}}</text>
+            <text class="pt-p">{{$t('consent.t07')}}</text>
+          </view>
+        </view>
+
+        <view class="docs">
+          <text role="button" class="doc-link" @tap="openDoc('privacy')">{{$t('consent.t08')}}</text>
+          <text class="doc-dot">·</text>
+          <text role="button" class="doc-link" @tap="openDoc('terms')">{{$t('consent.t09')}}</text>
+        </view>
+
+        <!-- 拒绝之后不能只是"没反应"：要说明后果，并保留再次同意的入口 -->
+        <view v-if="refused" class="refused">
+          <text class="refused-t">{{$t('consent.t10')}}</text>
+          <text class="refused-p">{{$t('consent.t11')}}</text>
         </view>
       </view>
+    </scroll-view>
 
-      <view class="pt">
-        <text class="pt-n">2</text>
-        <view class="pt-b">
-          <text class="pt-h">{{$t('consent.t04')}}</text>
-          <text class="pt-p">{{$t('consent.t05')}}</text>
-        </view>
-      </view>
-
-      <view class="pt">
-        <text class="pt-n">3</text>
-        <view class="pt-b">
-          <text class="pt-h">{{$t('consent.t06')}}</text>
-          <text class="pt-p">{{$t('consent.t07')}}</text>
-        </view>
-      </view>
-
-      <view class="docs">
-        <text role="button" class="doc-link" @tap="openDoc('privacy')">{{$t('consent.t08')}}</text>
-        <text class="doc-dot">·</text>
-        <text role="button" class="doc-link" @tap="openDoc('terms')">{{$t('consent.t09')}}</text>
-      </view>
-
-      <!-- 拒绝之后不能只是"没反应"：要说明后果，并保留再次同意的入口 -->
-      <view v-if="refused" class="refused">
-        <text class="refused-t">{{$t('consent.t10')}}</text>
-        <text class="refused-p">{{$t('consent.t11')}}</text>
-      </view>
-
+    <view class="gate-acts">
       <view class="acts">
         <view v-if="!refused" class="btn ghost" @tap="refused = true"><text>{{$t('consent.t12')}}</text></view>
         <view class="btn primary" @tap="$emit('agree')"><text>{{$t('consent.t13')}}</text></view>
@@ -76,16 +84,26 @@ function openDoc(type: 'privacy' | 'terms') {
   top: 0; left: 0; right: 0; bottom: 0;
   /* 压过 tabbar 与所有弹层：这一屏不能绕过 */
   z-index: 10000;
+  /* 关键：纵向两段式，不再 align-items:center 居中整块内容。
+     居中容器一旦内容超高，顶/底都会被裁进视口外且滚不到（200% 字号踩过）。 */
   display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 40rpx 44rpx calc(40rpx + env(safe-area-inset-bottom));
+  flex-direction: column;
   box-sizing: border-box;
   background: var(--paper);
+}
+/* 可滚区：flex:1 + min-height:0 拿到确定高度，scroll-view 才能滚。
+   左右内边距放这里而不是 .gate，避免压缩底部按钮区。 */
+.gate-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 48rpx 44rpx 24rpx;
 }
 .gate-inner {
   width: 100%;
   max-width: 620rpx;
+  margin: 0 auto;
 }
 .gate-en {
   display: block;
@@ -140,7 +158,11 @@ function openDoc(type: 'privacy' | 'terms') {
 .doc-link {
   font: 500 max(24rpx, 11px)/1 var(--sans);
   color: var(--rust);
-  padding: 10rpx 0;
+  /* 隐私政策/用户协议链接：视觉字号不变，热区撑到 48px 高（iPad 实测 59×28 偏小） */
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  padding: 10rpx 4rpx;
 }
 .doc-dot { font: 400 max(22rpx, 10px)/1 var(--sans); color: var(--faint); }
 
@@ -162,10 +184,22 @@ function openDoc(type: 'privacy' | 'terms') {
   color: rgba(33, 30, 26, .55);
 }
 
+/* 吸底操作区：flex:none 固定在两段布局底部，不随正文滚动。
+   顶部描边 + 不透明纸底，滚到内容末尾时按钮区始终清晰可见、点得到。 */
+.gate-acts {
+  flex: 0 0 auto;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 20rpx 44rpx calc(20rpx + env(safe-area-inset-bottom));
+  background: var(--paper);
+  border-top: 2rpx solid var(--line);
+}
 .acts {
   display: flex;
   gap: 16rpx;
-  margin-top: 32rpx;
+  width: 100%;
+  max-width: 620rpx;
+  margin: 0 auto;
 }
 .btn {
   flex: 1;
@@ -174,7 +208,11 @@ function openDoc(type: 'privacy' | 'terms') {
   display: flex;
   align-items: center;
   justify-content: center;
-  font: 600 max(28rpx, 12px)/1 var(--serif);
+  font: 600 max(28rpx, 12px)/1.3 var(--serif);
+  /* 200% 字号下按钮文字会换行/变高，允许纵向长高，别把文字裁在固定高度里 */
+  box-sizing: border-box;
+  padding: 12rpx 8rpx;
+  text-align: center;
 }
 .btn.ghost {
   flex: 0 0 200rpx;
@@ -186,4 +224,17 @@ function openDoc(type: 'privacy' | 'terms') {
   background: var(--rust);
 }
 .btn:active { opacity: .82; }
+
+/* 大屏/平板/折叠展开：首启闸门卡片别再卡在 620rpx(≈310px)。
+   跟 App.vue 的内容列约定一致，宽度随屏放宽但留可读上限，居中不贴边。 */
+@media (min-width: 600px) {
+  html:not(.pc-h5-frame) .gate-inner,
+  html:not(.pc-h5-frame) .acts { max-width: 720px; }
+  html:not(.pc-h5-frame) .gate-scroll { padding-left: 0; padding-right: 0; }
+  html:not(.pc-h5-frame) .gate-acts { padding-left: 0; padding-right: 0; }
+}
+@media (min-width: 900px) {
+  html:not(.pc-h5-frame) .gate-inner,
+  html:not(.pc-h5-frame) .acts { max-width: 820px; }
+}
 </style>
