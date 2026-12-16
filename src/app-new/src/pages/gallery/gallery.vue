@@ -1010,19 +1010,29 @@ function backfillGiven(kind: number) {
 
 /** 自定义时间：uni 没有 datetime 选择器，用原生 input 兜底（同症状补记） */
 function pickGivenCustom() {
-  const picker = (document as any)?.createElement?.('input')
+  const doc: any = (document as any)
+  const picker = doc?.createElement?.('input')
   if (!picker) return
   const d = new Date()
   const pad = (n: number) => String(n).padStart(2, '0')
   picker.type = 'datetime-local'
   picker.value = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
+  /* 必须挂进 DOM 再点：WebKit/Safari 对「没挂载的 input.click()」不弹日期选择器
+     （iOS 复验：点「自定义…」弹层直接关闭、什么都没出现）。
+     放到屏幕外即可，change / blur 后移除。 */
+  picker.style.cssText = 'position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0;pointer-events:none;'
+  let cleaned = false
+  const cleanup = () => { if (cleaned) return; cleaned = true; try { picker.remove() } catch { /* 忽略 */ } }
   picker.onchange = () => {
+    cleanup()
     const ts = new Date(picker.value).getTime()
     if (isNaN(ts)) return
     const p = curRx.value
     if (p) commitGiven(p, clampBackfill(ts))
   }
-  picker.click()
+  picker.onblur = () => setTimeout(cleanup, 800)
+  try { doc.body.appendChild(picker) } catch { /* 忽略 */ }
+  try { picker.click() } catch { cleanup() }
 }
 
 /** 进编辑页：带 id 过去，录入页会自动切成"改这张医嘱" */

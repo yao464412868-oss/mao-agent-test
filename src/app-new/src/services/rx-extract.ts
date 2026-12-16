@@ -174,8 +174,9 @@ function pickDrug(line: string): RxField<string> {
 function guessDrug(line: string): string | undefined {
   const head = String(line || '').trim()
   if (!head || NOT_DRUG_HEAD.test(head)) return undefined
-  // 行首 2-8 个字（汉字或字母），后面必须还有别的内容 —— 纯一整句不算名字
-  const m = /^([\u4e00-\u9fa5A-Za-z]{2,8})/.exec(head)
+  // 行首汉字 2-12 字或英文药名（可带数字/连字符，最长 16）后面必须还有别的内容 —— 纯一整句不算名字
+  // 原来汉字/字母统一 {2,8}：Amoxicillin 被截成 Amoxicil、阿莫西林克拉维酸钾 被截 8 字（第 5 轮复验 major）
+  const m = /^([\u4e00-\u9fa5]{2,12}|[A-Za-z][A-Za-z0-9-]{1,15})/.exec(head)
   if (!m) return undefined
   const cand = m[1]
   if (cand.length >= head.replace(/\s/g, '').length) return undefined

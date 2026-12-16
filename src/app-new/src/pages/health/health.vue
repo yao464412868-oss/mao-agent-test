@@ -947,7 +947,7 @@ import {
 import { renderHealthReport, saveHealthReport, shareHealthReport } from '../../services/health-report'
 import { exportHealthPdf, shareHealthPdf } from '../../services/health-pdf'
 import { dialPhone, prettyPhone, looksLikePhone } from '../../services/phone'
-import { isH5 } from '../../services/platform'
+// isH5 不再用于导出判断（Android App 也是 H5 构建）
 import AppDialog from '../../components/app-dialog/app-dialog.vue'
 import SparkLine from '../../components/spark-line/spark-line.vue'
 import { pickPhoto, addMoment, resolveFull, resolveThumb, listMoments, capturePhotoWithCamera } from '../../services/moments'
@@ -3196,7 +3196,10 @@ async function shareReport() {
  * 网页版（或无原生 PDF 桥）没有 NativePdf.savePdf：buildPdf 会直接返回失败。
  * 点击时先明说「网页版无法生成 PDF」，不要让面板消失后只剩一句模糊的「导出失败」。
  */
-const pdfUnsupported = isH5() || !(() => {
+/* 不能写 isH5()：Android App 壳跑的就是 H5 构建，isH5() 恒为 true，
+   会把 App 内导出也拦成「网页版暂不支持」（第 5 轮 Android 复验 blocker）。
+   只认原生 PDF 桥是否真的注入；浏览器里没有 NativePdf → 自然为 true。 */
+const pdfUnsupported = !(() => {
   const b = (globalThis as any).NativePdf
   return !!(b && typeof b.savePdf === 'function')
 })()
