@@ -897,6 +897,16 @@ function autoFillFromRaw(): number {
 
 async function save() {
   if (!canSave.value) return
+  /* 无药名的用药条目不能直接存：存了以后 buildReminders 只排「吃药」无主提醒，
+     而喂药打卡/正在用药/本周用药都按药名取，整条就静默消失（iOS 复验 major）。
+     要求先补药名（行内已提示「还没填药名」）。 */
+  const unnamed = items.value.find(it => it.kind === 'medicine' && !String(it.drug || '').trim()
+    && (isItemFilled(it) || String(it.freq || '').trim() || String(it.dose || '').trim()))
+  if (unnamed) {
+    unnamed.open = true
+    uni.showToast({ title: tt('rxIn.needDrugName'), icon: 'none', duration: 2600 })
+    return
+  }
   // 只写了原文就保存：自动拆条，别让用户为了"有提醒"去手点五步
   const autoConfirmed = autoFillFromRaw()
   // 手打但没拍照 → 强制降级来源标注；编辑时原图可能只在 moments 里，也要认

@@ -118,10 +118,16 @@
 
     <!-- ============ 生成的图片：当面出示 / 存相册 ============ -->
     <view v-if="reportImg" class="report-viewer" @tap="closeReport">
+      <!-- 预览层必须有可见的关闭按钮：原来只有"点背景"一条路，而 .report-wrap
+           flex:1 把整块图区都盖住并 @tap.stop，点哪儿都不关；返回键在 H5 直接离开
+           档案页（iOS 复验 major）。加 ✕，并让图外的背景区能点关、只有图片本身 stop。 -->
+      <view class="report-close" @tap.stop="closeReport" role="button" :aria-label="$t('a11y.close')">
+        <text aria-hidden="true">✕</text>
+      </view>
       <!-- 用原生 img 而不是 uni-image：uni-image 有固有宽高比、不响应 flex 收缩，
            实测把底部按钮挤出了屏幕。H5/WebView 里 img 对 dataURL 最稳。 -->
-      <view class="report-wrap" @tap.stop>
-        <img class="report-img" :src="reportImg" :alt="$t('profile.t70')" />
+      <view class="report-wrap">
+        <img class="report-img" :src="reportImg" :alt="$t('profile.t70')" @tap.stop />
       </view>
       <view class="report-bar" @tap.stop>
         <text class="report-hint">{{ reportMsg }}</text>
@@ -4927,6 +4933,19 @@ onShow(() => {
   flex-direction: column;
   padding: 48rpx 32rpx calc(40rpx + env(safe-area-inset-bottom));
   background: rgba(20, 18, 16, .94);
+}
+.report-close {
+  position: absolute;
+  top: calc(24rpx + env(safe-area-inset-top));
+  right: 24rpx;
+  z-index: 2;
+  width: 88rpx; height: 88rpx;
+  display: flex; align-items: center; justify-content: center;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, .16);
+  border: 2rpx solid rgba(255, 255, 255, .34);
+  color: #fff;
+  font: 600 max(30rpx, 15px)/1 var(--sans);
 }
 .report-img {
   display: block;

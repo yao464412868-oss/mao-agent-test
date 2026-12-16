@@ -770,6 +770,7 @@ export default {
     badgePhoto: '原圖',
     badgeText: '自錄',
     medTake: '吃藥',
+    needDrugName: '有用藥條目還沒填藥名，先補上再儲存',
     lastTime: '最後一次',
     doseNotYet: '今天還沒餵 · 一天 {0} 次',
     doseGiven: '今天已餵 {0} 次 · 一天 {1} 次',
