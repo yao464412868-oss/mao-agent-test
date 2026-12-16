@@ -1,0 +1,16 @@
+name: Check available devices
+on:
+  workflow_dispatch:
+jobs:
+  list:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - name: List device profiles
+        run: |
+          SDK=$ANDROID_HOME
+          echo "SDK=$SDK"
+          $SDK/cmdline-tools/latest/bin/avdmanager list device 2>/dev/null | grep -iE '^\s*Name:|^\s*OEM:' | head -200 || \
+          $SDK/tools/bin/avdmanager list device 2>/dev/null | grep -iE '^\s*Name:|^\s*OEM:' | head -200 || \
+          echo "no avdmanager"
