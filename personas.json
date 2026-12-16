@@ -505,7 +505,7 @@
     ],
     "device": {
       "name": "5.2 小屏 zh-Hans",
-      "profile": "nexus_5x",
+      "profile": "Nexus 5X",
       "android_api": 29,
       "font_scale": 1.0,
       "theme": "light"
@@ -523,7 +523,7 @@
     ],
     "device": {
       "name": "5.2 小屏 zh-Hant",
-      "profile": "nexus_5x",
+      "profile": "Nexus 5X",
       "android_api": 29,
       "font_scale": 1.0,
       "theme": "light"
