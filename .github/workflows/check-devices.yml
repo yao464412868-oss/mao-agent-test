@@ -7,10 +7,6 @@ jobs:
     steps:
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: "17" }
-      - name: List device profiles
+      - name: List device ids
         run: |
-          SDK=$ANDROID_HOME
-          echo "SDK=$SDK"
-          $SDK/cmdline-tools/latest/bin/avdmanager list device 2>/dev/null | grep -iE '^\s*Name:|^\s*OEM:' | head -200 || \
-          $SDK/tools/bin/avdmanager list device 2>/dev/null | grep -iE '^\s*Name:|^\s*OEM:' | head -200 || \
-          echo "no avdmanager"
+          $ANDROID_HOME/cmdline-tools/latest/bin/avdmanager list device 2>/dev/null | grep -B1 -iE 'Pixel Fold|Pixel Tablet|Pixel 9 Pro XL|Nexus 5X' | head -80

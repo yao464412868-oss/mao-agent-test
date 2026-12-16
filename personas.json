@@ -492,5 +492,257 @@
       "font_scale": 1.0,
       "theme": "dark"
     }
+  },
+  {
+    "id": "full_small_hans",
+    "platform": "android",
+    "profile": "简体中文用户，按中文习惯阅读，关注功能是否顺手。 设备 5.2 小屏。",
+    "goal": "找出流程中断、布局挤压、按钮被切。",
+    "locale": "zh-Hans",
+    "geo": [
+      31.23,
+      121.47
+    ],
+    "device": {
+      "name": "5.2 小屏 zh-Hans",
+      "profile": "nexus_5x",
+      "android_api": 29,
+      "font_scale": 1.0,
+      "theme": "light"
+    }
+  },
+  {
+    "id": "full_small_hant",
+    "platform": "android",
+    "profile": "繁体中文用户，对简体字敏感。 设备 5.2 小屏。",
+    "goal": "找出未翻成繁体、简繁混排、文字截断。",
+    "locale": "zh-Hant",
+    "geo": [
+      25.03,
+      121.565
+    ],
+    "device": {
+      "name": "5.2 小屏 zh-Hant",
+      "profile": "nexus_5x",
+      "android_api": 29,
+      "font_scale": 1.0,
+      "theme": "light"
+    }
+  },
+  {
+    "id": "full_base_hans",
+    "platform": "android",
+    "profile": "简体中文用户，按中文习惯阅读，关注功能是否顺手。 设备 6.3 主流。",
+    "goal": "找出流程中断、布局挤压、按钮被切。",
+    "locale": "zh-Hans",
+    "geo": [
+      31.23,
+      121.47
+    ],
+    "device": {
+      "name": "6.3 主流 zh-Hans",
+      "profile": "pixel_7",
+      "android_api": 34,
+      "font_scale": 1.0,
+      "theme": "light"
+    }
+  },
+  {
+    "id": "full_base_hant",
+    "platform": "android",
+    "profile": "繁体中文用户，对简体字敏感。 设备 6.3 主流。",
+    "goal": "找出未翻成繁体、简繁混排、文字截断。",
+    "locale": "zh-Hant",
+    "geo": [
+      25.03,
+      121.565
+    ],
+    "device": {
+      "name": "6.3 主流 zh-Hant",
+      "profile": "pixel_7",
+      "android_api": 34,
+      "font_scale": 1.0,
+      "theme": "light"
+    }
+  },
+  {
+    "id": "full_large_hans",
+    "platform": "android",
+    "profile": "简体中文用户，按中文习惯阅读，关注功能是否顺手。 设备 6.8 大屏。",
+    "goal": "找出流程中断、布局挤压、按钮被切。",
+    "locale": "zh-Hans",
+    "geo": [
+      31.23,
+      121.47
+    ],
+    "device": {
+      "name": "6.8 大屏 zh-Hans",
+      "profile": "pixel_9_pro_xl",
+      "android_api": 35,
+      "font_scale": 1.0,
+      "theme": "light"
+    }
+  },
+  {
+    "id": "full_large_hant",
+    "platform": "android",
+    "profile": "繁体中文用户，对简体字敏感。 设备 6.8 大屏。",
+    "goal": "找出未翻成繁体、简繁混排、文字截断。",
+    "locale": "zh-Hant",
+    "geo": [
+      25.03,
+      121.565
+    ],
+    "device": {
+      "name": "6.8 大屏 zh-Hant",
+      "profile": "pixel_9_pro_xl",
+      "android_api": 35,
+      "font_scale": 1.0,
+      "theme": "light"
+    }
+  },
+  {
+    "id": "full_tablet_hans",
+    "platform": "android",
+    "profile": "简体中文用户，按中文习惯阅读，关注功能是否顺手。 设备 10 平板。",
+    "goal": "找出流程中断、布局挤压、按钮被切。",
+    "locale": "zh-Hans",
+    "geo": [
+      31.23,
+      121.47
+    ],
+    "device": {
+      "name": "10 平板 zh-Hans",
+      "profile": "pixel_tablet",
+      "android_api": 34,
+      "font_scale": 1.0,
+      "theme": "light"
+    }
+  },
+  {
+    "id": "full_tablet_hant",
+    "platform": "android",
+    "profile": "繁体中文用户，对简体字敏感。 设备 10 平板。",
+    "goal": "找出未翻成繁体、简繁混排、文字截断。",
+    "locale": "zh-Hant",
+    "geo": [
+      25.03,
+      121.565
+    ],
+    "device": {
+      "name": "10 平板 zh-Hant",
+      "profile": "pixel_tablet",
+      "android_api": 34,
+      "font_scale": 1.0,
+      "theme": "light"
+    }
+  },
+  {
+    "id": "full_fold_hans",
+    "platform": "android",
+    "profile": "简体中文用户，按中文习惯阅读，关注功能是否顺手。 设备 折叠展开。",
+    "goal": "找出流程中断、布局挤压、按钮被切。",
+    "locale": "zh-Hans",
+    "geo": [
+      31.23,
+      121.47
+    ],
+    "device": {
+      "name": "折叠展开 zh-Hans",
+      "profile": "pixel_fold",
+      "android_api": 35,
+      "font_scale": 1.0,
+      "theme": "light"
+    }
+  },
+  {
+    "id": "full_fold_hant",
+    "platform": "android",
+    "profile": "繁体中文用户，对简体字敏感。 设备 折叠展开。",
+    "goal": "找出未翻成繁体、简繁混排、文字截断。",
+    "locale": "zh-Hant",
+    "geo": [
+      25.03,
+      121.565
+    ],
+    "device": {
+      "name": "折叠展开 zh-Hant",
+      "profile": "pixel_fold",
+      "android_api": 35,
+      "font_scale": 1.0,
+      "theme": "light"
+    }
+  },
+  {
+    "id": "full_foldcover_hans",
+    "platform": "android",
+    "profile": "简体中文用户，按中文习惯阅读，关注功能是否顺手。 设备 折叠外屏。",
+    "goal": "找出流程中断、布局挤压、按钮被切。",
+    "locale": "zh-Hans",
+    "geo": [
+      31.23,
+      121.47
+    ],
+    "device": {
+      "name": "折叠外屏 zh-Hans",
+      "profile": "pixel_9_pro_fold",
+      "android_api": 35,
+      "font_scale": 1.0,
+      "theme": "light"
+    }
+  },
+  {
+    "id": "full_foldcover_hant",
+    "platform": "android",
+    "profile": "繁体中文用户，对简体字敏感。 设备 折叠外屏。",
+    "goal": "找出未翻成繁体、简繁混排、文字截断。",
+    "locale": "zh-Hant",
+    "geo": [
+      25.03,
+      121.565
+    ],
+    "device": {
+      "name": "折叠外屏 zh-Hant",
+      "profile": "pixel_9_pro_fold",
+      "android_api": 35,
+      "font_scale": 1.0,
+      "theme": "light"
+    }
+  },
+  {
+    "id": "full_landscape",
+    "platform": "android",
+    "profile": "平板横屏用户，习惯横过来用。",
+    "goal": "旋转到横屏，找出布局崩坏、内容重叠、按钮跑出屏幕。",
+    "locale": "zh-Hans",
+    "geo": [
+      31.23,
+      121.47
+    ],
+    "device": {
+      "name": "Pixel Tablet 横屏",
+      "profile": "pixel_tablet",
+      "android_api": 34,
+      "font_scale": 1.0,
+      "theme": "light"
+    }
+  },
+  {
+    "id": "full_emoji",
+    "platform": "android",
+    "profile": "喜欢用 emoji 和超长名字的用户。",
+    "goal": "在所有输入框填 emoji、超长文本、特殊字符，找出显示错乱。",
+    "locale": "zh-Hans",
+    "geo": [
+      31.23,
+      121.47
+    ],
+    "device": {
+      "name": "Pixel 7 极端输入",
+      "profile": "pixel_7",
+      "android_api": 34,
+      "font_scale": 1.0,
+      "theme": "light"
+    }
   }
 ]
