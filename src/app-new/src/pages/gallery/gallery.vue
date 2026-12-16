@@ -1863,20 +1863,26 @@ onShow(() => {
   border-radius: var(--r-card-in); background: rgba(255,255,255,.6);
   border: 2rpx solid var(--line); padding: 8rpx 22rpx; margin-bottom: 30rpx;
 }
-/* 行高从 44px 抬到 52px：这一行现在有第二行文案 + 一个打卡按钮，44px 挤不下 */
-.rx-row { display: flex; align-items: center; gap: 14rpx; min-height: 104rpx; border-bottom: 2rpx solid var(--line-soft); transition: background .35s ease; }
+/* 行高从 44px 抬到 52px：这一行现在有第二行文案 + 一个打卡按钮，44px 挤不下。
+   小屏 / 200% 字号下文案会折行，所以上下给内边距、高度交给内容撑开，不再写死一行。 */
+.rx-row {
+  display: flex; align-items: center; gap: 14rpx;
+  min-height: 104rpx; padding: 16rpx 0; box-sizing: border-box;
+  border-bottom: 2rpx solid var(--line-soft); transition: background .35s ease;
+}
 .rx-row:last-child { border-bottom: none; }
 /* 刚存好的那张：底色 + 左侧一条锈红。闪一下就撤，不做成"已选中" */
 .rx-row.flash {
   background: var(--rust-soft);
   box-shadow: inset 4rpx 0 0 var(--rust);
 }
-.rx-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4rpx; }
-.rx-trow { display: flex; align-items: center; gap: 10rpx; min-width: 0; }
+.rx-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8rpx; }
+/* 标题与来源徽章放不下时徽章另起一行，不把标题挤成省略号 */
+.rx-trow { display: flex; align-items: center; flex-wrap: wrap; gap: 6rpx 10rpx; min-width: 0; }
 .rx-t {
   flex: 0 1 auto; min-width: 0;
   font: 500 max(26rpx, 11px)/1.35 var(--sans); color: var(--ink);
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  white-space: normal; overflow-wrap: anywhere; word-break: break-word;
 }
 /* 来源用一个词说完：「原图」/「自录」。完整合规措辞只放在抽屉里，
    否则列表上会出现「未经核验」和「已核对」并排打架。
@@ -1906,27 +1912,29 @@ onShow(() => {
   color: var(--paper);
   background: var(--rust);
 }
-/* 第二行：状态 + 疗程天数。两段都可能是空串，空的时候不留占位 */
-.rx-srow { display: flex; align-items: center; gap: 10rpx; min-width: 0; }
+/* 第二行：状态 + 疗程天数。两段都可能是空串，空的时候不留占位。
+   小屏 / 200% 字号下按顿标签一行放不下，改为可折行、行距给足。 */
+.rx-srow { display: flex; align-items: center; flex-wrap: wrap; gap: 8rpx 10rpx; min-width: 0; }
 /* 第三行：卡面元信息（吃药时间 · 条数 · 核对状态），小字压在状态行下面 */
 .rx-meta {
-  font: 400 max(20rpx, 10px)/1.35 var(--sans); color: var(--faint);
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font: 400 max(20rpx, 10px)/1.45 var(--sans); color: var(--faint);
+  white-space: normal; overflow-wrap: anywhere; word-break: break-word;
 }
 .rx-s {
-  font: 400 max(22rpx, 10px)/1.35 var(--sans); color: var(--faint);
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font: 400 max(22rpx, 10px)/1.45 var(--sans); color: var(--faint);
+  white-space: normal; overflow-wrap: anywhere; word-break: break-word;
 }
 /* 到点没喂：锈红。原来靠一枚实底徽章，现在状态本身变色——同一行里不必说两遍 */
 .rx-s.due { color: var(--rust); font-weight: 600; }
 .rx-s.rx-ended { color: rgba(33, 30, 26, .34); }
-.rx-course { flex: none; font: 500 max(21rpx, 10px)/1 var(--mono); color: var(--faint); }
+.rx-course { flex: none; font: 500 max(21rpx, 10px)/1.35 var(--mono); color: var(--faint); white-space: nowrap; }
 
-/* 按顿的状态：每顿一个小组「早 09:12」。已喂=墨色，到点未记=琥珀，未到点=淡 */
-.rx-slots { display: flex; align-items: center; gap: 14rpx; min-width: 0; }
+/* 按顿的状态：每顿一个小组「早 09:12」。已喂=墨色，到点未记=琥珀，未到点=淡。
+   小屏上三顿一行放不下时折到第二行，不互相挤压、不截字。 */
+.rx-slots { display: flex; align-items: center; flex-wrap: wrap; gap: 8rpx 14rpx; min-width: 0; }
 .rx-slot { display: flex; align-items: baseline; gap: 5rpx; flex: none; }
-.rx-slot-l { font: 500 max(21rpx, 10px)/1 var(--sans); color: var(--faint); }
-.rx-slot-t { font: 500 max(21rpx, 10px)/1 var(--mono); color: var(--faint); }
+.rx-slot-l { font: 500 max(21rpx, 10px)/1.35 var(--sans); color: var(--faint); white-space: nowrap; }
+.rx-slot-t { font: 500 max(21rpx, 10px)/1.35 var(--mono); color: var(--faint); white-space: nowrap; }
 .rx-slot.done .rx-slot-t { color: var(--ink); }
 .rx-slot.done .rx-slot-l { color: var(--muted); }
 .rx-slot.due .rx-slot-t { color: var(--rust); font-weight: 600; }
@@ -1941,13 +1949,13 @@ onShow(() => {
    不许靠视觉撑：行高 52px 里塞一颗 48px 的实心块，这一行会变成两个大按钮抢位置 */
 .rx-given-row {
   position: relative; flex: none;
-  min-height: 72rpx; padding: 0 20rpx;
+  min-height: 72rpx; padding: 10rpx 20rpx; box-sizing: border-box;
   display: flex; align-items: center; justify-content: center;
   border-radius: 999rpx;
   background: rgba(169, 80, 47, .1);
   border: 2rpx solid rgba(169, 80, 47, .38);
 }
-.rx-given-row text { font: 600 max(21rpx, 10px)/1 var(--sans); color: var(--rust-deep); }
+.rx-given-row text { font: 600 max(21rpx, 10px)/1.3 var(--sans); color: var(--rust-deep); white-space: nowrap; }
 .rx-given-row::after {
   content: ''; position: absolute; left: -2rpx; right: -2rpx;
   top: 50%; transform: translateY(-50%); height: 46.5px;
@@ -2057,9 +2065,9 @@ onShow(() => {
   /* 连续 ASCII/emoji 长串不折行会从右缘溢出被切掉（真机实测 major） */
   overflow-wrap: anywhere; word-break: break-word;
 }
-.rx-item { display: flex; align-items: baseline; gap: 12rpx; padding: 18rpx 0; border-bottom: 2rpx solid var(--line-soft); }
-.rx-kind { flex: none; font: 600 max(22rpx, 10px)/1 var(--sans); color: var(--rust-deep); }
-.rx-item-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4rpx; }
+.rx-item { display: flex; align-items: flex-start; flex-wrap: wrap; gap: 8rpx 12rpx; padding: 18rpx 0; border-bottom: 2rpx solid var(--line-soft); }
+.rx-kind { flex: none; font: 600 max(22rpx, 10px)/1.45 var(--sans); color: var(--rust-deep); white-space: nowrap; }
+.rx-item-body { flex: 1 1 0; min-width: 120rpx; display: flex; flex-direction: column; gap: 6rpx; }
 .rx-detail { font: 400 max(24rpx, 11px)/1.5 var(--sans); color: var(--ink); overflow-wrap: anywhere; word-break: break-word; }
 .rx-raw-line { font: 400 max(21rpx, 10px)/1.4 var(--sans); color: var(--faint); overflow-wrap: anywhere; word-break: break-word; }
 /* 自动 · 来源「BID」 · 改：不写"系统自动"，写成可追溯的原文出处 */
@@ -2096,7 +2104,7 @@ onShow(() => {
   color: var(--muted);
 }
 .rx-del-btn.danger { color: #b04a2a; border-color: rgba(176, 74, 42, .4); background: rgba(176, 74, 42, .07); }
-.rx-ck { flex: none; font: 400 max(21rpx, 10px)/1 var(--sans); color: var(--faint); }
+.rx-ck { flex: none; margin-left: auto; font: 400 max(21rpx, 10px)/1.45 var(--sans); color: var(--faint); white-space: nowrap; }
 .rx-origin { margin-top: 24rpx; text-align: center; font: 500 max(23rpx, 11px)/1.4 var(--sans); color: var(--rust-deep); }
 .rx-sheet-btn {
   margin-top: 20rpx; min-height: 88rpx; border-radius: 999rpx;
@@ -2179,7 +2187,7 @@ onShow(() => {
 .rx-sl {
   position: relative;
   display: inline-flex; align-items: center; gap: 6rpx;
-  min-height: 28px; padding: 0 12rpx;
+  min-height: 28px; padding: 4rpx 12rpx; box-sizing: border-box;
   border-radius: 7px;
   background: rgba(33, 30, 26, .045);
 }
@@ -2190,8 +2198,8 @@ onShow(() => {
 .rx-sl:active { background: rgba(169, 80, 47, .10); }
 .rx-sl.done { background: rgba(126, 200, 184, .20); }
 .rx-sl.due { background: rgba(169, 80, 47, .10); }
-.rx-sl-l { font: 500 max(20rpx, 11px)/1 var(--sans); color: var(--faint); }
-.rx-sl-t { font: 600 max(22rpx, 11px)/1 var(--mono); color: var(--ink); letter-spacing: -.2rpx; }
+.rx-sl-l { font: 500 max(20rpx, 11px)/1.35 var(--sans); color: var(--faint); white-space: nowrap; }
+.rx-sl-t { font: 600 max(22rpx, 11px)/1.35 var(--mono); color: var(--ink); letter-spacing: -.2rpx; white-space: nowrap; }
 .rx-sl.done .rx-sl-l { color: rgba(53, 112, 106, .9); }
 .rx-sl.due .rx-sl-t, .rx-sl.due .rx-sl-l { color: var(--rust); }
 /* 当前这顿用加粗，不用下划线：10px 的中文下面画一条线，看着像打错字的标记 */

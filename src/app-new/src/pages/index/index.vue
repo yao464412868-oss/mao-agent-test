@@ -52,27 +52,32 @@
 
     <!-- ============ 首次启动提示：一句话，不再压一整张卡在猫身上 ============ -->
     <!-- 面板展开时让位：否则「＋」九宫格会把这两行提示压掉一半 -->
-    <view v-if="isEmpty && !kbTyping && !activePanel" class="empty-hint">
-      <text class="eh-line">{{$t('chat.t02')}}</text>
-      <text class="eh-sub">{{$t('chat.t03')}}</text>
-      <text class="eh-promise">{{$t('chat.t28')}}</text>
-      <text v-if="groupCats.length > 1" class="eh-group">{{ $t('chatIn.t102', [groupCats[0].name, groupCats.length - 1]) }}</text>
-    </view>
-    <!-- 动作按钮必须独立于 .empty-hint：那层是 pointer-events:none 的纯文字层 -->
-    <view v-if="isEmpty && !kbTyping && !activePanel" class="eh-go" @tap="focusInput">
-      <text>{{$t('chat.t04')}}</text>
-    </view>
-
-    <!-- 重装过的机器：系统不让 App 静默读回卸载前的数据，这里给一个一次点击的入口，
-         省得用户翻到设置页最底下才知道能找回。
-         注意它必须放在 .empty-hint 外面 —— 那个容器是 pointer-events:none 的纯文字层，
-         里面的可点元素在 WebView 里收不到真实触摸。 -->
-    <view
-      v-if="isEmpty && !kbTyping && !activePanel && canRestoreFromPhone"
-      class="eh-restore"
-      @tap="restoreFromPhoneBackup"
-    >
-      <text class="eh-restore-txt">{{$t('chat.t05')}}</text>
+    <!-- 空态整组（说明 + 动作按钮）放进同一个流式容器，纵向排布：
+         原来文字和按钮各自 absolute 锚在不同百分比上，小屏 / 200% 字号下
+         文字一长就压到按钮上。文字层仍是 pointer-events:none，
+         按钮是它的兄弟节点（不是子节点），触摸事件照常收到。 -->
+    <view v-if="isEmpty && !kbTyping && !activePanel" class="empty-wrap">
+      <view class="empty-hint">
+        <text class="eh-line">{{$t('chat.t02')}}</text>
+        <text class="eh-sub">{{$t('chat.t03')}}</text>
+        <text class="eh-promise">{{$t('chat.t28')}}</text>
+        <text v-if="groupCats.length > 1" class="eh-group">{{ $t('chatIn.t102', [groupCats[0].name, groupCats.length - 1]) }}</text>
+      </view>
+      <!-- 动作按钮必须独立于 .empty-hint：那层是 pointer-events:none 的纯文字层 -->
+      <view class="eh-go" @tap="focusInput">
+        <text>{{$t('chat.t04')}}</text>
+      </view>
+      <!-- 重装过的机器：系统不让 App 静默读回卸载前的数据，这里给一个一次点击的入口，
+           省得用户翻到设置页最底下才知道能找回。
+           注意它必须放在 .empty-hint 外面 —— 那个容器是 pointer-events:none 的纯文字层，
+           里面的可点元素在 WebView 里收不到真实触摸。 -->
+      <view
+        v-if="canRestoreFromPhone"
+        class="eh-restore"
+        @tap="restoreFromPhoneBackup"
+      >
+        <text class="eh-restore-txt">{{$t('chat.t05')}}</text>
+      </view>
     </view>
 
     <!-- ============ ② 微信式聊天流：全屏可滚，猫作固定背景 ============
@@ -3482,16 +3487,23 @@ onUnmounted(() => {
 /* ============ 首次启动提示：贴在舞台下方 ============
    原来按 bottom 锚定，猫占满上半屏时正好落在它脚下；
    现在舞台有了明确底边，改成跟着舞台走，猫一大一小都不会脱节。 */
-.empty-hint {
+/* 整组空态：说明与按钮纵向排布，高度随字号增长（小屏 / 200% 字号都不会互相压住） */
+.empty-wrap {
   position: absolute;
   z-index: 8;
   left: 50%;
-  /* 空状态是"第一次打开"的唯一落点：文字上方给一个明确的动作按钮，
-     位置从 46% 提到 42%，给按钮腾出空间，视线不用横跨大半屏。 */
-  top: 42%;
+  top: 40%;
   transform: translate(-50%, -50%);
-  width: 78%;
+  width: 84%;
   max-width: 560rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 28rpx;
+  text-align: center;
+}
+.empty-hint {
+  width: 100%;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -3499,6 +3511,7 @@ onUnmounted(() => {
   text-align: center;
   pointer-events: none;
 }
+.eh-line, .eh-sub, .eh-promise, .eh-group { overflow-wrap: anywhere; word-break: break-word; }
 .eh-line { font: 700 32rpx/1.4 var(--serif); letter-spacing: 1rpx; color: var(--ink); }
 .eh-sub { font: 400 max(24rpx, 11px)/1.5 var(--sans); color: var(--muted); }
 .eh-promise { font: 400 max(22rpx, 10px)/1.5 var(--serif); color: var(--rust); opacity: .9; letter-spacing: 1rpx; }
@@ -3506,27 +3519,24 @@ onUnmounted(() => {
 /* 按钮必须放在 .empty-hint 外面：那个容器是 pointer-events:none 的纯文字层，
    WebView 里子元素收不到真实触摸（历史坑，见模板注释）。 */
 .eh-go {
-  position: absolute;
-  z-index: 9;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
-  padding: 20rpx 52rpx;
+  flex: none;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 20rpx 44rpx;
   border-radius: var(--r-pill);
   background: linear-gradient(180deg, #b45a37, var(--rust-deep));
-  font: 600 max(27rpx, 12px)/1 var(--serif);
+  font: 600 max(27rpx, 12px)/1.25 var(--serif);
   color: var(--paper);
   letter-spacing: 3rpx;
+  text-align: center;
+  white-space: nowrap;
   box-shadow: 0 14rpx 32rpx rgba(138, 64, 34, .26);
 }
-.eh-go:active { transform: translate(-50%, -50%) scale(.96); opacity: .86; }
+.eh-go:active { transform: scale(.96); opacity: .86; }
 .eh-restore {
-  position: absolute;
-  z-index: 9;
-  left: 50%;
-  /* 挂在主按钮下方：这是"以前用过"的次要入口，绝不能再压住主按钮 */
-  top: 59%;
-  transform: translateX(-50%);
+  flex: none;
+  max-width: 100%;
+  box-sizing: border-box;
   padding: 12rpx 26rpx;
   border-radius: var(--r-pill);
   border: 2rpx dashed rgba(169, 80, 47, .40);
@@ -4002,29 +4012,26 @@ onUnmounted(() => {
   letter-spacing: 1rpx;
 }
 .panel-danger:active { opacity: .6; }
-/* 3 个工具 = 1 行 × 3 列，每列均分、图标居中。
-   删掉「猫语词典 / 一键成片」两个占位后只剩三项，原来 5 列会留下两个空格、
-   整排看着偏左；三列均分反而更像一组。 */
-/* 6 个工具横向排列、可滑动。
-   原来 3 个用 grid 三等分；加到 6 个后三等分会变成两行，
-   而两行会吃掉消息区约 120px。改成单行横向滚动，高度不变。 */
+/* 6 个工具：3 列 × 2 行（前 3 个「对猫」、后 3 个「记录」正好各占一行）。
+   原来是单行横向滚动，200% 字号下标签变宽，第 5 个「记医嘱」被挤出屏外、
+   标签还折出孤字。改成固定三列网格后全部在屏内，列宽足够、长标签自然折行。
+   高度比原来的单行多一行，但空态在面板打开时本就让位（v-if !activePanel）。 */
 .tools-grid {
-  display: flex;
-  gap: 8rpx;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16rpx 8rpx;
   padding: 4rpx 0 8rpx;
-  overflow-x: auto;
-  -webkit-overflow-scrolling: touch;
 }
-.tools-grid::-webkit-scrollbar { display: none; }
 .tool {
-  flex: none;
-  width: 140rpx;
+  min-width: 0;
   display: flex; flex-direction: column; align-items: center; gap: 8rpx;
+  padding: 4rpx 0;
 }
-/* 分组分隔：前 3 个是「对猫」，后 3 个是「记录」 */
-.tool.sep { margin-left: 28rpx; }
+/* 分组分隔：现在按行分组，行间 gap 已经拉开了，不再需要左边距 */
+.tool.sep { margin-left: 0; }
 .tool-i {
   /* 88rpx 在 320dp 上只有 37.5px，低于触控下限，走 token 拿 44px */
+  flex: none;
   width: var(--tap-secondary); height: var(--tap-secondary);
   border-radius: 26rpx;
   display: flex; align-items: center; justify-content: center;
@@ -4034,7 +4041,12 @@ onUnmounted(() => {
   border: 2rpx solid rgba(255, 255, 255, .9);
   box-shadow: inset 0 2rpx 0 rgba(255, 255, 255, .95), 0 12rpx 32rpx rgba(92, 70, 42, .12);
 }
-.tool-s { font: 600 max(22rpx, 10px)/1.2 var(--sans); letter-spacing: 0; color: var(--muted); text-align: center; }
+.tool-s {
+  width: 100%;
+  font: 600 max(22rpx, 10px)/1.3 var(--sans);
+  letter-spacing: 0; color: var(--muted); text-align: center;
+  overflow-wrap: anywhere; word-break: break-word;
+}
 
 /* 上翻提示 / 回到最新 */
 .hismode {

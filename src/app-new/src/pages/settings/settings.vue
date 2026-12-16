@@ -2464,24 +2464,34 @@ onShow(() => {
 .set-row {
   display: flex;
   align-items: center;
-  gap: 20rpx;
+  /* 小屏 / 200% 字号下右侧取值放不下时整行折到下一行，不压到左侧说明上 */
+  flex-wrap: wrap;
+  gap: 8rpx 20rpx;
   min-height: var(--tap-primary);
   padding: 16rpx 0;
   border-bottom: 2rpx solid var(--line);
 }
 .set-row:last-of-type { border-bottom: none; }
 .set-row.tight { min-height: 0; padding: 20rpx 0 0; border-bottom: none; }
-.set-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8rpx; }
-.set-name { font: 600 var(--fs-body)/1.3 var(--serif); color: var(--ink); }
-.set-sub { font: 500 var(--fs-micro)/1.4 var(--sans); color: var(--muted); }
+.set-info { flex: 1 1 200rpx; min-width: 0; display: flex; flex-direction: column; gap: 8rpx; }
+.set-name { display: block; min-width: 0; font: 600 var(--fs-body)/1.3 var(--serif); color: var(--ink); overflow-wrap: anywhere; word-break: break-word; }
+.set-sub { display: block; min-width: 0; font: 500 var(--fs-micro)/1.4 var(--sans); color: var(--muted); overflow-wrap: anywhere; word-break: break-word; }
 .set-row.danger .set-name { color: var(--rust); }
 /* 15 处行尾箭头统一用 caret 色：和档案页、日程页的箭头同一个色，不再分两套 */
 .row-arrow { flex: none; font: 600 var(--caret-size)/1 var(--sans); color: var(--caret); }
-/* 行尾显示当前值（如「繁體中文」）：比纯箭头多一层信息，少一次点击 */
+/* 行尾显示当前值（如「繁體中文」）：比纯箭头多一层信息，少一次点击。
+   右侧值可收缩换行（上限 46%），保证左侧说明至少有地方折行说明，不会互相压字。 */
 .row-value {
-  flex: none;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 46%;
+  margin-left: auto;
   margin-right: 4rpx;
-  font: 500 max(24rpx, 11px)/1 var(--sans);
+  text-align: right;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  font: 500 max(24rpx, 11px)/1.3 var(--sans);
   color: var(--rust-deep);
 }
 .set-row.link:active { opacity: .7; }

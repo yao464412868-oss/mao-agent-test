@@ -564,10 +564,10 @@ const _unused: Kind[] = []
 .content {
   flex: 1;
   height: 0;
-  /* 底部留白 = 搜索条高度（88rpx）+ 上下内边距 + 安全区：
-     原来只有 24rpx，最后一项/免责声明藏在固定搜索条后面，要多滑一次才露出来。
-     这里的余量让滚到底时页脚完整露出，搜索条不再压内容。 */
-  padding: 16rpx 32rpx calc(140rpx + env(safe-area-inset-bottom));
+  /* 底部留白 = 搜索条高度（88rpx）+ 上下内边距 + 安全区，再按字号余量加大：
+     200% 字号下搜索条本身和末尾文字都变高，140rpx 不够，滚到底时页脚会被压住。
+     180rpx + 24px 在 360dp 上约 113px，覆盖搜索条（约 56px）并留出余量。 */
+  padding: 16rpx 32rpx calc(180rpx + 24px + env(safe-area-inset-bottom));
   box-sizing: border-box;
 }
 

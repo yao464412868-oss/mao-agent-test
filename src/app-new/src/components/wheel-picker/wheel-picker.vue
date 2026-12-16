@@ -25,8 +25,8 @@
           @scroll="onScroll(ci, $event)"
         >
           <view class="wp-pad"></view>
-          <view v-for="(item, ii) in col" :key="ii" class="wp-item">
-            <text role="button" class="wp-txt" :class="{ on: ii === sel[ci] }" @tap="pickTo(ci, ii)">{{ item }}</text>
+          <view v-for="(item, ii) in col" :key="ii" class="wp-item" @tap="pickTo(ci, ii)">
+            <text role="button" class="wp-txt" :class="{ on: ii === sel[ci] }">{{ item }}</text>
           </view>
           <view class="wp-pad"></view>
         </scroll-view>
@@ -358,6 +358,8 @@ function onConfirm() {
 }
 .wp-col :deep(.uni-scroll-view) { scroll-snap-type: y mandatory; }
 .wp-pad { height: calc(88rpx * 2); }
+/* 点击热区 = 整行 88rpx（约 44dp），而不是只有文字那一小块（原 ~17dp）。
+   整行由 .wp-item 接 @tap，文字层撑满整行只是为了对齐与命中一致。 */
 .wp-item {
   height: 88rpx;
   display: flex;
@@ -366,7 +368,12 @@ function onConfirm() {
   scroll-snap-align: center;
 }
 .wp-txt {
-  font: 500 max(30rpx, 12px)/1 var(--sans);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  font: 500 max(30rpx, 12px)/1.3 var(--sans);
   color: rgba(33, 30, 26, .38);
   transition: color .15s ease;
 }

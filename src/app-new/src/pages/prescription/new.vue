@@ -1037,7 +1037,7 @@ onLoad(async (q: any) => {
 .page { --fs-micro: 22rpx; --fs-caption: 24rpx; height: 100vh; display: flex; flex-direction: column; }
 /* 不加 box-sizing，padding 会被加在 100% 宽度之外：
    390 屏上整页实宽 419，能左右拖动 29px，卡片右边被切 */
-.content { flex: 1; min-height: 0; width: 100%; box-sizing: border-box; padding: 0 28rpx; }
+.content { flex: 1; min-height: 0; width: 100%; box-sizing: border-box; padding: 0 28rpx calc(24rpx + env(safe-area-inset-bottom)); }
 .draft-bar {
   display: flex; align-items: center; justify-content: space-between; gap: 12rpx;
   margin: 16rpx 0 0; padding: 10rpx 18rpx; min-height: 46.5px; box-sizing: border-box;
@@ -1258,12 +1258,14 @@ onLoad(async (q: any) => {
 .confirm-row.done .ck { background: var(--rust); border-color: var(--rust); }
 .add-item { display: flex; align-items: center; justify-content: center; min-height: 88rpx; padding: 8rpx 0 4rpx; text-align: center; font: 500 max(25rpx, 11px)/1 var(--sans); color: var(--rust-deep); }
 .bottom-note { padding: 8rpx 12rpx 20rpx; font: 400 max(22rpx, 10px)/1.55 var(--sans); color: var(--faint); }
-/* 表单末尾留白：底部「保存修改」吸底条会盖住最后几行（展开条目/键盘弹起时更明显），
-   把滚动余量加到 ~120rpx，保证「开始·补记」这类末行能完整滚到吸底条上方。 */
-.pad { height: calc(120rpx + env(safe-area-inset-bottom)); }
-.dock { flex: none; padding: 14rpx 28rpx 24rpx; background: rgba(243,238,228,.96); border-top: 2rpx solid var(--line); }
+/* 表单末尾留白：底部「保存修改」吸底条会盖住最后几行（展开条目/键盘弹起时更明显）。
+   200% 字号下提示行 + 按钮都会变高（吸底条最高可到 ~130px），120rpx 不再够用；
+   加大到 260rpx + 24px，保证末行输入框能完整滚到吸底条上方。 */
+.pad { height: calc(260rpx + 24px + env(safe-area-inset-bottom)); }
+.dock { flex: none; box-sizing: border-box; padding: 14rpx 28rpx 24rpx; background: rgba(243,238,228,.96); border-top: 2rpx solid var(--line); }
 .dock-btn {
-  min-height: 96rpx; border-radius: 999rpx; display: flex; align-items: center; justify-content: center;
+  min-height: 96rpx; padding: 10rpx 24rpx; box-sizing: border-box;
+  border-radius: 999rpx; display: flex; align-items: center; justify-content: center;
   background: var(--rust); color: var(--paper);
 }
 .dock-btn.off { background: rgba(33,30,26,.12); color: var(--faint); }
@@ -1272,5 +1274,5 @@ onLoad(async (q: any) => {
   display: block; text-align: center; padding: 0 0 10rpx;
   font: 400 max(21rpx, 10px)/1.35 var(--sans); color: var(--faint);
 }
-.dock-btn text { font: 600 max(28rpx, 12px)/1 var(--serif); letter-spacing: 2rpx; }
+.dock-btn text { font: 600 max(28rpx, 12px)/1.25 var(--serif); letter-spacing: 2rpx; }
 </style>

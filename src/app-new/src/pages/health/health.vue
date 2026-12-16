@@ -1041,7 +1041,12 @@ function calibrate() {
     const el = document.querySelector('.seg-fixed') as HTMLElement | null
     const box = document.querySelector('.content') as HTMLElement | null
     if (!el || !box) return
-    const want = box.getBoundingClientRect().top
+    /* 目标位置 = 滚动区顶端，且绝不能高于原生标题栏下沿：
+       之前只跟 .content 的 top 对齐，折叠屏 / 不同高度标题栏下 .content
+       实际起点落在标题栏下面时，影子条会被标题栏盖住。 */
+    const nav = document.querySelector('uni-page-head') as HTMLElement | null
+    const navBottom = nav ? nav.getBoundingClientRect().bottom : 0
+    const want = Math.max(box.getBoundingClientRect().top, navBottom)
     const diff = Math.round(el.getBoundingClientRect().top - want)
     if (Math.abs(diff) <= 1) return
     const next = segFixedTop.value - diff
@@ -3651,8 +3656,10 @@ function openDanger(d: DangerSignal) {
 </script>
 
 <style scoped>
-.page { min-height: 100vh; background: var(--paper); }
-.content { height: 100vh; padding: 0 32rpx; box-sizing: border-box; }
+.page { min-height: 100vh; height: 100%; background: var(--paper); }
+/* 高度用 100% 跟随页面容器（已扣掉导航栏），不再用 100vh：
+   折叠屏 / H5 下 100vh 含导航栏，滚动区会伸到标题栏下面。 */
+.content { height: 100%; padding: 0 32rpx; box-sizing: border-box; }
 
 .hd { display: flex; align-items: flex-end; justify-content: space-between; gap: 16rpx; padding: 24rpx 0 8rpx; }
 /* 猫名长 + 右侧两个按钮时不能把按钮挤出屏幕，名字自己省略 */

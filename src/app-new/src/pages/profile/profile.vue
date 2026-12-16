@@ -3368,32 +3368,40 @@ onShow(() => {
   overflow-x: auto;
   overflow-y: hidden;
   -webkit-overflow-scrolling: touch;
+  /* 左右留白给结尾让位：小屏 / 200% 字号下文字列变宽、整排可横滑，
+     右侧多留一段（64rpx）保证最后一段能滑过右缘渐隐、完整露出来。 */
+  padding-right: 64rpx;
 }
 .seg-bar::-webkit-scrollbar { display: none; }
 .seg-item {
   position: relative;
   /* 1 0 auto：可以长胖（占满）、不允许缩小（保持可读宽度）、基准按 min-width */
   flex: 1 0 auto;
-  min-width: 132rpx;
+  min-width: max(120rpx, 58px);
   min-height: 88rpx;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 6rpx;
-  padding: 8rpx 0 12rpx;
+  padding: 8rpx 12rpx 12rpx;
+  box-sizing: border-box;
 }
+/* 英文小标题：字距改用 em（随字号同比放大），200% 字号下字母不再粘成一团；
+   nowrap 保证 CHECK-IN 这类带连字符的词不被折成两行。 */
 .seg-en {
-  font: 500 max(20rpx, 10px)/1 var(--mono);
-  letter-spacing: 2rpx;
+  font: 500 max(19rpx, 10px)/1.3 var(--mono);
+  letter-spacing: .08em;
+  white-space: nowrap;
   /* rgba(.42) 在纸底上只有 2.53:1，10.4px 的英文几乎看不清。
      未选中态统一走 --faint（5.15:1），选中态仍是锈红，靠颜色而不是靠深浅区分 */
   color: var(--faint);
   transition: color .2s ease;
 }
 .seg-label {
-  font: 600 max(26rpx, 11px)/1.2 var(--serif);
-  letter-spacing: 2rpx;
+  font: 600 max(25rpx, 11px)/1.3 var(--serif);
+  letter-spacing: .04em;
+  white-space: nowrap;
   color: var(--muted);
   transition: color .2s ease;
 }
@@ -3482,12 +3490,15 @@ onShow(() => {
   background: linear-gradient(90deg, #c46a45, var(--rust));
   box-shadow: 0 0 16rpx rgba(169, 80, 47, .4);
 }
-.relation-stats { display: flex; }
-.stat { flex: 1; display: flex; flex-direction: column; gap: 8rpx; }
-.stat + .stat { border-left: 2rpx solid var(--line); padding-left: 32rpx; }
-.stat-num { font: 700 var(--fs-card)/1 var(--serif); color: var(--ink); }
-.stat-label { font: 500 max(24rpx, 11px)/1 var(--mono); letter-spacing: 2rpx; color: var(--muted); }
-.stat-note { font: 400 max(22rpx, 11px)/1.3 var(--sans); color: var(--faint); opacity: .85; margin-top: 6rpx; white-space: nowrap; }
+/* 三栏统计：小屏 / 200% 字号下标签不再被压成竖排。
+   每栏有最小宽度（64px），实在不够就整栏折到下一行；标签允许自然折两行，
+   字距收小、行高给足，note 取消 nowrap 避免顶到隔壁栏。 */
+.relation-stats { display: flex; flex-wrap: wrap; row-gap: 20rpx; }
+.stat { flex: 1 1 0; min-width: 64px; display: flex; flex-direction: column; gap: 8rpx; }
+.stat + .stat { border-left: 2rpx solid var(--line); padding-left: 22rpx; }
+.stat-num { font: 700 var(--fs-card)/1.15 var(--serif); color: var(--ink); }
+.stat-label { font: 500 max(23rpx, 11px)/1.4 var(--mono); letter-spacing: .5rpx; color: var(--muted); overflow-wrap: anywhere; }
+.stat-note { font: 400 max(21rpx, 10px)/1.4 var(--sans); color: var(--faint); opacity: .85; margin-top: 2rpx; white-space: normal; overflow-wrap: anywhere; }
 
 /* 身份卡 */
 .identity { display: flex; flex-direction: column; align-items: center; }
