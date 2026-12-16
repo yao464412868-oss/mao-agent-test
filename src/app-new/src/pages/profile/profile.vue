@@ -3497,8 +3497,9 @@ onShow(() => {
   height: 100%;
   width: 100%;
   box-sizing: border-box;
-  /* 底部给固定 tabBar 留安全区：原来只有 24rpx，档案各段滚到底最后一行被导航栏切掉。 */
-  padding: 8rpx 32rpx calc(140rpx + env(safe-area-inset-bottom));
+  /* 页容器本身已在 tabBar 上沿结束；原来垫 140rpx 是给整屏 100vh 时的 tabBar 让位，
+     现在只会随字号放大成一块死白（200% 时 153px，把各段滚动区压矮一截），改成 24rpx + 安全区。 */
+  padding: 8rpx 32rpx calc(24rpx + env(safe-area-inset-bottom));
 }
 .card {
   position: relative;

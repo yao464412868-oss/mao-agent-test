@@ -3706,10 +3706,12 @@ function openDanger(d: DangerSignal) {
 </script>
 
 <style scoped>
-.page { min-height: 100vh; height: 100%; background: var(--paper); }
-/* 高度用 100% 跟随页面容器（已扣掉导航栏），不再用 100vh：
-   折叠屏 / H5 下 100vh 含导航栏，滚动区会伸到标题栏下面。 */
-.content { height: 100%; padding: 0 32rpx; box-sizing: border-box; }
+.page { min-height: 0; height: 100%; background: var(--paper); overflow: hidden; }
+/* 高度用 100% 跟随页面容器（已扣掉导航栏 + tabBar），不再用 100vh、也不能留 min-height:100vh：
+   100% 被压到容器高之后 min-height:100vh 又把它撑回整屏高，页面从标题栏下沿一直伸到视口底
+   （44..775），滚动区底部 94px 落到 tabBar 后面/屏幕外 —— 滚到最底仍有一截内容看不见。
+   底部 24rpx 只是收尾留白：容器本身已经在 tabBar 上沿结束，不需要再按 tabBar 高度垫 140rpx。 */
+.content { height: 100%; padding: 0 32rpx 24rpx; box-sizing: border-box; }
 
 .hd { display: flex; align-items: flex-end; justify-content: space-between; gap: 16rpx; padding: 24rpx 0 8rpx; }
 /* 猫名长 + 右侧两个按钮时不能把按钮挤出屏幕，名字自己省略 */
@@ -3794,15 +3796,25 @@ function openDanger(d: DangerSignal) {
 }
 .danger-ack text { font: 400 max(22rpx, 10px)/1.4 var(--sans); color: var(--faint); }
 
-.block-head { display: flex; align-items: baseline; gap: 12rpx; padding: 32rpx 0 16rpx; }
+/* 区块标题行：英文小标 + 中文标题 + 一句说明。
+   窄屏 / 繁体 / 200% 字号下，说明文字的原宽放不下时整体换到第二行，
+   英文与中文标题各自 nowrap 不被压成竖排单字（原 360 宽繁体实测「檢驗」被挤成直排两行）。
+   flex-basis:auto 让说明「放得下就同行、放不下整段换行」，411 简体常规字号仍是一行。 */
+.block-head {
+  display: flex; align-items: baseline; flex-wrap: wrap;
+  gap: 4rpx 12rpx; padding: 32rpx 0 16rpx;
+}
+.block-en { flex: none; white-space: nowrap; font: 600 max(20rpx, 10px)/1.3 var(--mono); letter-spacing: 3rpx; color: var(--rust); }
+.block-title { flex: none; white-space: nowrap; font: 500 32rpx/1.2 var(--serif); color: var(--ink); }
+.block-hint { flex: 1 1 auto; min-width: 0; font: 400 max(20rpx, 10px)/1.35 var(--sans); color: var(--faint); }
 /* ===== 分段控件 ===== */
 .seg-bar {
   position: sticky; top: 0; z-index: 20;
   display: flex; gap: 8rpx;
   margin: 6rpx 0 18rpx; padding: 8rpx;
   border-radius: var(--r-pill);
-  background: rgba(243, 238, 228, .94);
-  backdrop-filter: blur(10px);
+  /* 94% 半透明在真机滚动时仍会透出正文；吸顶条一律实底纸色 */
+  background: var(--paper);
 }
 .seg-item {
   flex: 1; min-height: 46.5px;
@@ -3814,20 +3826,18 @@ function openDanger(d: DangerSignal) {
 .seg-item.on { background: var(--rust); color: #fff; }
 .seg-item:active { transform: scale(.97); }
 
-/* 吸顶影子条：只换定位，视觉保持药丸形（左右留和内容一样的边距） */
+/* 吸顶影子条：盖住的是正在滑过的正文，必须整条实底。
+   原来左右各留 32rpx 且是药丸圆角：圆角外侧 + 两侧留白能看见内容从旁边透出来。
+   改成通栏方角纸底 + 底边分隔线，正文只从它下沿露出来（top 仍由脚本实测校准）。 */
 .seg-fixed {
-  position: fixed; left: 32rpx; right: 32rpx;
-  margin: 0; z-index: 60;
-  /* 原样沿用 94% 半透明时，滚动中的正文会从条里透出来，看着像重影/花屏。
-     吸顶态必须不透明——它盖住的是正在滑过的内容。 */
+  position: fixed; left: 0; right: 0;
+  margin: 0; padding: 10rpx 32rpx 12rpx; z-index: 60;
+  border-radius: 0;
+  border-bottom: 2rpx solid var(--line);
   background: var(--paper);
   backdrop-filter: none;
   box-shadow: 0 8rpx 24rpx rgba(60, 45, 30, .10);
 }
-
-.block-en { font: 600 max(20rpx, 10px)/1 var(--mono); letter-spacing: 3rpx; color: var(--rust); }
-.block-title { font: 500 32rpx/1.2 var(--serif); color: var(--ink); }
-.block-hint { font: 400 max(20rpx, 10px)/1.3 var(--sans); color: var(--faint); }
 
 .ep-card { margin: 10rpx 0 18rpx; padding: 22rpx 24rpx; border-radius: var(--r-card); border-left: 6rpx solid var(--rust-deep); }
 .ep-head { display: flex; flex-direction: column; gap: 4rpx; }

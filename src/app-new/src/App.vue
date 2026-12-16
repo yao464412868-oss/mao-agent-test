@@ -226,7 +226,8 @@ html:not(.pc-h5-frame) .page {
               padding-right .22s cubic-bezier(.2, 0, 0, 1);
 }
 html:not(.pc-h5-frame) uni-tabbar,
-html:not(.pc-h5-frame) .uni-tabbar-bottom {
+html:not(.pc-h5-frame) .uni-tabbar-bottom,
+html:not(.pc-h5-frame) .uni-tabbar {
   transition: width .22s cubic-bezier(.2, 0, 0, 1),
               left .22s cubic-bezier(.2, 0, 0, 1);
 }
@@ -264,25 +265,47 @@ html:not(.pc-h5-frame) {
    * tabBar 铺满而正文收窄的半适配状态。 */
   /* 上架前修：原上限 640 在 iPad(834~1194) 与横屏平板上留白过大，正文被压成窄列。
      放宽到 780 / 0.78——既是连续函数无跳变，又让大屏真正用起来；
-     手机段（411→全宽、768→560）数值不变，不受影响。 */
+     手机段（411→全宽、768→560）数值不变，不受影响。
+     第 5 轮复验再修：0.78 在 iPad 834 上只算出 650，仍偏窄；≥768 单独改成
+     「视口减 48px，封顶 780」：768→720、834→780、1024+→780。
+     放在媒体查询里，手机段（<768）仍走原来的连续函数，完全不动。 */
   --col: min(780px, max(560px, 100vw * 0.78));
   --col-w: min(100vw, var(--col));
   --col-pad: max(0px, calc((100vw - var(--col-w)) / 2));
+}
+@media (min-width: 768px) {
+  html:not(.pc-h5-frame) {
+    --col: min(780px, calc(100vw - 48px));
+  }
 }
 html:not(.pc-h5-frame) .page {
   box-sizing: border-box !important;
   padding-left: var(--col-pad);
   padding-right: var(--col-pad);
 }
+/* 底部导航必须和内容列同一套变量。原来只改了外层 <uni-tabbar>（它只是 0 高壳），
+   真正画底色/排按钮的是里面那层 div.uni-tabbar（position:fixed; left:0; right:0），
+   它没被收窄 → 834 的 iPad 上正文 650、底导 834 拉满、图标对不上列。
+   三层都钉成 --col-w / --col-pad，手机段 pad=0、col-w=100vw，数值不变。 */
 html:not(.pc-h5-frame) uni-tabbar,
-html:not(.pc-h5-frame) .uni-tabbar-bottom {
+html:not(.pc-h5-frame) .uni-tabbar-bottom,
+html:not(.pc-h5-frame) .uni-tabbar {
   width: var(--col-w) !important;
   left: var(--col-pad) !important;
   right: auto !important;
 }
-html:not(.pc-h5-frame) .uni-tabbar__border {
-  width: var(--col-w) !important;
-  left: var(--col-pad) !important;
+html:not(.pc-h5-frame) .uni-tabbar-border {
+  width: 100% !important;
+  left: 0 !important;
+}
+/* H5 原生导航栏是 fixed 的页头：不管 pages.json 的 navigationBarBackgroundColor
+   有没有带到（200% 字号 / 不同壳里偶发丢失），都钉死纸色实底 + 层级，
+   滚动正文绝不会从标题后面透出来。 */
+html:not(.pc-h5-frame) .uni-page-head {
+  background-color: var(--paper) !important;
+  /* 底边用 inset 阴影画 1px 分隔线（不占高度，44px 占位不用跟着改）：
+     正文滚到标题下沿时有一条清楚的边界，不会像从标题后面直接透出来。 */
+  box-shadow: inset 0 -1px 0 rgba(33, 30, 26, .07) !important;
 }
 /* 顶部栏是 absolute 全宽，里面的猫名胶囊原本贴屏幕左边 14px。
    补上内容列偏移 + 原有的 28rpx 内边距；手机上 --col-pad=0，等于原值。 */
@@ -307,16 +330,21 @@ html:not(.pc-h5-frame) .topbar {
      正文只有 11–13px、说明 9–10px，大屏上明显偏小。适度抬高 rpx 基准
      （1rpx = font-size/32）：17.5px 起，正文约 +9%，说明同步放大。
      只抬一档、不放开跟随屏宽，避免回到"整个界面被放大镜罩住"。 */
+  /* 第 5 轮复验：iPad 834（竖屏）上字号仍只有 12px 为主、正文 14px。
+     在 768 起把根字号再抬到 18.5（28rpx 正文 = 16.2px、26rpx = 15.0px），
+     ≥1024 再抬一档到 19。手机段（<768）仍按上面的 17.5 只作用于 ≥600。 */
   html:not(.pc-h5-frame) {
     font-size: 17.5px !important;
   }
-
-  /* 内容列宽度已上移为全局连续函数，不再按断点切换，见上方说明 */
 }
-@media (min-width: 900px) {
-  /* 更宽的平板 / iPad Pro / 横屏：再抬一档，正文约 +16% */
+@media (min-width: 768px) {
   html:not(.pc-h5-frame) {
     font-size: 18.5px !important;
+  }
+}
+@media (min-width: 1024px) {
+  html:not(.pc-h5-frame) {
+    font-size: 19px !important;
   }
 }
 

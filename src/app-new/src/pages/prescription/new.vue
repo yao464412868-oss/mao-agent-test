@@ -1,5 +1,5 @@
 <template>
-  <view class="page">
+  <view class="page" :style="kbStyle">
     <scroll-view scroll-y class="content" :show-scrollbar="false" :scroll-into-view="scrollTo" scroll-with-animation>
       <!-- 常驻免责：不可折叠，合规要求 -->
       <view v-if="draftOther" class="draft-bar">
@@ -239,7 +239,7 @@
 
 <script setup lang="ts">
 import { say, t as tt } from '../../locale'
-import { ref, reactive, computed, watch } from 'vue'
+import { ref, reactive, computed, watch, onMounted, onUnmounted, nextTick } from 'vue'
 import WheelPicker from '../../components/wheel-picker/wheel-picker.vue'
 import { onLoad } from '@dcloudio/uni-app'
 import { capturePhoto, addMoment, listMoments, resolveThumb, openSystemGallery } from '../../services/moments'
@@ -319,6 +319,57 @@ const photoPath = ref('')
 const photoMomentId = ref('')
 const rawText = ref('')
 const items = ref<FormItem[]>([])
+
+/* ===== 键盘让位 + 吸底条真实高度 =====
+ * 200% 字号下 .dock（提示行折两行 + 大按钮）能涨到 ~220px，软键盘再占掉半屏。
+ * ① 键盘：拿 visualViewport 与 innerHeight 的差值（与对话页同一套）垫到 .page 的
+ *    padding-bottom：视口没被系统自己缩小时（部分机型 adjustResize 不生效），
+ *    dock 也能顶到键盘上沿；视口已缩小时差值为 0，不会重复垫。
+ * ② 吸底条高度实测进 --dock-h：滚到底的预留高度跟着它走，不再写死 260rpx 猜。 */
+const kbPx = ref(0)
+const kbStyle = computed(() => (kbPx.value > 0 ? `padding-bottom:${kbPx.value}px` : ''))
+let vvSync: any = null
+let dockRO: any = null
+function syncDockH() {
+  try {
+    const dock = document.querySelector('.dock') as HTMLElement | null
+    const page = document.querySelector('.page') as HTMLElement | null
+    if (!dock || !page) return
+    const h = Math.ceil(dock.getBoundingClientRect().height)
+    if (h > 0) page.style.setProperty('--dock-h', h + 'px')
+  } catch { /* 量不到就按 CSS 里的默认值，不影响使用 */ }
+}
+onMounted(() => {
+  nextTick(() => {
+    syncDockH()
+    try {
+      const dock = document.querySelector('.dock') as HTMLElement | null
+      if (dock && typeof ResizeObserver !== 'undefined') {
+        dockRO = new ResizeObserver(() => syncDockH())
+        dockRO.observe(dock)
+      }
+    } catch { /* 忽略 */ }
+  })
+  // #ifdef H5 || APP-PLUS
+  const vv: any = (window as any).visualViewport
+  if (vv) {
+    vvSync = () => {
+      const diff = Math.round(window.innerHeight - vv.height)
+      kbPx.value = diff > 120 ? diff : 0
+    }
+    vv.addEventListener('resize', vvSync)
+    vv.addEventListener('scroll', vvSync)
+  }
+  // #endif
+})
+onUnmounted(() => {
+  try { dockRO?.disconnect() } catch { /* 忽略 */ }
+  const vv: any = (window as any).visualViewport
+  if (vv && vvSync) {
+    vv.removeEventListener('resize', vvSync)
+    vv.removeEventListener('scroll', vvSync)
+  }
+})
 
 /* ===== 草稿自动保存 =====
    这个页面要手打一整张处方，返回键一按就全没了（实测：输入后返回两次，
@@ -1069,7 +1120,9 @@ onLoad(async (q: any) => {
 </script>
 
 <style scoped>
-.page { --fs-micro: 22rpx; --fs-caption: 24rpx; height: 100vh; display: flex; flex-direction: column; }
+/* box-sizing:border-box + inline padding-bottom（键盘高度）：flex 列里把子项整体顶到键盘上沿，
+   而不是把页面撑高。App.vue 已把 H5 的 .page 高度钉成 100%（uni 页面容器，已扣导航栏）。 */
+.page { --fs-micro: 22rpx; --fs-caption: 24rpx; height: 100vh; box-sizing: border-box; display: flex; flex-direction: column; }
 /* 不加 box-sizing，padding 会被加在 100% 宽度之外：
    390 屏上整页实宽 419，能左右拖动 29px，卡片右边被切 */
 .content { flex: 1; min-height: 0; width: 100%; box-sizing: border-box; padding: 0 28rpx calc(24rpx + env(safe-area-inset-bottom)); }
@@ -1174,10 +1227,12 @@ onLoad(async (q: any) => {
   font: 400 max(26rpx, 11px)/1.6 var(--sans); color: var(--ink);
 }
 .field-note { display: block; margin-top: 10rpx; font: 400 max(21rpx, 10px)/1.4 var(--sans); color: var(--faint); }
-.paste-row { display: flex; align-items: center; gap: 14rpx; margin-top: 14rpx; }
+/* 两个按钮一排，放不下就各占一整行：200% 字号下原来「按原文自动拆条」被挤成竖排单字、
+   「粘贴」独占一大条。允许折行 + 不折字，两个按钮各自完整可读、可点。 */
+.paste-row { display: flex; flex-wrap: wrap; align-items: center; gap: 14rpx; margin-top: 14rpx; }
 .paste-btn {
-  flex: 1; min-height: 88rpx; display: inline-flex; align-items: center; justify-content: center;
-  padding: 0 18rpx; border-radius: 999rpx;
+  flex: 1 1 auto; min-height: 88rpx; display: inline-flex; align-items: center; justify-content: center;
+  padding: 10rpx 18rpx; border-radius: 999rpx; white-space: nowrap;
   background: var(--rust-soft); border: 2rpx solid rgba(169,80,47,.26);
 }
 .paste-btn text, .paste-btn { font: 500 max(23rpx, 11px)/1 var(--sans); color: var(--rust-deep); }
@@ -1293,10 +1348,10 @@ onLoad(async (q: any) => {
 .confirm-row.done .ck { background: var(--rust); border-color: var(--rust); }
 .add-item { display: flex; align-items: center; justify-content: center; min-height: 88rpx; padding: 8rpx 0 4rpx; text-align: center; font: 500 max(25rpx, 11px)/1 var(--sans); color: var(--rust-deep); }
 .bottom-note { padding: 8rpx 12rpx 20rpx; font: 400 max(22rpx, 10px)/1.55 var(--sans); color: var(--faint); }
-/* 表单末尾留白：底部「保存修改」吸底条会盖住最后几行（展开条目/键盘弹起时更明显）。
-   200% 字号下提示行 + 按钮都会变高（吸底条最高可到 ~130px），120rpx 不再够用；
-   加大到 260rpx + 24px，保证末行输入框能完整滚到吸底条上方。 */
-.pad { height: calc(260rpx + 24px + env(safe-area-inset-bottom)); }
+/* 表单末尾留白：跟着吸底条实测高度走（--dock-h 由脚本按 .dock 实际高度写入，200% 字号下
+   提示行折行 + 按钮长高都会重新量）。后面再补 44px 余量：滚到最底时最后一行输入框 /
+   「按原文自动拆条」按钮能完整停在吸底条上方，软键盘弹起也不被盖。 */
+.pad { height: calc(var(--dock-h, 180px) + 44px + env(safe-area-inset-bottom)); }
 .dock { flex: none; box-sizing: border-box; padding: 14rpx 28rpx 24rpx; background: rgba(243,238,228,.96); border-top: 2rpx solid var(--line); }
 .dock-btn {
   min-height: 96rpx; padding: 10rpx 24rpx; box-sizing: border-box;

@@ -320,8 +320,10 @@ function goProfile() {
 </script>
 
 <style scoped>
-.page { min-height: 100vh; background: var(--paper); }
-.content { height: 100vh; padding: 0 32rpx; box-sizing: border-box; }
+/* 与 health.vue 同一处坑：min-height:100vh 会压过 100% 把页面撑到视口底，
+   滚动区底部被 tabBar 盖住 / 伸出屏幕外；高度只跟 uni 页面容器走。 */
+.page { min-height: 0; height: 100%; overflow: hidden; background: var(--paper); }
+.content { height: 100%; padding: 0 32rpx 24rpx; box-sizing: border-box; }
 
 .hd { padding: 24rpx 0 12rpx; }
 .hd-name { display: block; font: 600 40rpx/1.2 var(--serif); color: var(--ink); }

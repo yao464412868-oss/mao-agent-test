@@ -2341,8 +2341,8 @@ onShow(() => {
   color: var(--rust);
 }
 .block-title {
-  flex: 0 1 auto;           /* 标题可压缩但不被挤成竖排：min-width 保底 */
-  min-width: 0;
+  flex: none;              /* 标题不参与压缩：200%/窄屏下整段 nowrap，挤不下就把后面的计数/按钮折到下一行，绝不拆成单字竖排 */
+  white-space: nowrap;
   font: 700 var(--fs-sub)/1.2 var(--serif);
   letter-spacing: 4rpx;
   color: var(--ink);

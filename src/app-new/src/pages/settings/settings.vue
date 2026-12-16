@@ -22,6 +22,19 @@
             ><text>{{ $t(n.key) }}</text></view>
           </view>
         </scroll-view>
+        <!-- 可横滑提示：右/左还有标签时，边缘渐隐 + 一个常驻圆形箭头按钮。
+             原来只有一层很淡的渐隐，200% 字号（「备份」只剩 4px）和 5.2 吋繁体（「回馈」被切、
+             「关于」在屏外）下看不出这排还能滑。箭头是真的按钮：点一下往那边翻一屏。 -->
+        <view v-if="navMore.right" class="secnav-fade r" aria-hidden="true"></view>
+        <view v-if="navMore.left" class="secnav-fade l" aria-hidden="true"></view>
+        <view
+          v-if="navMore.right" class="secnav-more r" role="button" aria-label="›"
+          @tap.stop="navScroll(1)"
+        ><text class="secnav-more-i">›</text></view>
+        <view
+          v-if="navMore.left" class="secnav-more l" role="button" aria-label="‹"
+          @tap.stop="navScroll(-1)"
+        ><text class="secnav-more-i">‹</text></view>
       </view>
 
       <!-- ① 对话引擎（本页主操作） -->
@@ -812,7 +825,7 @@ import {
   OEM_STEPS, hasPowerBridge, oemBrand, batteryState,
   openOemAutoStart, openBatteryOptimizations,
 } from '../../services/oem-power'
-import { ref, computed, onUnmounted, nextTick } from 'vue'
+import { ref, computed, onMounted, onUnmounted, nextTick } from 'vue'
 // 自绘确认框：系统 showModal 的白底 + 系统蓝按钮和这套米纸界面不搭
 import AppDialog from '../../components/app-dialog/app-dialog.vue'
 import WheelPicker from '../../components/wheel-picker/wheel-picker.vue'
@@ -1936,6 +1949,8 @@ function onLangConfirm(v: string) {
   if (!hit || hit.id === localeNow.value) return
   setLocale(hit.id)
   localeNow.value = hit.id
+  // 切换语言后胶囊文字宽窄全变：重算分页条还能不能横滑 / 该不该出箭头
+  refreshNavMoreSoon()
   // 给一句确认：语言这种东西切完没有明显反馈，用户会怀疑没生效
   showToast(t('lang.switched', [hit.name]))
 }
@@ -1973,9 +1988,81 @@ function jumpTo(id: string) {
   nextTick(() => { scrollInto.value = id })
 }
 
+/* ===== 分页条横滑：有没有被藏在左/右，给箭头 + 渐隐 =====
+ * 窄屏 / 繁体 / 200% 字号下 8 个胶囊一排放不下，只露一半会让人以为只有这几个。
+ * 用最里层真正滚动的那层（overflow-x auto）的 scrollLeft / scrollWidth 判方向；
+ * 原生 scroll 用捕获阶段挂在 window 上（这套 WebView 里 scroll-view 的 @scroll 不一定触发）。 */
+const navMore = ref({ left: false, right: false })
+let navSc: HTMLElement | null = null
+function findNavScroller(): HTMLElement | null {
+  try {
+    const host = document.querySelector('.secnav-scroll')
+    if (!host) return null
+    const cands = Array.from(host.querySelectorAll('.uni-scroll-view')) as HTMLElement[]
+    return cands.find(e => {
+      const ox = getComputedStyle(e).overflowX
+      return ox === 'auto' || ox === 'scroll'
+    }) || null
+  } catch { return null }
+}
+function updateNavMore() {
+  try {
+    if (!navSc || !navSc.isConnected) navSc = findNavScroller()
+    const el = navSc
+    if (!el) return
+    const max = el.scrollWidth - el.clientWidth
+    const l = el.scrollLeft > 2
+    const rgt = max - el.scrollLeft > 2
+    if (navMore.value.left !== l || navMore.value.right !== rgt) navMore.value = { left: l, right: rgt }
+  } catch { /* 量不到就不显示箭头，不影响滑动 */ }
+}
+function navScroll(dir: number) {
+  try {
+    if (!navSc || !navSc.isConnected) navSc = findNavScroller()
+    const el = navSc
+    if (!el) return
+    const step = Math.max(96, Math.round(el.clientWidth * 0.72))
+    try { el.scrollBy({ left: dir * step, behavior: 'smooth' }) } catch { el.scrollLeft = el.scrollLeft + dir * step }
+    // 平滑滚动结束（或被 WebView 吞掉 scroll 事件）后补两次状态，箭头不会卡住
+    setTimeout(updateNavMore, 140)
+    setTimeout(updateNavMore, 460)
+  } catch { /* 忽略 */ }
+}
+function refreshNavMoreSoon() {
+  nextTick(() => {
+    updateNavMore()
+    setTimeout(updateNavMore, 120)
+    setTimeout(updateNavMore, 420)
+  })
+}
+let navRO: any = null
+onMounted(() => {
+  refreshNavMoreSoon()
+  window.addEventListener('scroll', updateNavMore, true)
+  window.addEventListener('resize', updateNavMore)
+  // 系统字号 / 字体缩放 / 语言切换后胶囊宽度会变：ResizeObserver 补一次重算，
+  // 不依赖 resize 事件（改根字号不一定触发 window resize）。
+  try {
+    if (typeof ResizeObserver !== 'undefined') {
+      navRO = new ResizeObserver(() => updateNavMore())
+      const host = document.querySelector('.secnav-scroll')
+      const inner = document.querySelector('.secnav-inner')
+      if (host) navRO.observe(host)
+      if (inner) navRO.observe(inner)
+    }
+  } catch { /* 忽略 */ }
+})
+onUnmounted(() => {
+  window.removeEventListener('scroll', updateNavMore, true)
+  window.removeEventListener('resize', updateNavMore)
+  try { navRO?.disconnect() } catch { /* 忽略 */ }
+})
+
 onShow(() => {
   // 导航栏标题 / tabBar 文字来自静态配置，按当前语言重设一遍
   applyChrome()
+  // 回到本页 / 旋转 / 系统字号变化后，分页条是否溢出要重算（箭头跟着出现或消失）
+  refreshNavMoreSoon()
   probeTts(); void refreshStorage(); refreshBackup()
   // 一进来就先看一眼通没通：只在「进阶展开 + 有 Key + 还没测过」时自动测，
   // 免得用户以为配好了，其实是 Key 填错了。测过就保留结果，不反复打扰。
@@ -2016,46 +2103,75 @@ onShow(() => {
 }
 
 /* ---------- 内容 ---------- */
-/* 底部留出导航栏 + 安全区的高度：原来只有 24rpx，滚到最底最后一行（FEEDBACK 末句、
-   开源许可）被固定 tabBar 盖住。tabBar 约 100rpx，再叠安全区，多留一屏余量确保完整露出。 */
-.content { flex: 1; min-height: 0; width: 100%; box-sizing: border-box; padding: 0 32rpx calc(140rpx + env(safe-area-inset-bottom)); }
+/* 底部不再垫 140rpx：App.vue 已让 .page 只占 uni 页面容器（容器本身就在 tabBar 上沿结束），
+   这层 rpx 内边距会被字号放大——200% 时变成 153px 的死白带，把滚动区压矮一截。
+   改成 24rpx + 安全区，常规字号/200% 都只留一点点呼吸空间。 */
+.content { flex: 1; min-height: 0; width: 100%; box-sizing: border-box; padding: 0 32rpx calc(24rpx + env(safe-area-inset-bottom)); }
 
-/* 吸顶导航：横排胶囊，可横向滚动。背景做成纸上渐变，滚到底下时不会露出卡片 */
+/* 吸顶导航：横排胶囊，可横向滚动。必须实底纸色：原来的渐变底部两成是 86% 半透明，
+   滚到卡片从下面过时会隐约透出来。 */
 .secnav {
   position: sticky;
   top: 0;
   z-index: 8;
   margin: 0 -32rpx;
   padding: 10rpx 32rpx 12rpx;
-  background: linear-gradient(180deg, var(--paper) 74%, rgba(243, 238, 228, .86) 100%);
+  background: var(--paper);
+  box-shadow: 0 2rpx 0 rgba(33, 30, 26, .05);
 }
 .secnav-scroll { width: 100%; white-space: nowrap; }
-/* 右缘渐隐常驻提示"还能往右滑"，别让被切一半的「反馈」看着像全部。
-   纯装饰、pointer-events:none，不挡最后一颗标签的点击。 */
-.secnav::after {
-  content: '';
-  position: absolute;
-  top: 0; right: 0; bottom: 0;
-  width: 92rpx;
+/* 可横滑提示：右/左还有标签时，边缘渐隐 + 常驻圆形箭头（见模板）。
+   盖在滚动区之上但 pointer-events:none；箭头本体是按钮，自己接点击。 */
+.secnav-fade {
+  position: absolute; top: 0; bottom: 0;
+  width: 112rpx;
   pointer-events: none;
-  background: linear-gradient(90deg, rgba(243, 238, 228, 0), var(--paper) 82%);
+  z-index: 1;
 }
-.secnav-inner { display: inline-flex; gap: 8rpx; padding-right: 72rpx; }
+.secnav-fade.r { right: 32rpx; background: linear-gradient(90deg, rgba(243, 238, 228, 0), var(--paper) 76%); }
+.secnav-fade.l { left: 32rpx; background: linear-gradient(270deg, rgba(243, 238, 228, 0), var(--paper) 76%); }
+.secnav-more {
+  position: absolute; top: 50%;
+  transform: translateY(-50%);
+  z-index: 2;
+  width: 38px; height: 38px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--paper);
+  border: 2rpx solid rgba(33, 30, 26, .22);
+  box-shadow: 0 4rpx 12rpx rgba(60, 45, 30, .18);
+}
+/* 箭头必须整个落在横滑容器（.secnav 的内边距以内）里：超出滚动区右缘的部分会被
+   滚动容器的 overflow 裁掉，点击也落不到（200% 下实测中心点落在裁切线外，点不动）。
+   32rpx 内边距 + 6rpx 间隔 = right/left: 38rpx。 */
+.secnav-more.r { right: 38rpx; }
+.secnav-more.l { left: 38rpx; }
+.secnav-more:active { background: var(--rust-soft); }
+.secnav-more-i {
+  display: block;
+  font: 700 24px/1 var(--sans);
+  color: var(--rust);
+  margin-top: -3px;
+}
+.secnav-inner { display: inline-flex; gap: 8rpx; padding-right: 84rpx; }
 .navchip {
   flex: none;
   /* 原 64rpx(35dp) 点不准。设 46px 而不是 44：
-     2rpx 边框 + box-sizing 在 WebView 里实测会把 44 量成 43，留 2px 余量。 */
-  height: 46px;
+     2rpx 边框 + box-sizing 在 WebView 里实测会把 44 量成 43，留 2px 余量。
+     min-height 而不是死 height：200% 字号下文字比 46px 高时胶囊跟着长高，不被压扁/压穿。 */
+  min-height: 46px;
   box-sizing: border-box;
-  /* 8 个二级标签在 390 屏放不下：24rpx→16rpx，配合 gap 收窄，
-     让「反馈」尽量露全；真放不下仍可横滑，右缘渐隐已给出提示。 */
-  padding: 0 16rpx;
+  /* 8 个二级标签要在 360 宽繁体（5.2 吋）也一排放得下：24rpx→16rpx、横向内边距 16rpx→12rpx，
+     配合 8rpx 间隙刚好收进一屏（放不下时仍有渐隐 + 箭头可横滑）。 */
+  padding: 6rpx 12rpx;
   border-radius: 999rpx;
   display: flex;
   align-items: center;
+  white-space: nowrap;
   border: 2rpx solid var(--line);
   background: rgba(255, 255, 255, .62);
-  font: 500 max(22rpx, 10px)/1 var(--sans);
+  font: 500 max(22rpx, 10px)/1.2 var(--sans);
   color: var(--muted);
 }
 .navchip:active { background: var(--rust-soft); color: var(--rust-deep); border-color: rgba(169, 80, 47, .3); }
