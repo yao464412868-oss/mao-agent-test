@@ -744,5 +744,53 @@
       "font_scale": 1.0,
       "theme": "light"
     }
+  },
+  {
+    "id": "ios_iphone_hans",
+    "platform": "web",
+    "profile": "iPhone SE 简体用户，上架前 iOS  Safari 测试。",
+    "goal": "小屏 iPhone 上走一遍核心流程，找出布局挤压、按钮被切。",
+    "locale": "zh-Hans",
+    "geo": [
+      31.23,
+      121.47
+    ],
+    "device": {
+      "name": "iPhone SE, Safari (WebKit)",
+      "emulate": "iPhone SE",
+      "theme": "light"
+    }
+  },
+  {
+    "id": "ios_iphone_hant",
+    "platform": "web",
+    "profile": "iPhone 16 繁体用户，上架前 iOS  Safari 测试。",
+    "goal": "找出未翻繁体、简繁混排、文字截断。",
+    "locale": "zh-Hant",
+    "geo": [
+      25.03,
+      121.565
+    ],
+    "device": {
+      "name": "iPhone 16, Safari (WebKit)",
+      "emulate": "iPhone 16",
+      "theme": "light"
+    }
+  },
+  {
+    "id": "ios_ipad",
+    "platform": "web",
+    "profile": "iPad Pro 大屏用户，上架前 iOS  Safari 测试。",
+    "goal": "在大屏上找出布局拉伸、空白过多、文字过小。",
+    "locale": "zh-Hans",
+    "geo": [
+      31.23,
+      121.47
+    ],
+    "device": {
+      "name": "iPad Pro 13-inch (M4), Safari (WebKit)",
+      "emulate": "iPad Pro 13-inch (M4)",
+      "theme": "light"
+    }
   }
 ]
