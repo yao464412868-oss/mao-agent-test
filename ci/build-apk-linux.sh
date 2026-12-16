@@ -161,7 +161,7 @@ if [ "$USE_RELEASE" = "1" ]; then
   if [ ! -f "$KS" ]; then echo "!! 找不到正式签名库 $KS"; exit 1; fi
   if [ -z "$PASS" ]; then echo "!! 需要 KS_PASS 环境变量（签名库口令）"; exit 1; fi
   echo "    使用正式签名: $KS (alias=$ALIAS)"
-  "$BT/apksigner.bat" sign \
+  "$BT/apksigner" sign \
     --ks "$KS" --ks-pass "pass:$PASS" --key-pass "pass:$PASS" \
     --ks-key-alias "$ALIAS" --min-sdk-version 24 \
     --out "$OUT_APK" build/aligned.apk
@@ -170,7 +170,7 @@ if [ "$USE_RELEASE" = "1" ]; then
   ls -lh "$OUT_APK"
   echo "安装/上传：$OUT_APK"
 else
-  "$BT/apksigner.bat" sign \
+  "$BT/apksigner" sign \
     --ks debug.keystore --ks-pass pass:android --key-pass pass:android \
     --ks-key-alias androiddebugkey --min-sdk-version 24 \
     --out out/mao-app-test.apk build/aligned.apk
