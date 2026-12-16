@@ -134,9 +134,13 @@ onShow(() => {
   /*
    * 导航栏标题和 tabBar 文字来自 pages.json，是编译期写死的静态配置，
    * 不参与 i18n。所以每次回到前台都按当前语言重刷一遍。
-   * 延到下一帧：onShow 时首个页面可能还没挂载完，太早设标题会被忽略。
+   * 原来只 setTimeout(0)：冷启动载入画面期间 tabBar 还停在 pages.json 的
+   * 静态简体「对话/日程/档案/百科/设置」，载入完成才变繁体（复验 major）。
+   * 现在同步先刷一次（此时 tabBar 已建好），下一帧再兜底一次。
    */
+  try { applyChrome() } catch { /* 忽略 */ }
   setTimeout(() => applyChrome(), 0);
+  setTimeout(() => applyChrome(), 120);
 });
 onHide(() => {
   // 切后台的落盘由 backup.ts 的 visibilitychange 监听负责，这里不用重复做
