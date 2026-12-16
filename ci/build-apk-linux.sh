@@ -14,7 +14,7 @@ export MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*'
 SDK="${ANDROID_SDK_ROOT:-C:/Users/Administrator/AppData/Local/Android/Sdk}"
 BT="$(ls -d "$SDK"/build-tools/* | tail -1)"
 AJ="$(ls "$SDK"/platforms/*/android.jar | tail -1)"
-HERE="$(cd "$(dirname "$0")" && pwd)"
+HERE="$(pwd)"   # 由调用方 cd 到 android-shell 后执行
 cd "$HERE"
 
 echo "SDK     : $SDK"
