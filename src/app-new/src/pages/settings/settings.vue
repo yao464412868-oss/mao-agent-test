@@ -2473,7 +2473,7 @@ onShow(() => {
 }
 .set-row:last-of-type { border-bottom: none; }
 .set-row.tight { min-height: 0; padding: 20rpx 0 0; border-bottom: none; }
-.set-info { flex: 1 1 200rpx; min-width: 0; display: flex; flex-direction: column; gap: 8rpx; }
+.set-info { flex: 1 1 200rpx; min-width: 0; display: flex; flex-direction: column; gap: 8rpx; padding-right: 14rpx; }
 .set-name { display: block; min-width: 0; font: 600 var(--fs-body)/1.3 var(--serif); color: var(--ink); overflow-wrap: anywhere; word-break: break-word; }
 .set-sub { display: block; min-width: 0; font: 500 var(--fs-micro)/1.4 var(--sans); color: var(--muted); overflow-wrap: anywhere; word-break: break-word; }
 .set-row.danger .set-name { color: var(--rust); }
@@ -2840,7 +2840,11 @@ onShow(() => {
   background: rgba(255, 255, 255, .52);
   border: 2rpx solid rgba(255, 255, 255, .78);
 }
-.bk-num { display: block; font: 600 max(30rpx, 12px)/1.2 var(--serif); color: var(--ink); }
+/* 小屏繁体实测：「還沒選位置，點一下選」和右列「11 項資料」重叠。
+   两列是 flex 子项但没设 flex/min-width:0 —— 长文字按内容宽撑开、不收缩，
+   直接压到隔壁列。等分并允许缩，文字才会在列内折行。 */
+.bk-stat > view { flex: 1 1 0; min-width: 0; }
+.bk-num { display: block; font: 600 max(30rpx, 12px)/1.2 var(--serif); color: var(--ink); overflow-wrap: anywhere; word-break: break-word; }
 .bk-unit { display: block; margin-top: 8rpx; font: 400 max(22rpx, 10px)/1 var(--sans); color: var(--faint); letter-spacing: 1rpx; }
 .bk-note { display: block; margin-top: 14rpx; font: 400 max(22rpx, 10px)/1.5 var(--sans); color: var(--faint); }
 
