@@ -772,8 +772,8 @@
       121.565
     ],
     "device": {
-      "name": "iPhone 16, Safari (WebKit)",
-      "emulate": "iPhone 16",
+      "name": "iPhone 15 Pro Max, Safari (WebKit)",
+      "emulate": "iPhone 15 Pro Max",
       "theme": "light"
     }
   },
@@ -788,8 +788,8 @@
       121.47
     ],
     "device": {
-      "name": "iPad Pro 13-inch (M4), Safari (WebKit)",
-      "emulate": "iPad Pro 13-inch (M4)",
+      "name": "iPad Pro 11, Safari (WebKit)",
+      "emulate": "iPad Pro 11",
       "theme": "light"
     }
   }
