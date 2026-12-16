@@ -350,6 +350,13 @@ function draftKey(): string {
 const DRAFT_TTL = 3 * 86400000   // 三天没回来就丢掉，免得半年前的草稿诈尸
 const draftRestored = ref(false)
 let draftTimer: ReturnType<typeof setTimeout> | null = null
+/** 本页保存成功后置 true：草稿 watcher 不再写回。
+    否则保存后还点「全部对上了」改了 items → 又排一次 saveDraft →
+    下次进记医嘱恢复成新草稿 → 重复保存出第二张一样的医嘱卡（iOS 复验实测）。 */
+let draftLocked = false
+/** 本页刚保存出的单 id：保存后用户还能在残留界面上点「全部对上了」/逐条确认，
+    这时必须立刻落盘（replaceItems + 重建提醒），不能只改本地状态。 */
+const savedRxId = ref('')
 
 function draftHasContent(): boolean {
   return !!(rawText.value.trim() || clinic.value.trim() || doctor.value.trim()
@@ -467,6 +474,7 @@ function toggleConfirm(it: FormItem) {
   /* 自己点了核对，就别再挂着「缺这格」的琥珀色 —— 用户会以为自己漏了什么。
      只留「药名是猜的」这一条：它核对完仍然成立，改两个字就准确了。 */
   if (it.confirmed) it.low = (it.low || []).filter(x => x === 'drug')
+  void persistConfirmIfSaved()
 }
 
 /* ===== 改动留痕 =====
@@ -639,6 +647,20 @@ const unconfirmedCount = computed(() =>
 function confirmAll() {
   items.value.forEach(i => { if (isItemFilled(i)) i.confirmed = true })
   uni.showToast({ title: say('toast.t101'), icon: 'none' })
+  void persistConfirmIfSaved()
+}
+
+/**
+ * 保存成功后还停在页面上（1.2–1.9 秒的跳转等待）时，用户可能点「全部对上了」或勾选。
+ * 这些改动原来只改内存 → 跳回日程卡片还是「待你核对」，待办一条不生成（iOS 复验 major）。
+ * 已保存的步行：整体替换条目（confirmedAt 由 replaceItems 维护）→ 清旧提醒 → 重建。
+ */
+async function persistConfirmIfSaved() {
+  const id = savedRxId.value
+  if (!id) return
+  replaceItems(id, toRxItems())
+  clearRemindersOf(id)
+  try { await buildReminders(id) } catch { /* 提醒失败不影响已确认 */ }
 }
 const canSave = computed(() =>
   filledItems.value.length > 0 || !!rawText.value.trim() || hasPhoto.value
@@ -823,7 +845,7 @@ function toRxItems(): RxItem[] {
 /* 有内容才写草稿；清空则把草稿删掉，免得下次进来恢复一张空表 */
 watch([rawText, clinic, doctor, visitDate, items],
   () => {
-    if (editingId.value) return
+    if (editingId.value || draftLocked) return
     if (draftTimer) clearTimeout(draftTimer)
     draftTimer = setTimeout(() => {
       if (draftHasContent()) { saveDraft(); draftOther.value = null }
@@ -910,6 +932,9 @@ async function save() {
   }
   // 已经落盘了，草稿没用了
   clearDraft()
+  // 本页后续（保存成功后的残留界面上的确认/勾选）都不再写草稿，只往已存的这张单上落
+  draftLocked = true
+  savedRxId.value = rxId
 
   const n = await buildReminders(rxId)
   const un = pendingCount.value

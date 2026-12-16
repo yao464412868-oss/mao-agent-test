@@ -560,7 +560,7 @@ import { rawGet as readStore, rawSet as writeStore } from '../../services/store'
 import {
   listForCurrentPet, rxTitle, rxSourceBadge, rxSourceFull, rxMeta,
   rxItemLine, rxItemRaw, deletePrescription, storageWriteFailed, markGiven, unmarkGiven,
-  confirmItem, buildReminders, getPrescription,
+  confirmItem, buildReminders, getPrescription, clearRemindersOf,
   doseStateOf, dueDose, givenHistory, rxLineStatus,
   RX_KIND_META, RX_FOCUS_KEY, type Prescription
 } from '../../services/prescription'
@@ -764,10 +764,15 @@ async function confirmOne(it: any) {
   const p = curRx.value
   if (!p || it.confirmed) return
   confirmItem(p.id, it.id)
+  // 必须先清旧提醒再重建：buildReminders 只 append 不按 rxId 去重，
+  // 不清理的话确认第二条时第一条会被再建一遍 → 3 条一样的「吃药」待办（iOS 复验实测）。
+  clearRemindersOf(p.id)
   try { await buildReminders(p.id) } catch { /* 提醒失败不影响已确认 */ }
   const next = getPrescription(p.id)
   if (next) curRx.value = next
   refreshRx()
+  // 待办列表也得立刻刷新，否则卡片显示已核对、日程里却一条待办都没有
+  refreshTodos()
   showToast(say('galleryIn.t05'))
 }
 
