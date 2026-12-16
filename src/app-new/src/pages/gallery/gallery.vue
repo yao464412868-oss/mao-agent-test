@@ -335,7 +335,15 @@
             <!-- 自动排的提醒要能说清出处：来源是原文里命中的那段，点一下进编辑改 -->
             <text v-if="it.autoFrom && it.confirmed" class="rx-auto" @tap.stop="editRx">{{ $t('galleryIn.t110', [it.autoFrom]) }}<text class="rx-auto-go">{{ $t('galleryIn.t111') }}</text></text>
           </view>
-          <text class="rx-ck">{{ it.confirmed ? $t('galleryIn.t05') : $t('galleryIn.t06') }}</text>
+          <!-- 拆条保存后不自动确认（医疗内容不替用户点头），但原来这里只是只读标签，
+               用户点它没反应、又找不到编辑页的勾选框 → 永远「待你核对」，提醒/按顿打卡/待办
+               全都不生成（17 台 iOS 复验两个 major 同根因）。改成点一下就确认这一条。 -->
+          <text
+            class="rx-ck" :class="{ todo: !it.confirmed }"
+            @tap.stop="confirmOne(it)"
+            :role="it.confirmed ? undefined : 'button'"
+            :aria-label="it.confirmed ? undefined : $t('rxIn.t11')"
+          >{{ it.confirmed ? $t('galleryIn.t05') : $t('galleryIn.t06') }}</text>
         </view>
         <view v-if="curRx.imageMomentId" class="rx-origin" @tap="openRxOrigin">{{ $t('gallery.t29') }}</view>
         <!-- 喂药打卡：从"记了一张单子"走到"今天喂过了" -->
@@ -552,6 +560,7 @@ import { rawGet as readStore, rawSet as writeStore } from '../../services/store'
 import {
   listForCurrentPet, rxTitle, rxSourceBadge, rxSourceFull, rxMeta,
   rxItemLine, rxItemRaw, deletePrescription, storageWriteFailed, markGiven, unmarkGiven,
+  confirmItem, buildReminders, getPrescription,
   doseStateOf, dueDose, givenHistory, rxLineStatus,
   RX_KIND_META, RX_FOCUS_KEY, type Prescription
 } from '../../services/prescription'
@@ -745,6 +754,22 @@ function openRx(p: Prescription) {
   pendingUndoAt.value = 0
 }
 function closeRx() { curRx.value = null; rxConfirmDel.value = false; dragY.value = 0 }
+
+/**
+ * 在医嘱卡片上直接核对一条（原来自动确认被去掉后，没地方能确认）。
+ * 确认后要重建提醒：提醒生成、按顿打卡（doseStateOf 只算 confirmed 的药）
+ * 都依赖 confirmed，不重建就会出现「确认了但还不提醒」。
+ */
+async function confirmOne(it: any) {
+  const p = curRx.value
+  if (!p || it.confirmed) return
+  confirmItem(p.id, it.id)
+  try { await buildReminders(p.id) } catch { /* 提醒失败不影响已确认 */ }
+  const next = getPrescription(p.id)
+  if (next) curRx.value = next
+  refreshRx()
+  showToast(say('galleryIn.t05'))
+}
 
 /* 底部抽屉下拉关闭。只认把手，不监听整个面板 —— 面板里还要纵向滚内容，会互相抢手势。 */
 const dragY = ref(0)
@@ -2105,6 +2130,8 @@ onShow(() => {
 }
 .rx-del-btn.danger { color: #b04a2a; border-color: rgba(176, 74, 42, .4); background: rgba(176, 74, 42, .07); }
 .rx-ck { flex: none; margin-left: auto; font: 400 max(21rpx, 10px)/1.45 var(--sans); color: var(--faint); white-space: nowrap; }
+/* 待核对：可点，明显区别于已核对；热区撑到 48rpx 高 */
+.rx-ck.todo { color: var(--rust-deep); text-decoration: underline; text-underline-offset: 4rpx; padding: 12rpx 0 12rpx 12rpx; min-height: 44rpx; display: inline-flex; align-items: center; }
 .rx-origin { margin-top: 24rpx; text-align: center; font: 500 max(23rpx, 11px)/1.4 var(--sans); color: var(--rust-deep); }
 .rx-sheet-btn {
   margin-top: 20rpx; min-height: 88rpx; border-radius: 999rpx;
