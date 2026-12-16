@@ -8,5 +8,4 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: "17" }
       - name: List device ids
-        run: |
-          $ANDROID_HOME/cmdline-tools/latest/bin/avdmanager list device 2>/dev/null | grep -B1 -iE 'Pixel Fold|Pixel Tablet|Pixel 9 Pro XL|Nexus 5X' | head -80
+        run: $ANDROID_HOME/cmdline-tools/latest/bin/avdmanager list device 2>/dev/null | grep -B1 -i 'Pro Fold' | head -20
