@@ -536,21 +536,65 @@ onUnmounted(() => {
     vv.removeEventListener('resize', vvSync)
     vv.removeEventListener('scroll', vvSync)
   }
+  showTabbarForKb()
+})
+// #endif
+
+// 键盘弹出时收起、收起后还原。uni 在 H5 上这些 API 返回 Promise，失败会异步 reject；
+// 同步 try/catch 接不住，必须加 fail 回调并吞掉 Promise 拒绝（否则控制台冒 [object Object]）。
+let tabbarHiddenByKb = false
+function hideTabbarForKb() {
+  if (tabbarHiddenByKb) return
+  tabbarHiddenByKb = true
+  try {
+    const r: any = (uni as any).hideTabBar({ animation: false, fail: () => {} })
+    if (r && typeof r.catch === 'function') r.catch(() => {})
+  } catch { /* 忽略 */ }
+}
+function showTabbarForKb() {
+  if (!tabbarHiddenByKb) return
+  tabbarHiddenByKb = false
+  try {
+    const r: any = (uni as any).showTabBar({ animation: false, fail: () => {} })
+    if (r && typeof r.catch === 'function') r.catch(() => {})
+  } catch { /* 忽略 */ }
+}
+
+// #ifdef H5
+// H5 / iOS Safari：input 聚焦不等于键盘弹起（没有真实键盘时 focus 之后也不会再 blur）。
+// 只有 visualViewport 真被键盘顶掉 >120px 时才收起空态和 tabBar；键盘收起自动恢复。
+// 这样点「先说一句」即使键盘没弹出来，空态文案和底部导航也都还在，不会整屏空白。
+watch(kbPx, v => {
+  if (v > 0) {
+    kbTyping.value = true
+    hideTabbarForKb()
+  } else {
+    kbTyping.value = false
+    showTabbarForKb()
+  }
 })
 // #endif
 
 function onFieldFocus() {
+  // #ifndef H5
+  // APP-PLUS 原生壳：原生键盘随 focus 弹起，保持"聚焦即让位、失焦即恢复"。
   kbTyping.value = true
   // 键盘已经占掉半屏，底部那排 tab 再压在上面就只剩两行可视区了。
   // 打字时先收起，失焦再放回来。
-  try { (uni as any).hideTabBar({ animation: false }) } catch { /* 忽略 */ }
-  // 输入时把空状态提示收掉，别和键盘抢位置
+  hideTabbarForKb()
+  // #endif
+  // H5 不把 focus 当"键盘已弹"：kbTyping / tabBar 交给上面的 kbPx 监听。
+  // 这里只滚到底，保证输入条和最新消息在可视区。
   setTimeout(() => scrollToBottom(), 60)
 }
 function onFieldBlur() {
+  // #ifndef H5
   kbTyping.value = false
+  // #endif
   inputFocus.value = false
-  try { (uni as any).showTabBar({ animation: false }) } catch { /* 忽略 */ }
+  // #ifndef H5
+  showTabbarForKb()
+  // #endif
 }
 
 // 人格在首次启动时随机抽取并永久固定，UI 全程不可见
@@ -2865,6 +2909,12 @@ onLoad(() => {
 })
 onHide(() => {
   stopSpeak()
+  // #ifdef H5
+  // 离开页面时键盘已经收起：把键盘跟随态复位，别让 tabBar 留在隐藏状态
+  kbPx.value = 0
+  kbTyping.value = false
+  showTabbarForKb()
+  // #endif
 })
 onShow(() => {
   // 导航栏标题 / tabBar 文字来自静态配置，按当前语言重设一遍

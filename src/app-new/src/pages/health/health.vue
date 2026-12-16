@@ -744,17 +744,18 @@
         <text class="block-title">{{ $t('health.dataTitle') }}</text>
       </view>
       <view class="data-card glass">
-        <view class="data-row" @tap="exportCsv">
+        <view class="data-row" :class="{ disabled: !events.length }" @tap="exportCsv">
           <view class="data-l">
             <text class="data-t">{{ $t('health.exportCsv') }}</text>
-            <text class="data-s">{{ $t('health.exportCsvSub') }}</text>
+            <!-- 网页版没有原生写文件桥，实际是复制到剪贴板：文案按平台说真话；空数据说清为什么置灰 -->
+            <text class="data-s">{{ !events.length ? $t('health.exportEmptySub') : (pdfUnsupported ? $t('health.csvSubWeb') : $t('health.exportCsvSub')) }}</text>
           </view>
           <text class="data-go">›</text>
         </view>
         <view class="data-row" :class="{ disabled: !events.length || pdfBusy }" @tap="exportShare">
           <view class="data-l">
             <text class="data-t">{{ pdfBusy ? $t('health.pdfBusy') : $t('health.exportShare') }}</text>
-            <text class="data-s">{{ $t('health.exportPdfSub') }}</text>
+            <text class="data-s">{{ !events.length ? $t('health.exportEmptySub') : (pdfUnsupported ? $t('health.pdfWebSub') : $t('health.exportPdfSub')) }}</text>
           </view>
           <text class="data-go">›</text>
         </view>
@@ -946,6 +947,7 @@ import {
 import { renderHealthReport, saveHealthReport, shareHealthReport } from '../../services/health-report'
 import { exportHealthPdf, shareHealthPdf } from '../../services/health-pdf'
 import { dialPhone, prettyPhone, looksLikePhone } from '../../services/phone'
+import { isH5 } from '../../services/platform'
 import AppDialog from '../../components/app-dialog/app-dialog.vue'
 import SparkLine from '../../components/spark-line/spark-line.vue'
 import { pickPhoto, addMoment, resolveFull, resolveThumb, listMoments, capturePhotoWithCamera } from '../../services/moments'
@@ -1147,14 +1149,36 @@ function toggleAdv() { advOpen.value = !advOpen.value }
 
 /** 折叠头上的一句话摘要：让人不展开也知道上次记了什么 */
 const subSummary = computed<Record<SubKey, string>>(() => {
+  void rxRev.value
   const list = events.value
   const never = t('health.subNever')
   const med = list.find(e => e.kind === 'med')
   const vet = list.find(e => e.kind === 'vet')
   const vital = list.find(e => e.kind === 'vital')
+  /* 按医嘱点「喂了」记在 prescription.givenLog，不是 health event；
+     原来这里只找 kind==='med'，已经通过医嘱打卡 2 次，折叠头还写「还没记」（实测）。
+     处方数据在 localStorage，靠 rxRev 触发重算；离开再进 reload() 会 +1。 */
+  let rxGiven = 0
+  let rxNeed = 0
+  const rxDrugs: string[] = []
+  for (const p of listForCurrentPet()) {
+    const st = doseStateOf(p)
+    if (!st) continue
+    rxGiven += st.given
+    rxNeed += st.need
+    if (st.drug && rxDrugs.indexOf(st.drug) < 0) rxDrugs.push(st.drug)
+  }
+  const rxMed = rxNeed > 0
+    ? [
+        rxDrugs.join('、'),
+        rxGiven > 0
+          ? t('rxIn.doseGiven', [String(rxGiven), String(rxNeed)])
+          : t('rxIn.doseNotYet', [String(rxNeed)])
+      ].filter(Boolean).join(' · ')
+    : ''
   return {
     // 没填药名时不能显示区块标题（跟折叠行重复、零信息），要说明"记了但没写名字"
-    med: med ? (med.note || t('health.medNoName')) + ' · ' + ymd(new Date(med.at)) : never,
+    med: rxMed || (med ? (med.note || t('health.medNoName')) + ' · ' + ymd(new Date(med.at)) : never),
     visit: vet ? [vet.clinic, ymd(new Date(vet.at))].filter(Boolean).join(' · ') : never,
     vital: vital
       ? [vital.temperature != null ? vital.temperature + '℃' : '', ymd(new Date(vital.at))].filter(Boolean).join(' · ')
@@ -3168,6 +3192,16 @@ async function shareReport() {
 
 /* ===== 数据导出 / 清空 ===== */
 
+/**
+ * 网页版（或无原生 PDF 桥）没有 NativePdf.savePdf：buildPdf 会直接返回失败。
+ * 点击时先明说「网页版无法生成 PDF」，不要让面板消失后只剩一句模糊的「导出失败」。
+ */
+const pdfUnsupported = isH5() || !(() => {
+  const b = (globalThis as any).NativePdf
+  return !!(b && typeof b.savePdf === 'function')
+})()
+const pdfUnsupportedTip = 'health.pdfWebUnsupported'
+
 /** CSV：给用户丢进 Excel 或发给医生存档，字段用英文表头避免编码问题 */
 function exportCsv() {
   if (!events.value.length) { uni.showToast({ title: say('health.noData'), icon: 'none' }); return }
@@ -3406,6 +3440,10 @@ async function exportPdf() {
     if (!events.value.length) uni.showToast({ title: say('health.noData'), icon: 'none' })
     return
   }
+  if (pdfUnsupported) {
+    uni.showToast({ title: say(pdfUnsupportedTip), icon: 'none', duration: 2600 })
+    return
+  }
   pdfBusy.value = true
   uni.showToast({ title: say('health.pdfBuilding'), icon: 'none' })
 
@@ -3482,6 +3520,11 @@ function exportShare() {
     uni.showToast({ title: say('health.noData'), icon: 'none' })
     return
   }
+  // 网页版没有本地 PDF 桥：直接说清楚，别让面板点完静默消失
+  if (pdfUnsupported) {
+    uni.showToast({ title: say(pdfUnsupportedTip), icon: 'none', duration: 2600 })
+    return
+  }
   shareSheet.value = true
 }
 
@@ -3493,6 +3536,10 @@ function pickShare(share: boolean) {
 /** 只生成一次 PDF；share 决定是直接拉系统分享，还是留在手机上 */
 async function runExport(share: boolean) {
   if (pdfBusy.value) return
+  if (pdfUnsupported) {
+    uni.showToast({ title: say(pdfUnsupportedTip), icon: 'none', duration: 2600 })
+    return
+  }
   pdfBusy.value = true
   uni.showToast({ title: say('health.pdfBuilding'), icon: 'none' })
 

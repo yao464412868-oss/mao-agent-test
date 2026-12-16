@@ -27,8 +27,14 @@ export type RxField<T> = {
 
 export type RxExtracted = {
   kind: RxKind
-  /** 原文整句，逐字保留 */
+  /**
+   * 条目正文（原文整句）。开头与 kind 标签重复的类型词已剥掉，
+   * 让 UI 的「观察 / 复诊 / 用药」标签 + 正文不重复；
+   * 逐字原文留在 raw。
+   */
   text: string
+  /** 原文整句，逐字保留（不做任何裁剪，回看对照用） */
+  raw: string
   drug: RxField<string>
   dose: RxField<string>
   freq: RxField<string>
@@ -36,6 +42,8 @@ export type RxExtracted = {
   dueAt: RxField<number>
   /** 观察类医嘱要盯的项目（精神 / 食欲 / 伤口…） */
   watchItems?: string[]
+  /** 服药时段（空腹 / 饭前 / 饭后 / 睡前…），只认原文写法，不推断 */
+  note?: RxField<string>
   /** 被拦下的异常值，提示用户手填 */
   blockedReason?: string
 }
@@ -57,7 +65,7 @@ const DRUG_WORDS = [
   '氟雷拉纳', '阿福拉纳', '伊维菌素', '大宠爱', '博来恩', '海乐妙', '尼可信',
   '福来恩', '拜宠清', '犬心保', '超可信', '爱沃克', '妙巴', '通灭',
   // —— 抗感染 ——
-  '阿莫西林', '多西环素', '恩诺沙星', '左氧氟沙星', '克林霉素', '阿奇霉素',
+  '阿莫西林', '抗生素', '多西环素', '恩诺沙星', '左氧氟沙星', '克林霉素', '阿奇霉素',
   '甲硝唑', '伊曲康唑', '特比萘芬', '酮康唑', '呋喃唑酮', '拜有利', '麻佛',
   '速诺', '头孢', '红霉素', '氯霉素',
   // —— 内分泌 / 慢病 / 急救 ——
@@ -76,7 +84,7 @@ const DRUG_WORDS = [
 const NOT_DRUG_HEAD = /^(今天|明天|每天|每日|一天|一日|禁止|不要|注意|留意|觀察|观察|复查|複查|復查|复诊|複診|復診|回診|复诊|拆線|拆线|用法|用量|处方|處方|建议|建議|觀察|配合|饭后|飯後|饭前|飯前|空腹|如有|若|请|請|喂|餵|给|給|带|帶|连续|連續|疗程|療程|外用|口服|注射|每次|一日|一天)/
 
 /** 剂量单位：只认原文写法，不做 ml↔mg 换算 */
-const DOSE_RE = /(\d+(?:\.\d+)?)\s*(ml|毫升|mg|毫克|g|克|iu|片|粒|顆|颗|支|袋|滴|瓶)/i
+const DOSE_RE = /(\d+(?:\.\d+)?)\s*(ml|毫升|mg|毫克|g|克|iu|片|粒|顆|颗|支|袋|滴|瓶)(?:\s*\/\s*(kg|公斤|千克))?/i
 /** 频次：英文缩写 + 中文写法。驱虫药的"每月/每周/隔天"原来一条都不认 */
 const FREQ_MAP: [RegExp, string][] = [
   [/\bqd\b/i, '每天 1 次'],
@@ -86,8 +94,9 @@ const FREQ_MAP: [RegExp, string][] = [
   [/\bqod\b/i, '隔天 1 次'],
   // 「早晚各一次 / 早中晚各一次」：医生最常见的口语频次，原来整条不认，
   // 含这种写法的药整条被分类器当成「观察」。（2026-12-17 17 台真机测试）
-  [/(?:每天|每日|一天|一日)?\s*早(?:上)?\s*[、，,/]?\s*中(?:午)?\s*[、，,/]?\s*晚(?:上)?\s*各\s*[一1]\s*次/, '每天 3 次'],
-  [/(?:每天|每日|一天|一日)?\s*早(?:上)?\s*[、，,/和]?\s*晚(?:上)?\s*各\s*[一1]\s*次/, '每天 2 次'],
+  // 「早晚各餵一次」中间夹了动词（餵/喂/吃/服/用…）：原来只认「早晚各一次」，整句频次丢失
+  [/(?:每天|每日|一天|一日)?\s*早(?:上|晨)?\s*[、，,/]?\s*中(?:午)?\s*[、，,/]?\s*晚(?:上)?\s*各?\s*(?:喂|餵|吃|服|用)?\s*各?\s*[一1]\s*次/, '每天 3 次'],
+  [/(?:每天|每日|一天|一日)?\s*早(?:上|晨)?\s*[、，,/和]?\s*晚(?:上)?\s*(?:各\s*)?(?:喂|餵|吃|服|用|滴|塗|涂|擦|抹)?\s*各?\s*[一1]\s*次/, '每天 2 次'],
   [/每\s*(?:隔)?\s*(?:两|兩|2)\s*[周週]|每两[周週]|每兩[周週]/, '每两周 1 次'],
   [/每月|一个月一次|一個月一次|一月一次/, '每月 1 次'],
   [/每[周週]|一星期一次|一[周週]一次/, '每周 1 次'],
@@ -130,6 +139,8 @@ function pickWatchItems(line: string): string[] {
     const parts = m[1].split(/[、／/和及]/).map(s => s.trim()).filter(Boolean)
     for (const p of parts) {
       const clean = p.replace(/(情况|状态|有无|是否|\d+\s*天).*$/, '').trim()
+      // 「观察到周五」里的「到周五」是时间不是观察项，别塞进 watchItems
+      if (/^(?:到|至|从|從)?\s*(?:周|週|星期)?[一二三四五六日天]$/.test(clean)) continue
       if (clean && clean.length <= 6 && !hit.some(w => clean.includes(w) || w.includes(clean))) hit.push(clean)
     }
   }
@@ -186,7 +197,33 @@ function pickDose(line: string): RxField<string> {
   if (n > (upper[unit.toLowerCase()] || 20)) {
     return { value: undefined, confidence: 'low', raw: m[0], blockedReason: `剂量 ${m[0]} 看起来偏大，请对着原单手填` }
   }
-  return { value: (n + ' ' + unit).trim(), confidence: 'high', raw: m[0] }
+  // 「1mg/kg」按体重给药：/kg 是剂量的一部分，不能切成「1 mg」丢掉分母
+  const perKg = m[3] ? '/kg' : ''
+  return { value: (n + ' ' + unit + perKg).trim(), confidence: 'high', raw: m[0] }
+}
+
+/** 中文/阿拉伯数字 → 整数；只认 1-30 的常见写法，认不出返回 NaN */
+function dayNumber(raw: string): number {
+  if (/^\d+$/.test(raw)) return parseInt(raw, 10)
+  const map: Record<string, number> = { '零': 0, '一': 1, '二': 2, '两': 2, '兩': 2, '三': 3, '四': 4, '五': 5, '六': 6, '七': 7, '八': 8, '九': 9 }
+  if (!raw) return NaN
+  if (raw === '十') return 10
+  if (raw[0] === '十') {
+    if (raw.length !== 2) return NaN
+    const last = map[raw[1]]
+    return typeof last === 'number' ? 10 + last : NaN
+  }
+  const first = map[raw[0]]
+  if (typeof first !== 'number') return NaN
+  if (raw.length === 1) return first
+  if (raw[1] === '十') {
+    if (raw.length === 2) return first * 10
+    if (raw.length === 3) {
+      const last = map[raw[2]]
+      return typeof last === 'number' ? first * 10 + last : NaN
+    }
+  }
+  return NaN
 }
 
 function pickFreq(line: string): RxField<string> {
@@ -208,17 +245,36 @@ function pickDays(line: string, allowBare = false): RxField<number> {
   // 只认明确的「×N天 / 连N天 / 吃N天 / N天疗程」，不把任意数字当天数。
   // 「吃7天」是饲主最自然的写法（实测第一条输入就是它），原来没认，
   // 于是疗程天数根本没进模型，卡片上也没有「第 N/M 天」。
-  // 观察医嘱例外：医生口述就是「观察伤口、食欲 10天」，没有「连续」二字。
-  const m = /[×x×＊*]\s*(\d+)\s*天|连(?:续|續|服|用)?\s*(\d+)\s*天|(?:吃|喂|餵|服|用)\s*(\d+)\s*天|(\d+)\s*天(?:疗程|療程)/.exec(line)
-    || (allowBare ? /(?:^|[\s，,、])(\d+)\s*天(?:[\s，,。]|$)/.exec(line) : null)
-  if (!m) return { value: undefined, confidence: 'low' }
-  // 四个分支各自的捕获组：×N / 连N / 吃N / N天疗程。少写一个就会「匹配到了但取不出数」
-  const rawNum = m[1] || m[2] || m[3] || m[4]
-  const n = parseInt(rawNum, 10)
-  if (!Number.isFinite(n) || n <= 0 || n > 30) {
-    return { value: undefined, confidence: 'low', raw: m[0], blockedReason: '天数超出 1-30，请手填' }
+  // 数字允许中文写法：「吃七天」「連用七天」也是同一句医嘱。
+  const NUM = '(\\d+|[一二两兩三四五六七八九十]{1,3})'
+  const strictRe = new RegExp(
+    '[×x＊*]\\s*' + NUM + '\\s*天|连(?:续|續|服|用)?\\s*' + NUM + '\\s*天|'
+    + '(?:吃|喂|餵|服|用)\\s*' + NUM + '\\s*天|' + NUM + '\\s*天(?:疗程|療程)'
+  )
+  const strict = strictRe.exec(line)
+  let rawNum = ''
+  let rawText = ''
+  if (strict) {
+    // 四个分支各自的捕获组：×N / 连N / 吃N / N天疗程。少写一个就会「匹配到了但取不出数」
+    rawNum = strict[1] || strict[2] || strict[3] || strict[4] || ''
+    rawText = strict[0]
+  } else {
+    /* 裸「N天」：
+       - 观察医嘱：医生口述就是「观察精神和食欲14天」，数字紧贴症状词尾，前面没有空格
+       - 用药医嘱：「空腹 14天」用空格隔开，前面必须有分隔，避免把别的数字当天数 */
+    const bareRe = allowBare
+      ? /(\d+|[一二两兩三四五六七八九十]{1,3})\s*天(?=[\s，,。；;]|$)/
+      : /(?:^|[\s，,、；;])(\d+|[一二两兩三四五六七八九十]{1,3})\s*天(?=[\s，,。；;]|$)/
+    const bare = bareRe.exec(line)
+    if (!bare) return { value: undefined, confidence: 'low' }
+    rawNum = bare[1]
+    rawText = bare[0].trim()
   }
-  return { value: n, confidence: 'high', raw: m[0] }
+  const n = dayNumber(rawNum)
+  if (!Number.isFinite(n) || n <= 0 || n > 30) {
+    return { value: undefined, confidence: 'low', raw: rawText, blockedReason: '天数超出 1-30，请手填' }
+  }
+  return { value: n, confidence: 'high', raw: rawText }
 }
 
 function pickDueAt(line: string, now: Date): RxField<number> {
@@ -279,6 +335,35 @@ function peelWatchClause(line: string): string[] {
   return [rest.join('，'), watch.join('，')]
 }
 
+/** 服药时段：只认明确写出的一种，不猜 */
+function pickNote(line: string): RxField<string> {
+  const m = /(空腹|饭前|飯前|饭后|飯後|餐前|餐后|餐後|随餐|隨餐|睡前|饱腹|飽腹)/.exec(line)
+  if (m) return { value: m[1], confidence: 'high', raw: m[0] }
+  return { value: undefined, confidence: 'low' }
+}
+
+/**
+ * 剥掉正文开头的类型词：UI 上已经有一个「观察 / 复诊 / 用药」标签，
+ * 正文再以同一个词开头就成了「观察 观察精神和食欲」。
+ * 只动开头；正文中间出现的同名词一律不碰。剥完为空则保留原句。
+ */
+function stripKindWord(line: string, kind: RxKind): string {
+  const re = kind === 'watch'
+    ? /^(?:观察期|觀察期|观察|觀察|留意|注意看|注意|监测|監測|看看)\s*[:：，,、·\-]?\s*/
+    : kind === 'recheck'
+      ? /^(?:复查|複查|復查|复诊|複診|復診|回诊|回診|拆线|拆線)\s*[:：，,、·\-]?\s*/
+      : kind === 'medicine'
+        ? /^(?:用药|用藥|吃药|吃藥|服药|服藥|喂药|餵藥)\s*[:：，,、·\-]?\s*/
+        : kind === 'forbid'
+          ? /^(?:禁止|不要|避免|禁忌)\s*[:：，,、·\-]?\s*/
+          : kind === 'diet'
+            ? /^(?:饮食|飲食|喂食|餵食)\s*[:：，,、·\-]?\s*/
+            : null
+  if (!re) return line
+  const stripped = line.replace(re, '').trim()
+  return stripped ? stripped : line
+}
+
 /* ==================== 主入口 ==================== */
 
 /**
@@ -330,13 +415,16 @@ export function extractPrescriptionText(text: string, now = new Date()): RxExtra
     const dose = pickDose(line)
     const freq = freqProbe
     const days = pickDays(line, kind === 'watch')
+    const note = pickNote(line)
     const dueAt = kind === 'recheck' ? pickDueAt(line, now) : { value: undefined, confidence: 'low' as const }
 
     const blockedReason = [dose, freq, days].map(f => (f as any).blockedReason).filter(Boolean).join('；') || undefined
 
     out.push({
       kind,
-      text: line,
+      // 正文剥掉开头与类型标签重复的词；逐字原文放 raw
+      text: stripKindWord(line, kind),
+      raw: line,
       // 低置信度一律不给值，让用户手填（不给一个可能是错的数字）。
       // 唯一例外是药名：词表外也要给一个行首猜测，标 low 置信，让用户改两个字。
       drug: {
@@ -349,6 +437,7 @@ export function extractPrescriptionText(text: string, now = new Date()): RxExtra
       freq: { value: freq.confidence === 'high' ? freq.value : undefined, confidence: freq.confidence, raw: freq.raw, blockedReason: freq.blockedReason },
       days: { value: days.confidence === 'high' ? days.value : undefined, confidence: days.confidence, raw: days.raw, blockedReason: days.blockedReason },
       dueAt,
+      note: { value: note.confidence === 'high' ? note.value : undefined, confidence: note.confidence, raw: note.raw, blockedReason: note.blockedReason },
       // 「观察精神、食欲、伤口，连续10天」→ 三个可跟进的观察项 + days=10
       watchItems: kind === 'watch' ? pickWatchItems(line) : undefined,
       blockedReason

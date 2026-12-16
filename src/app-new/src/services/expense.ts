@@ -1,3 +1,4 @@
+import { t } from '../locale'
 /**
  * expense.ts —— 账单（给猫花的钱）
  *
@@ -78,7 +79,9 @@ export function formatMoney(cents: number): string {
   const yuan = Math.floor(n / 100)
   const fen = n % 100
   const grouped = String(yuan).replace(/\B(?=(\d{3})+(?!\d))/g, ',')
-  return fen === 0 ? `¥${grouped}` : `¥${grouped}.${String(fen).padStart(2, '0')}`
+  // 币别随界面语言：简体 ¥，繁体（台湾）NT$ —— 原来写死 ¥，繁体实测报「固定人民币」
+  const cur = t('expense.cur')
+  return fen === 0 ? `${cur}${grouped}` : `${cur}${grouped}.${String(fen).padStart(2, '0')}`
 }
 
 /* ==================== 月份 ==================== */

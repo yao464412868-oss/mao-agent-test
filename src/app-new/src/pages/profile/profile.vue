@@ -1250,26 +1250,76 @@ const catCardIndex = ref(0)
 const nameFlash = ref(false)
 let nameFlashTimer: any = null
 
-/** 左右滑动卡片 → 切当前猫。这是唯一的切换执行点 */
-function onCatSwipe(e: any) {
-  const i = Number(e.detail.current)
-  catCardIndex.value = i
-  const c = cats.value[i]
-  if (!c) return
-  // 未迁移成功时 activePetId 为空，切猫无意义；明确提示，不静默失败
-  if (!activePetId()) { showToast(say('toast.t056')); return }
-  if (c.id === currentPetId.value) return
-  if (!setActivePet(c.id)) { showToast(say('toast.t011')); return }
+/** 程序化切卡（点箭头/分页点/卡片）后，忽略 swiper 延迟补发的 @change 回声。
+ *  从别的 tab 切回来时 swiper 内部 current 可能与 catCardIndex 不同步：
+ *  回声若带旧索引回来，会把刚切好的猫又切回去，看起来就是"点了没反应/还弹旧提示"。 */
+let swipeEchoUntil = 0
+function holdSwipeEcho(ms = 400) { swipeEchoUntil = Date.now() + ms }
+
+/** 震动反馈：H5/部分机型不支持时 uni 会返回被拒绝的 Promise（reason 是对象，
+ *  同步 try/catch 接不住，控制台/错误监控里会变成 [object Object]）。这里统一吞掉。 */
+function vibrateLight() {
+  try {
+    const p: any = (uni as any).vibrateShort
+      ? (uni as any).vibrateShort({ type: 'light', fail: () => {} } as any)
+      : null
+    if (p && typeof p.catch === 'function') p.catch(() => {})
+  } catch { /* 忽略 */ }
+}
+
+/** 刊头名字闪一下：纯装饰动画，失败也不能影响切猫主流程 */
+function flashCatName() {
+  try {
+    nameFlash.value = false
+    if (nameFlashTimer) clearTimeout(nameFlashTimer)
+    nextTick(() => {
+      nameFlash.value = true
+      nameFlashTimer = setTimeout(() => { nameFlash.value = false }, 620)
+    })
+  } catch { /* 忽略 */ }
+}
+
+/**
+ * 切到第 i 只猫 —— 箭头 / 左上分页点 / 点卡片 / 左右滑动统一走这里。
+ *
+ * 不再「只改 catCardIndex 等 swiper 的 @change 来执行切换」：
+ * 从别的 tab 切回来时 swiper 内部 current 与 catCardIndex 可能不同步（尤其最后一只），
+ * 点箭头时 @change 要么不来、要么上报旧索引，结果"点了不动"还带着旧 toast。
+ * 现在由本函数直接落 setActivePet + reload；swiper 的 @change 只负责用户滑动。
+ */
+function switchToCatIndex(i: number): boolean {
+  const list = cats.value
+  if (!list.length) return false
+  const idx = Math.floor(Number(i))
+  if (!Number.isFinite(idx) || idx < 0 || idx >= list.length) return false
+  const c = list[idx]
+  if (!c) return false
+
+  // 先同步索引：计数、圆点、卡片高亮立刻跟着走
+  if (catCardIndex.value !== idx) catCardIndex.value = idx
+
+  if (!activePetId()) { showToast(say('toast.t056')); return false }
+  // 已经是这只猫：只同步索引，不重复 reload、不重复 toast
+  if (c.id === currentPetId.value) return false
+  if (!setActivePet(c.id)) { showToast(say('toast.t011')); return false }
+
   reloadForCurrentPet()
   // 切猫的因果要能被身体感知：轻震一下 + 刊头名字闪一次
-  try { uni.vibrateShort({ type: 'light' } as any) } catch (err) {}
-  nameFlash.value = false
-  if (nameFlashTimer) clearTimeout(nameFlashTimer)
-  nextTick(() => {
-    nameFlash.value = true
-    nameFlashTimer = setTimeout(() => { nameFlash.value = false }, 620)
-  })
+  vibrateLight()
+  flashCatName()
   showToast(say('toast.t109', [c.name]))
+  return true
+}
+
+/** 左右滑动卡片（用户手势）→ 切当前猫。程序化切卡后的 @change 回声由 holdSwipeEcho 挡掉 */
+function onCatSwipe(e: any) {
+  const d: any = (e && e.detail) || {}
+  const i = Number(d.current)
+  if (!Number.isFinite(i)) return
+  // H5 上用户手滑的 source 是 'touch'，程序化改 :current 的 source 为空。
+  // 回声窗口只挡程序化回声，用户手势照常切。
+  if (d.source !== 'touch' && Date.now() < swipeEchoUntil) return
+  switchToCatIndex(i)
 }
 
 /* ===== 猫卡「⋯」：改名 / 换封面 / 送它走 =====
@@ -1405,18 +1455,30 @@ function reloadForCurrentPet() {
 }
 
 /**
- * 点卡片（包括右侧露出的那一角）只把 swiper 挪过去，
- * 真正的 setActivePet + reload 交给 onCatSwipe，避免点按与滑动各触发一次整页重载。
+ * 点卡片（包括右侧露出的那一角）：直接执行统一切换，
+ * 不再只改 catCardIndex 等 swiper 的 @change（切回本页后内部 current 可能不同步）。
  */
 function pickCatAt(i: number) {
   if (i < 0 || i >= cats.value.length) return
-  if (i === catCardIndex.value) return
-  catCardIndex.value = i
+  holdSwipeEcho()
+  switchToCatIndex(i)
 }
 
-/** 卡片右缘那个圆钮：非最后一只往后走，最后一只往回走 */
+/** 卡片右缘圆钮 / 左上分页点：非最后一只往后走，最后一只往回走。
+ *  只有一只猫时直接忽略（不报错、不弹 toast）。
+ *  以当前激活猫的索引（catCardIndex）为准，不依赖回调里那张卡片的 i：
+ *  swiper 内部 current 与 catCardIndex 错位时，按 i 走可能原地打转（点了没反应）。 */
 function catArrowTap(i: number, total: number) {
-  pickCatAt(i === total - 1 ? i - 1 : i + 1)
+  const n = cats.value.length
+  if (total <= 1 || n <= 1) return
+  const evIdx = Math.floor(Number(i))
+  let cur = catCardIndex.value
+  if (!Number.isFinite(cur) || cur < 0 || cur >= n) {
+    cur = (Number.isFinite(evIdx) && evIdx >= 0 && evIdx < n) ? evIdx : 0
+  }
+  const target = cur >= n - 1 ? cur - 1 : cur + 1
+  holdSwipeEcho()
+  switchToCatIndex(target)
 }
 
 function openAddCat() {
@@ -1674,8 +1736,9 @@ const costCalendar = computed<CostDay[]>(() => {
 /** 格子里的金额：格子很窄，千元以上缩写，否则省略角分 */
 function compactYuan(cents: number): string {
   if (cents <= 0) return ''
-  if (cents >= 100000) return '¥' + (cents / 100000).toFixed(1).replace(/\.0$/, '') + 'k'
-  return '¥' + Math.floor(cents / 100)
+  const cur = t('expense.cur')
+  if (cents >= 100000) return cur + (cents / 100000).toFixed(1).replace(/\.0$/, '') + 'k'
+  return cur + Math.floor(cents / 100)
 }
 
 /** 点某天 → 当天明细弹层 */
@@ -1828,7 +1891,7 @@ async function openBudget() {
     title: say('expense.budgetTitleFor', [monthLabel(viewMonth.value)]),
     value: cur,
     placeholder: say('expense.budgetHint'),
-    prefix: '¥',
+    prefix: t('expense.cur'),
     // 按月存之后，改这个月不会动其他月份 —— 这句话必须写出来，
     // 否则用户会担心"改了这个月，上个月的账会不会算错"。
     // 三种情况分开说：自己设过 / 在用沿用值 / 完全没有预算

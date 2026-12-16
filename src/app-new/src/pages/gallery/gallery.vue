@@ -357,7 +357,7 @@
               <!-- 上面那行在没有频次时本身就写成「上次 今天 11:03」，
                    这里再写一遍就是同一句话出现两次（用户当场就问过"为什么重复"）。
                    现在拆成两段：时间只在标题没表达时才写，次数单独一段。 -->
-              <!-- 有按顿标签时不再写"上次 今天 20:08"：标签里的 08:00 / 20:08 就是它 -->
+              <!-- 有按顿标签时不再写"上次 今天 20:08"：标签里的 09:00 / 21:00 就是它 -->
               <text v-if="rxLastGiven && !rxHeadHasLast && !rxSlots" class="rx-given-time">{{ $t('gallery.givenLast', [rxLastGiven]) }}</text>
               <text v-if="rxGivenCount" class="rx-given-count">{{ $t('gallery.givenTotal', [rxGivenCount]) }}</text>
               <text v-if="rxHist.length" class="rx-hist-link">{{ rxHistOpen ? $t('galleryIn.t07') : $t('galleryIn.t08') }}</text>
@@ -836,7 +836,7 @@ const rxState = computed(() => {
 
 /**
  * 今天喂了没。
- * 「该喂几次」是从频次算出来的（每天 2 次 → 早 8 晚 8），不是医学建议，
+ * 「该喂几次」是从频次算出来的（每天 2 次 → 早 9 晚 9，和 timesForPerDay 同一套钟点），不是医学建议，
  * 所以文案只说"还没喂/已经喂过 N 次"，不说"你少喂了一次"。
  */
 const rxTodayText = computed(() => {
@@ -932,16 +932,19 @@ const rxSlots = computed(() => {
 })
 
 /**
- * 补记某一顿：写的是"该顿的钟点"而不是"现在"。
- * 用户下午 3 点才想起来补早上的，记成 15:00 会归到"下午那顿"，归顿就错了。
+ * 点某一顿打卡：记的是**真实点按时刻**（markGiven 用 Date.now()）。
+ * 原来把时间改写成该顿的计划钟点（08:00 / 20:00），21:25 点「晚」历史记录也写 20:00 ——
+ * 复诊时给医生看的打卡时间就成了编的。
+ * 还没到点的那顿（比如早上 10 点点「晚」）不能提前记：记下的 10:00 会被归到早顿。
  */
 function addSlot(hour: number) {
   const p = curRx.value
   if (!p) return
-  const d = new Date()
-  d.setHours(hour, 0, 0, 0)
-  if (d.getTime() > Date.now()) return
-  commitGiven(p, d.getTime())
+  if (hour > new Date().getHours()) {
+    showToast(say('gallery.rxSlotNotYetTip'))
+    return
+  }
+  commitGiven(p)
 }
 
 /* 撤销这一顿要"点两次"：第一下把格子变成「撤销？」，第二下才真删。
@@ -2488,7 +2491,10 @@ onShow(() => {
   flex: 1; min-width: 0;
   font: 600 var(--fs-body)/1.3 var(--serif);
   color: var(--ink);
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  /* 允许折行：320px 屏上标题列只剩一百来 px，单行省略会把「观察期结束 · 阿奇霉素（7 …」
+     截得看不出是哪张单；时间/日期在右侧 .rem-time 里独立可见，不靠标题完整 */
+  white-space: normal; overflow: visible; text-overflow: clip;
+  overflow-wrap: anywhere; word-break: break-word;
 }
 .rem-meta { display: flex; flex-wrap: nowrap; gap: 8rpx; overflow: hidden; }
 .rem-tag {

@@ -454,7 +454,8 @@ export async function buildReminders(rxId: string): Promise<number> {
         id: 'r_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
         title: rTitle,
         originalText: (it.text || '').trim() || rTitle,
-        timeText: hhmm(at),
+        // 带日期：只写 09:00 的话，列表上两条观察期结束分不出是哪天（实测 320px 只看到 09:00）
+        timeText: mdh(at),
         remindAt: at,
         createdAt: Date.now(),
         status: 'pending',
@@ -474,14 +475,18 @@ export async function buildReminders(rxId: string): Promise<number> {
       }
       const endAt = d0.getTime() + it.days * 86400000 + 9 * 3600000
       if (endAt > Date.now()) {
-        /* 标题必须自己说清"哪件事结束"。
-           原来是「观察期结束 · 记下这 3 天」「…这 5 天」两条并排 —— 用户不知道点哪个。
-           有观察项就写进标题，没有才退回旧文案（不硬塞一个"观察"进去凑字数）。 */
-        const named = (it.watchItems && it.watchItems.length) ? it.watchItems.join('、') : ''
-        const shortNamed = named.length > 14 ? named.slice(0, 14) + '…' : named
-        const r = mk(shortNamed
-          ? t('rxIn.watchFinishNamed', [it.days, shortNamed])
-          : t('rxIn.watchFinish', [it.days]), endAt)
+        /* 标题必须自己说清"哪件事结束"，而且要能把同一只猫的两张单子区分开：
+           原来标题里塞的是观察项「精神、呕吐（7 天）」，两张单子在 320px 上都被截成
+           「观察期结束 · 精神、呕吐（7 …」，看不出是哪张医嘱、什么药、哪天结束。
+           现在改成带上这张单的主药名；日期由 timeText（12/23 09:00）和列表行展示。 */
+        const medItem = rx.items.find(i => i.kind === 'medicine' && !!(i.drug || '').trim())
+        const srcDrug = medItem && medItem.drug ? medItem.drug.trim() : ''
+        const title = srcDrug
+          ? t('rxIn.watchFinishSrc', [srcDrug, String(it.days)])
+          : (it.watchItems && it.watchItems.length
+            ? t('rxIn.watchFinishNamed', [it.days, it.watchItems.join('、')])
+            : t('rxIn.watchFinish', [it.days]))
+        const r = mk(title, endAt)
         list.push(r)
         await scheduleReminder(r).catch(() => {})
         n++
@@ -779,10 +784,14 @@ export function freqPerDay(freq?: string): number {
   return n >= 1 && n <= 6 ? n : 0
 }
 
-/** 一天里第 k 次要喂，大致落在几点。取的是"人正常作息里最可能的分布"，不是医学建议 */
+/**
+ * 一天里第 k 次要喂，大致落在几点。取的是"人正常作息里最可能的分布"，不是医学建议。
+ * 必须和 timesForPerDay 完全同一套钟点：提醒写 09:00/21:00、卡片格子却按 08/20 归顿，
+ * 用户 21:25 点「晚」会被记成 20:00（实测）。
+ */
 const DOSE_SLOTS: Record<number, number[]> = {
-  1: [12],
-  2: [8, 20],
+  1: [9],
+  2: [9, 21],
   3: [8, 14, 20],
   4: [8, 12, 16, 20]
 }
@@ -802,7 +811,7 @@ function startOfDay(now: number): number {
  * 把 givenLog 的时刻归到最近的钟点槽，才答得上"是哪顿喂的、几点喂的"。
  */
 export type DoseSlot = {
-  /** 该顿的钟点（8 = 08:00） */
+  /** 该顿的钟点（9 = 09:00，与 timesForPerDay 一致） */
   hour: number
   /** 该顿已喂的实际时刻；没记就是 0 */
   at: number

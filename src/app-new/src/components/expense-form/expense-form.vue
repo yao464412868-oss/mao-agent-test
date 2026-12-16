@@ -24,7 +24,7 @@
              · 中老年用户不熟悉这个自绘键盘，会犹豫要不要点
            手机键盘是用户最熟的东西，交给它。 -->
       <view class="exp-amount">
-        <text class="exp-cur">¥</text>
+        <text class="exp-cur">{{ $t('expense.cur') }}</text>
         <input
           v-model="amountText"
           class="exp-num"
