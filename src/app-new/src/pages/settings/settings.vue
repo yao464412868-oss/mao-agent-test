@@ -12,39 +12,17 @@
       <!-- 吸顶区块导航：整页 3 屏出头，靠它直达，不让用户从上拉到下。
            只在设置页出现——这一页区块多且互相独立，跳比滚有效。 -->
       <view class="secnav">
-        <!-- 箭头放在胶囊滚动区【外侧】占位（左右各一颗、同时渲染保持宽度稳定），
-             不再 absolute 压在胶囊上：200% 字号下箭头会盖住最右的「备份」，
-             且滚动容器被遮住的半截点不到。窄屏/100% 下不溢出时两颗都不渲染，
-             与原来一行胶囊的样子一致。 -->
-        <view
-          v-if="navMore.left || navMore.right"
-          class="secnav-more l" :class="{ off: !navMore.left }"
-          role="button" aria-label="‹" :aria-hidden="!navMore.left"
-          @tap.stop="navMore.left && navScroll(-1)"
-        ><text class="secnav-more-i">‹</text></view>
-        <view class="secnav-track">
-          <scroll-view scroll-x class="secnav-scroll" :show-scrollbar="false">
-            <view class="secnav-inner">
-              <view
-                v-for="n in NAVS" :key="n.id"
-                class="navchip" :class="{ on: activeNav === n.id }"
-                @tap="jumpTo(n.id)"
-                role="tab" :aria-selected="activeNav === n.id"
-              ><text>{{ $t(n.key) }}</text></view>
-            </view>
-          </scroll-view>
-          <!-- 可横滑提示：右/左还有标签时，边缘渐隐（pointer-events:none 只是视觉提示）。
-               原来只有一层很淡的渐隐，200% 字号（「备份」只剩 4px）和 5.2 吋繁体
-               （「回馈」被切、「关于」在屏外）下看不出这排还能滑。 -->
-          <view v-if="navMore.right" class="secnav-fade r" aria-hidden="true"></view>
-          <view v-if="navMore.left" class="secnav-fade l" aria-hidden="true"></view>
+        <!-- 200% 字号 / 窄屏：8 个标签一排放不下，不能靠箭头横滑（箭头会压住
+             「存储/关于」、最后一项永远点不到）→ 改成 flex-wrap 换行，
+             所有标签始终完整可见、可点。100% 下仍是一行。 -->
+        <view class="secnav-inner">
+          <view
+            v-for="n in NAVS" :key="n.id"
+            class="navchip" :class="{ on: activeNav === n.id }"
+            @tap="jumpTo(n.id)"
+            role="tab" :aria-selected="activeNav === n.id"
+          ><text>{{ $t(n.key) }}</text></view>
         </view>
-        <view
-          v-if="navMore.left || navMore.right"
-          class="secnav-more r" :class="{ off: !navMore.right }"
-          role="button" aria-label="›" :aria-hidden="!navMore.right"
-          @tap.stop="navMore.right && navScroll(1)"
-        ><text class="secnav-more-i">›</text></view>
       </view>
 
       <!-- ① 对话引擎（本页主操作） -->
@@ -2129,60 +2107,19 @@ onShow(() => {
    改成 24rpx + 安全区，常规字号/200% 都只留一点点呼吸空间。 */
 .content { flex: 1; min-height: 0; width: 100%; box-sizing: border-box; padding: 0 32rpx calc(24rpx + env(safe-area-inset-bottom)); }
 
-/* 吸顶导航：横排胶囊，可横向滚动。必须实底纸色：原来的渐变底部两成是 86% 半透明，
-   滚到卡片从下面过时会隐约透出来。 */
+/* 吸顶导航：胶囊自动换行。原先是横向 scroll-view + 左右箭头：
+   200% 字号下箭头压住最后一项、scroll-view 也不裁剪内容（实测「存储」「关于」点不到），
+   所以不再横滑 —— 直接 flex-wrap，任何字号/屏宽下所有标签都完整可见。 */
 .secnav {
   position: sticky;
   top: 0;
   z-index: 8;
   margin: 0 -32rpx;
   padding: 10rpx 32rpx 12rpx;
-  /* 一行三段：左箭头（有得滑才渲染）· 胶囊滚动区 · 右箭头。
-     箭头在流内占位，绝不压住任何胶囊；滚动区宽度 = 整行 - 箭头，
-     最右的「备份」滑到底时完整落在可视区内（内层不再需要给箭头预留 padding）。 */
-  display: flex;
-  align-items: center;
-  gap: 8rpx;
   background: var(--paper);
   box-shadow: 0 2rpx 0 rgba(33, 30, 26, .05);
 }
-.secnav-track { position: relative; flex: 1; min-width: 0; }
-.secnav-scroll { width: 100%; white-space: nowrap; }
-/* 可横滑提示：只做边缘渐隐，pointer-events:none 不接点击；
-   滚动区只覆盖胶囊本身，渐隐不会盖到箭头按钮上（箭头在 track 外侧）。 */
-.secnav-fade {
-  position: absolute; top: 0; bottom: 0;
-  width: 64rpx;
-  pointer-events: none;
-  z-index: 1;
-}
-.secnav-fade.r { right: 0; background: linear-gradient(90deg, rgba(243, 238, 228, 0), var(--paper) 92%); }
-.secnav-fade.l { left: 0; background: linear-gradient(270deg, rgba(243, 238, 228, 0), var(--paper) 92%); }
-.secnav-more {
-  /* 普通 flex 子项（不是 absolute）：38px 圆钮自己占一列，字号放大到 200% 也不会
-     压到胶囊上。左右两颗同时渲染、没得滑的那侧 visibility:hidden 只占位不显示，
-     这样翻到最右时滚动区宽度不变，不会出现"右箭头消失→变宽→又出现"的抖动。 */
-  flex: none;
-  width: 38px; height: 38px;
-  box-sizing: border-box;
-  border-radius: 50%;
-  display: flex; align-items: center; justify-content: center;
-  background: var(--paper);
-  border: 2rpx solid rgba(33, 30, 26, .22);
-  box-shadow: 0 4rpx 12rpx rgba(60, 45, 30, .18);
-  cursor: pointer;
-}
-.secnav-more.off { visibility: hidden; pointer-events: none; }
-.secnav-more:active { background: var(--rust-soft); }
-.secnav-more-i {
-  display: block;
-  font: 700 24px/1 var(--sans);
-  color: var(--rust);
-  margin-top: -3px;
-}
-/* 只在行尾留 4rpx 呼吸（圆角描边不被滚动区切掉），不再垫 84rpx 给 absolute 箭头：
-   那段空白正是 200% 下「备份」被切掉/被箭头压住的根源。 */
-.secnav-inner { display: inline-flex; gap: 8rpx; padding: 0 4rpx; }
+.secnav-inner { display: flex; flex-wrap: wrap; gap: 8rpx; padding: 2rpx 0; }
 .navchip {
   flex: none;
   /* 原 64rpx(35dp) 点不准。设 46px 而不是 44：
@@ -2191,7 +2128,7 @@ onShow(() => {
   min-height: 46px;
   box-sizing: border-box;
   /* 8 个二级标签要在 360 宽繁体（5.2 吋）也一排放得下：24rpx→16rpx、横向内边距 16rpx→12rpx，
-     配合 8rpx 间隙刚好收进一屏（放不下时仍有渐隐 + 箭头可横滑）。 */
+     配合 8rpx 间隙刚好收进一屏（放不下时就换行，下面一行完整显示）。 */
   padding: 6rpx 12rpx;
   border-radius: 999rpx;
   display: flex;

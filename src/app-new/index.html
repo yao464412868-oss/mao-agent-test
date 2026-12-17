@@ -24,7 +24,9 @@
         window.addEventListener('DOMContentLoaded', function () {
           setTimeout(function () {
             var app = document.getElementById('app')
-            if (!app || app.children.length) return   // 已渲染正常就不打扰
+            if (!app) return
+            // 首屏放了一段启动画面（#boot-splash）：它还在 = Vue 没挂上 → 显示升级提示
+            if (app.children.length && !document.getElementById('boot-splash')) return
             app.innerHTML = '<div style="padding:48px 28px;font-family:system-ui,sans-serif;color:#5b5148;text-align:center">' +
               '<div style="font-size:20px;font-weight:600;margin-bottom:16px">需要更新系统组件</div>' +
               '<div style="font-size:14px;line-height:1.7">当前手机的浏览器组件太旧，无法打开猫语手记。<br>请到「应用商店 → 系统更新 / Android System WebView」升级后重开。</div></div>'
@@ -37,7 +39,14 @@
     <!--app-context-->
   </head>
   <body>
-    <div id="app"><!--app-html--></div>
+    <div id="app"><!--app-html-->
+      <!-- 启动画面：JS 包解析/首屏渲染期间先给可见反馈，Vue 挂载时整个 #app 被替换。
+           冷启动空白 10s+ 的复验 major：此前这段时间只有纸色空白或一个转圈。 -->
+      <div id="boot-splash" style="position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#f3eee4;color:#211e1a;font-family:system-ui,-apple-system,'Microsoft YaHei',sans-serif">
+        <div style="font-size:26px;font-weight:600;letter-spacing:2px">猫语手记</div>
+        <div style="margin-top:10px;font-size:13px;color:#6b635a">正在打开它的记事本…</div>
+      </div>
+    </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

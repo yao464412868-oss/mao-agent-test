@@ -2058,7 +2058,7 @@ function doExportImage() {
 async function saveReportImg() {
   if (!reportImg.value) return
   const r = await saveReportImage(reportImg.value, t('profile.t70') + '-' + (petName.value || t('profile.t96')))
-  if (r === 'album') reportMsg.value = t('profile.t92', ['猫言猫语'])
+  if (r === 'album') reportMsg.value = t('profile.t92', [t('settings.t64')])
   else if (r === 'download') reportMsg.value = t('profile.t93')
   else reportMsg.value = t('profile.t94')
 }

@@ -270,7 +270,7 @@ export default {
   consent: {
     t01: '開始前，先說清三件事',
     t02: '你的資料只存在這台裝置',
-    t03: '貓的資料、對話、照片、醫囑都在本地。我們沒有伺服器，也沒有賬號體系，不會上傳任何內容。',
+    t03: '貓的資料、對話、照片、醫囑都在本地。我們沒有伺服器，也沒有帳號體系，不會上傳任何內容。',
     t04: '只有兩種情況會聯網',
     t05: '你自己開啟「雲端 AI」時，對話內容會發給你選的服務商；用語音輸入時，音訊交給手機自帶的語音識別。兩者都預設關閉。',
     t06: '隨時可以全部刪掉',
@@ -392,6 +392,13 @@ export default {
     givenAtTip: '忘了當場點？補記一個時間 ›',
     givenAtTitle: '這次是幾點餵的',
     givenAtCancel: '取消',
+    givenAtCustomTitle: '補記到哪一刻',
+    givenAtDayToday: '今天',
+    givenAtDayYesterday: '昨天',
+    givenAtTime: '時間',
+    givenAtSave: '記下這次',
+    givenAtFuture: '不能記未來的時間',
+    givenAtNoTime: '先選個時間',
     today: '今天',
     todayDot: '今天 · {0}',
     tomorrow: '明天',
@@ -1253,7 +1260,7 @@ needVet: '僅為數值變化，不構成判斷。需獸醫結合臨床症狀評�
     b04: '已還原 {0} 項',
     b05: '備份裡沒有可還原的內容',
     b06: '這個版本不能存到手機，請用「匯出文字」',
-    b07: '已存到 文件/貓言貓語/貓言貓語備份.json',
+    b07: '已存到 檔案/貓語手記/貓語手記備份.json',
     b08: '還沒選備份位置',
   },
 
@@ -1503,7 +1510,7 @@ needVet: '僅為數值變化，不構成判斷。需獸醫結合臨床症狀評�
     clearAllSub: '只刪這隻貓的健康資料，照片和聊天不受影響',
     dataCount: '目前共 {0} 條記錄',
     csvCopied: '表格資料已複製',
-    savedToDoc: '已存到 文件/貓言貓語',
+    savedToDoc: '已存到 檔案/貓語手記',
     jsonCopied: '原始資料已複製',
     copyFail: '複製失敗，稍後再試',
     clearTitle: '清空 {0} 的健康記錄？',
@@ -1817,7 +1824,7 @@ needVet: '僅為數值變化，不構成判斷。需獸醫結合臨床症狀評�
   /* ===== l10nFix：从页面模板/脚本抽出的硬编码文案（上架前 i18n 收口） ===== */
   l10nFix: {
     bkNoWhere: '還沒選位置，點一下選',
-    bkWhereReady: '檔案/貓言貓語/',
+    bkWhereReady: '檔案/貓語手記/',
     bkNoBackupTime: '還沒備份',
     bkNoRun: '還沒跑過',
     bkNoWeek: '還沒到一週',
@@ -1868,7 +1875,7 @@ needVet: '僅為數值變化，不構成判斷。需獸醫結合臨床症狀評�
     bkCopied: '已複製 {0} 個字元，存進備忘錄或傳給自己',
     bkCopyFail: '複製失敗 · 長按輸入框全選後手動複製',
     bkOpening: '正在開啟檔案選擇器…',
-    bkNotFound: '沒讀到備份。可以到「檔案/貓言貓語」裡看看那份 json 還在不在',
+    bkNotFound: '沒讀到備份。可以到「檔案/貓語手記」裡看看那份 json 還在不在',
     // —— 陪伴檔位 / 連線測試 / 接 API 攻略 / 端側模型狀態（settings.vue 收口）
     sceneRare: '只在久別重逢時開口',
     sceneNormal: '久沒來、飯點會問候',

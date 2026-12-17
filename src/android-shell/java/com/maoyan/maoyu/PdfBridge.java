@@ -35,7 +35,7 @@ import java.io.OutputStream;
  *   照片），不是可检索文本；真要复制内容，App 里还有"导出 CSV"。图片版 A4
  *   打印出来一样清晰（前端按 2 倍像素比出图）。
  *
- * 存到 Download/猫言猫语：
+ * 存到 Download/猫语手记：
  *   医生拿到的是文件不是相册图，放下载目录最符合"我要打印/归档"的预期。
  *   API 29+ 走 MediaStore 免权限；24–28 直写公共下载目录（manifest 已声明权限）。
  */
@@ -108,7 +108,7 @@ public class PdfBridge {
     /** 写文件并返回可分享的 URI */
     private String write(String title, PdfDocument doc) throws Exception {
         if (Build.VERSION.SDK_INT >= 29) {
-            String rel = Environment.DIRECTORY_DOWNLOADS + "/猫言猫语";
+            String rel = Environment.DIRECTORY_DOWNLOADS + "/猫语手记";
             String fileName = title + ".pdf";
             // 先查同名：同一天导第二次不能变成「xxx (1).pdf」，
             // 否则用户每导一次就多一份，下载目录里很快堆一串看不懂的文件
@@ -135,7 +135,7 @@ public class PdfBridge {
         }
         // Android 7–9：直接写公共下载目录
         File dir = new File(Environment.getExternalStoragePublicDirectory(
-                Environment.DIRECTORY_DOWNLOADS), "猫言猫语");
+                Environment.DIRECTORY_DOWNLOADS), "猫语手记");
         if (!dir.exists() && !dir.mkdirs()) return "";
         File f = new File(dir, title + ".pdf");
         FileOutputStream fos = new FileOutputStream(f);

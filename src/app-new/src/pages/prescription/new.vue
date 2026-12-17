@@ -213,16 +213,16 @@
       <view class="bottom-note">
         {{ $t('rxIn.t18') }}
       </view>
-      <view class="pad"></view>
-    </scroll-view>
-
-    <!-- 吸底：全部确认才可点 -->
-    <view class="dock">
-      <text v-if="dockHint" class="dock-hint">{{ dockHint }}</text>
-      <view class="dock-btn" :class="{ off: !canSave }" @tap="save" role="button" :aria-disabled="!canSave">
-        <text>{{ dockLabel }}</text>
+      <!-- 保存条跟着表单走（不再固定在屏幕底部）：200% 字号下固定条自身高 ~180dp，
+           首屏会把「医生写的是什么」输入框遮掉一半（复验 major）。放在表单末尾
+           就不再遮挡任何输入项，滚到底点保存。 -->
+      <view class="dock">
+        <text v-if="dockHint" class="dock-hint">{{ dockHint }}</text>
+        <view class="dock-btn" :class="{ off: !canSave }" @tap="save" role="button" :aria-disabled="!canSave">
+          <text>{{ dockLabel }}</text>
+        </view>
       </view>
-    </view>
+    </scroll-view>
 
     <!-- 自绘滚轮：替掉全部的 <picker>（H5 下会退化成系统控件，样式和语言都不受控） -->
     <WheelPicker
@@ -1352,7 +1352,7 @@ onLoad(async (q: any) => {
    提示行折行 + 按钮长高都会重新量）。后面再补 44px 余量：滚到最底时最后一行输入框 /
    「按原文自动拆条」按钮能完整停在吸底条上方，软键盘弹起也不被盖。 */
 .pad { height: calc(var(--dock-h, 180px) + 44px + env(safe-area-inset-bottom)); }
-.dock { flex: none; box-sizing: border-box; padding: 14rpx 28rpx 24rpx; background: rgba(243,238,228,.96); border-top: 2rpx solid var(--line); }
+.dock { box-sizing: border-box; margin: 20rpx -28rpx calc(-24rpx - env(safe-area-inset-bottom)); padding: 14rpx 28rpx calc(20rpx + env(safe-area-inset-bottom)); background: rgba(243,238,228,.96); border-top: 2rpx solid var(--line); }
 .dock-btn {
   min-height: 96rpx; padding: 10rpx 24rpx; box-sizing: border-box;
   border-radius: 999rpx; display: flex; align-items: center; justify-content: center;

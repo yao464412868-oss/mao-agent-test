@@ -241,7 +241,33 @@ export function currentRoute(): string {
  *   · 原生 tabBar 文字（同样来自 pages.json）
  * 所以每次切语言、以及每个页面 onShow，都要调它。
  */
+/**
+ * 把 pages.json 静态标题也换成本地化文案（H5 运行时路由表 window.__uniRoutes）。
+ *
+ * 二级页（记医嘱/病情观察…）的 chunk 是懒加载的：导航过去后、页面组件还没挂上时，
+ * uni 先按路由表里的静态 titleText 画页头，1–2 秒后才被 applyChrome 覆盖 ——
+ * 繁体用户每次进二级页都先看到简体标题（iOS 复验 major）。
+ * 这里在启动/切语言时直接把路由表的 titleText 改成本地化文案，
+ * 懒加载占位页头从第一帧就是正确语言。只改内存里的路由元数据，不动 pages.json 文件。
+ */
+function localizeRouteTitles() {
+  try {
+    const routes = (globalThis as any).__uniRoutes
+    if (!Array.isArray(routes)) return
+    for (const r of routes) {
+      if (!r || !r.meta || !r.meta.navigationBar) continue
+      let p = String(r.path || '')
+      if (p === '/' || p === '') p = 'pages/index/index'
+      else if (r.alias && p === '/') p = String(r.alias).replace(/^\//, '')
+      p = p.replace(/^\//, '')
+      const k = PAGE_TITLE[p]
+      if (k) r.meta.navigationBar.titleText = t(k)
+    }
+  } catch { /* 忽略 */ }
+}
+
 export function applyChrome(route?: string) {
+  localizeRouteTitles()
   const path = (route || currentRoute()).replace(/^\//, '')
   const key = PAGE_TITLE[path]
   if (key) {

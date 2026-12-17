@@ -343,6 +343,33 @@ export function saveReminders(list: Reminder[]): void {
 }
 
 /**
+ * 一条重复提醒的下一个时刻（列表滚动 / 点 ✓ 标记完成共用同一套，别再各写一份）。
+ *
+ * 多钟点（09:00 / 21:00）：按本地钟点表取「下一个还没到的钟点」—— 上午把早顿核销，
+ * 下一顿是今天 21:00，而不是跳过它直接给明天 09:00（iOS 复验：「标记完成」跳过当天晚顿）。
+ * 其余按 intervalDays（没有就 daily=1 天 / weekly=7 天）往后加。
+ */
+export function nextRepeatAt(
+  r: Pick<Reminder, 'repeat' | 'intervalDays' | 'times' | 'remindAt'>,
+  now = Date.now()
+): number {
+  if (Array.isArray(r.times) && r.times.length && !(r.intervalDays && r.intervalDays > 1)) {
+    return nextTimeFrom(r.times, now)
+  }
+  /* 步长按 intervalDays：驱虫「每月一次」原来被当成每天，滚一次就推进一天，
+     于是天天弹。没有 intervalDays 的老数据仍然是 1 / 7 天，行为不变。 */
+  const days = (r.intervalDays && r.intervalDays > 0)
+    ? r.intervalDays
+    : (r.repeat === 'daily' ? 1 : 7)
+  const step = days * 86400000
+  let next = (r.remindAt || now) + step
+  // 上限 500 次：一年多没打开也不会在这里转圈，脏数据更不会死循环
+  let guard = 0
+  while (next <= now && guard++ < 500) next += step
+  return next
+}
+
+/**
  * 重复提醒：把已经过去的项滚到下一个周期。
  *
  * 为什么需要这个函数：`repeat` 字段原来只被存下来、只被显示成一个小标签，
@@ -359,22 +386,7 @@ export function rollRepeats(now = Date.now()): number {
     if (!r.repeat || r.repeat === 'none') continue
     if (r.status === 'done') continue
     if (!r.remindAt || r.remindAt > now) continue
-    let next: number
-    if (Array.isArray(r.times) && r.times.length && !(r.intervalDays && r.intervalDays > 1)) {
-      // 多钟点：按"本地钟点表"重算，不用毫秒累加（跨夏令时会偏一小时）
-      next = nextTimeFrom(r.times, now)
-    } else {
-      /* 步长按 intervalDays：驱虫「每月一次」原来被当成每天，滚一次就推进一天，
-         于是天天弹。没有 intervalDays 的老数据仍然是 1 / 7 天，行为不变。 */
-      const days = (r.intervalDays && r.intervalDays > 0)
-        ? r.intervalDays
-        : (r.repeat === 'daily' ? 1 : 7)
-      const step = days * 86400000
-      next = r.remindAt
-      // 上限 500 次：一年多没打开也不会在这里转圈，脏数据更不会死循环
-      let guard = 0
-      while (next <= now && guard++ < 500) next += step
-    }
+    const next = nextRepeatAt(r, now)
     if (next <= now) continue
     r.remindAt = next
     r.timeText = formatAt(next)

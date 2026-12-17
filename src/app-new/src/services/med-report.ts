@@ -372,7 +372,7 @@ export function copyReportText(text: string): Promise<boolean> {
 /**
  * 把 dataURL 存成图片。
  *
- * 壳里走 NativeSave（MediaStore 写入 Pictures/猫言猫语）；
+ * 壳里走 NativeSave（MediaStore 写入 Pictures/猫语手记）；
  * 浏览器预览没有这个桥，退到 <a download>，至少能存下来。
  *
  * 返回 'album' | 'download' | 'fail'，调用方按结果说不同的话——

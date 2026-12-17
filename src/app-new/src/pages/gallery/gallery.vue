@@ -529,6 +529,40 @@
       </view>
     </view>
 
+    <!-- 自定义补记：日期（今天/昨天）+ 钟点（自绘滚轮）。
+         原来用原生 <input type="datetime-local"> 屏外 click() 兜底，iOS Safari 对
+         程序化 click 不弹选择器（点「自定义…」直接没反应）→ 改成 App 内自绘，
+         不依赖浏览器原生控件，Android/iOS 一致。 -->
+    <view v-if="givenCustomOpen" class="at-mask" @tap="givenCustomOpen = false">
+      <view class="at-card glass" @tap.stop>
+        <text class="at-title">{{ $t('gallery.givenAtCustomTitle') }}</text>
+        <view class="at-days">
+          <view
+            class="at-day" :class="{ on: givenCustomDay === 'today' }"
+            @tap="givenCustomDay = 'today'" role="radio" :aria-checked="givenCustomDay === 'today'"
+          ><text>{{ $t('gallery.givenAtDayToday') }}</text></view>
+          <view
+            class="at-day" :class="{ on: givenCustomDay === 'yesterday' }"
+            @tap="givenCustomDay = 'yesterday'" role="radio" :aria-checked="givenCustomDay === 'yesterday'"
+          ><text>{{ $t('gallery.givenAtDayYesterday') }}</text></view>
+        </view>
+        <view class="at-opt at-time" @tap="givenWheelOpen = true" role="button">
+          <text>{{ $t('gallery.givenAtTime') }}</text>
+          <text class="at-time-v">{{ givenCustomTime }} ›</text>
+        </view>
+        <view class="at-opt at-ok" @tap="confirmGivenCustom" role="button"><text>{{ $t('gallery.givenAtSave') }}</text></view>
+        <view class="at-opt at-cancel" @tap="givenCustomOpen = false"><text>{{ $t('gallery.givenAtCancel') }}</text></view>
+      </view>
+    </view>
+    <WheelPicker
+      :visible="givenWheelOpen"
+      type="time"
+      :title="$t('gallery.givenAtTime')"
+      :value="givenCustomTime"
+      @cancel="givenWheelOpen = false"
+      @confirm="onGivenTimePicked"
+    />
+
     <!-- 浮层提示（全局 .toast 样式，调用逻辑本页独立） -->
     <view class="toast" :class="{ on: !!toastText }"><text>{{ toastText }}</text></view>
   </view>
@@ -537,7 +571,8 @@
 <script setup lang="ts">
 import { useToast } from '../../composables/useToast'
 import { useSheetDrag } from '../../composables/useSheetDrag'
-import { syncNative, formatAt } from '../../services/reminder-scheduler'
+import { syncNative, formatAt, nextRepeatAt } from '../../services/reminder-scheduler'
+import WheelPicker from '../../components/wheel-picker/wheel-picker.vue'
 import {
   hasNativeReminder, reminderPermission, exactAlarmState,
   openNotificationSettings, openExactAlarmSettings,
@@ -560,7 +595,7 @@ import { rawGet as readStore, rawSet as writeStore } from '../../services/store'
 import {
   listForCurrentPet, rxTitle, rxSourceBadge, rxSourceFull, rxMeta,
   rxItemLine, rxItemRaw, deletePrescription, storageWriteFailed, markGiven, unmarkGiven,
-  confirmItem, buildReminders, getPrescription, clearRemindersOf,
+  confirmItem, buildReminders, getPrescription, clearRemindersOf, loadPrescriptions,
   doseStateOf, dueDose, givenHistory, rxLineStatus,
   RX_KIND_META, RX_FOCUS_KEY, type Prescription
 } from '../../services/prescription'
@@ -1029,31 +1064,39 @@ function backfillGiven(kind: number) {
   commitGiven(p, clampBackfill(at))
 }
 
-/** 自定义时间：uni 没有 datetime 选择器，用原生 input 兜底（同症状补记） */
+/** 自定义补记时间：App 内自绘面板（日期 chips + WheelPicker 时间）。
+    不再用原生 datetime-local：iOS Safari 对程序化 click() 不弹选择器（iPad 复验 major）。 */
+const givenCustomOpen = ref(false)
+const givenCustomDay = ref<'today' | 'yesterday'>('today')
+const givenCustomTime = ref('09:00')
+const givenWheelOpen = ref(false)
+
 function pickGivenCustom() {
-  const doc: any = (document as any)
-  const picker = doc?.createElement?.('input')
-  if (!picker) return
   const d = new Date()
   const pad = (n: number) => String(n).padStart(2, '0')
-  picker.type = 'datetime-local'
-  picker.value = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
-  /* 必须挂进 DOM 再点：WebKit/Safari 对「没挂载的 input.click()」不弹日期选择器
-     （iOS 复验：点「自定义…」弹层直接关闭、什么都没出现）。
-     放到屏幕外即可，change / blur 后移除。 */
-  picker.style.cssText = 'position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0;pointer-events:none;'
-  let cleaned = false
-  const cleanup = () => { if (cleaned) return; cleaned = true; try { picker.remove() } catch { /* 忽略 */ } }
-  picker.onchange = () => {
-    cleanup()
-    const ts = new Date(picker.value).getTime()
-    if (isNaN(ts)) return
-    const p = curRx.value
-    if (p) commitGiven(p, clampBackfill(ts))
-  }
-  picker.onblur = () => setTimeout(cleanup, 800)
-  try { doc.body.appendChild(picker) } catch { /* 忽略 */ }
-  try { picker.click() } catch { cleanup() }
+  givenCustomTime.value = pad(d.getHours()) + ':' + pad(d.getMinutes())
+  givenCustomDay.value = 'today'
+  givenCustomOpen.value = true
+}
+
+function onGivenTimePicked(v: string) {
+  givenWheelOpen.value = false
+  if (v) givenCustomTime.value = v
+}
+
+function confirmGivenCustom() {
+  const p = curRx.value
+  if (!p) return
+  const parts = String(givenCustomTime.value || '').split(':')
+  const hh = Number(parts[0]), mm = Number(parts[1])
+  if (!Number.isFinite(hh) || !Number.isFinite(mm)) { showToast(say('gallery.givenAtNoTime')); return }
+  const d = new Date()
+  if (givenCustomDay.value === 'yesterday') d.setDate(d.getDate() - 1)
+  d.setHours(hh, mm, 0, 0)
+  const ts = d.getTime()
+  if (ts > Date.now() + 60000) { showToast(say('gallery.givenAtFuture')); return }
+  givenCustomOpen.value = false
+  commitGiven(p, clampBackfill(ts))
 }
 
 /** 进编辑页：带 id 过去，录入页会自动切成"改这张医嘱" */
@@ -1527,10 +1570,38 @@ function doneReminder(r: Reminder) {
   // 重复项不标 done：把时间推到下一个周期，继续留在列表里。
   // 原来一律标 done，结果"每天喂药"响一次就再也不响了（repeat 只是个标签）。
   if (r.repeat && r.repeat !== 'none') {
-    const step = r.repeat === 'daily' ? 86400000 : 7 * 86400000
-    let next = (r.remindAt || Date.now()) + step
-    let guard = 0
-    while (next <= Date.now() && guard++ < 500) next += step
+    /* 医嘱「吃药」待办：✓ 就是给这一次吃药打卡 —— 原来只把提醒时间往后推，
+       不写 givenLog → 医嘱卡片的早/晚格子、本周喂药周表全不变，两套打卡互不相通，
+       而且 +1 天会把当天 21:00 的晚顿一起跳过（iOS 复验 major）。
+       现在：先按顿记一条（和卡片「记一次」同一份 givenLog），再滚到下一个顿/次日。 */
+    let marked = false
+    if (r.source === 'rx' && r.rxId && r.category === 'medicine') {
+      const rx = loadPrescriptions().find(p => p.id === r.rxId)
+      if (rx) {
+        const at = Date.now()
+        const nextRx = markGiven(rx.id, at)
+        if (nextRx) {
+          marked = true
+          if (curRx.value && curRx.value.id === nextRx.id) {
+            curRx.value = { ...nextRx, givenLog: (nextRx.givenLog || []).slice() }
+          }
+          refreshRx()
+          givenUndo.value = { rxId: nextRx.id, at }
+          if (givenUndoTimer) clearTimeout(givenUndoTimer)
+          givenUndoTimer = setTimeout(() => { givenUndo.value = null }, 8000)
+        }
+      }
+    }
+    const now = Date.now()
+    /* 多钟点的医嘱：下一个时刻要跳过「今天已经打过卡的顿」——
+       例如早顿已记，21:25 点 ✓ 应滚到明天 09:00，而不是把 09:00 再提醒一次。 */
+    let next = 0
+    if (r.source === 'rx' && r.rxId && r.category === 'medicine'
+      && Array.isArray(r.times) && r.times.length && !(r.intervalDays && r.intervalDays > 1)) {
+      const rxNow = loadPrescriptions().find(x => x.id === r.rxId)
+      next = nextUnfedDoseAt(r.times, rxNow, now)
+    }
+    if (!next) next = nextRepeatAt(r, now)
     r.remindAt = next
     r.timeText = formatAt(next)
     if (r.notifyId) void cancelReminder(r.notifyId).catch(() => {})
@@ -1541,6 +1612,11 @@ function doneReminder(r: Reminder) {
       const pid = todoPetId(r)
       resolveWatching(pid, r.id, watchingText(r.title, loadPersonaId(), true))
     } catch { /* 不影响待办状态 */ }
+    // 一天满额时 markGiven 返回 null（当天已记满该喂顿数）：仍推进提醒，但如实提示
+    if (r.source === 'rx' && r.rxId && r.category === 'medicine' && !marked) {
+      showToast(say('toast.t068'))
+      return
+    }
     showToast(say('toast.t133', [formatAt(next)]))
     return
   }
@@ -1553,6 +1629,31 @@ function doneReminder(r: Reminder) {
   persistTodos()
   showToast(say('toast.t085'))
 }
+/** 多钟点医嘱的下一个未喂顿：今天剩下的钟点里跳过已打卡的顿，没有再排明天起 */
+function nextUnfedDoseAt(times: string[], p: Prescription | undefined, now: number): number {
+  try {
+    const st = p ? doseStateOf(p, now) : null
+    const fed = new Set<number>((st && st.slots ? st.slots : []).filter(s => s.at).map(s => s.hour))
+    const pts = times.map(t => {
+      const [h, m] = String(t).split(':').map(Number)
+      return { h: h || 0, m: m || 0 }
+    }).sort((a, b) => a.h - b.h || a.m - b.m)
+    const base = new Date(now)
+    for (let d = 0; d < 8; d++) {
+      for (const t of pts) {
+        const at = new Date(base)
+        at.setDate(at.getDate() + d)
+        at.setHours(t.h, t.m, 0, 0)
+        const ts = at.getTime()
+        if (ts <= now) continue
+        if (d === 0 && fed.has(t.h)) continue
+        return ts
+      }
+    }
+  } catch { /* 忽略 */ }
+  return 0
+}
+
 function removeReminder(r: Reminder) {
   allTodos.value = allTodos.value.filter(x => x.id !== r.id)
   if (r.notifyId) void cancelReminder(r.notifyId).catch(() => {})
@@ -2232,6 +2333,16 @@ onShow(() => {
   font: 400 max(26rpx, 12px)/1 var(--sans); color: var(--ink);
 }
 .at-cancel { justify-content: center; border-top: 0; margin-top: 8rpx; color: var(--muted); }
+.at-days { display: flex; gap: 16rpx; padding: 0 0 14rpx; }
+.at-day {
+  flex: 1; display: flex; align-items: center; justify-content: center;
+  min-height: 48px; border-radius: 999rpx; box-sizing: border-box;
+  border: 2rpx solid var(--line); background: rgba(255, 255, 255, .6);
+  font: 500 max(26rpx, 12px)/1 var(--sans); color: var(--muted);
+}
+.at-day.on { background: var(--rust); border-color: var(--rust); color: var(--paper); }
+.at-time-v { margin-left: auto; color: var(--rust-deep); font-weight: 600; }
+.at-ok { justify-content: center; color: var(--rust-deep); font-weight: 600; }
 
 /* 喂药打卡 */
 .rx-given {

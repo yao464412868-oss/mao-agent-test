@@ -35,19 +35,24 @@ onLaunch(() => {
   } catch (e) {
     console.warn('[App] 用药间隔迁移失败', e);
   }
-  // 体检节奏：按年龄排下一次体检，排进系统提醒（锁屏也能响）
-  try { syncAllCheckups(); } catch (e) { console.warn("[App] 体检排期失败", e); }
-  // 日常护理排期：驱虫 / 指甲 / 洗澡 / 梳毛
-  try { syncAllCare(); } catch (e) { console.warn("[App] 护理排期失败", e); }
-  // 疫苗排期：幼猫系列针 + 年度加强
-  try { syncAllVaccines(); } catch (e) { console.warn("[App] 疫苗排期失败", e); }
-  // 老版本只在档案存储里写品种/年龄，宠物索引那份一直是空的。
-  // 补一次，健康对比页才看得到（幂等，已有值不覆盖）。
-  try {
-    backfillPetProfiles();
-  } catch (e) {
-    console.warn('[App] 档案资料回填失败', e);
-  }
+  /* 体检/护理/疫苗排期 + 档案回填不卡首屏：它们会批量写系统闹钟（7 天窗口展开），
+     同步跑在 onLaunch 里会拖慢首帧（冷启动空白 10s+ 复验 major）。
+     延后到首帧之后再做，失败同样只 warn。 */
+  setTimeout(() => {
+    // 体检节奏：按年龄排下一次体检，排进系统提醒（锁屏也能响）
+    try { syncAllCheckups(); } catch (e) { console.warn("[App] 体检排期失败", e); }
+    // 日常护理排期：驱虫 / 指甲 / 洗澡 / 梳毛
+    try { syncAllCare(); } catch (e) { console.warn("[App] 护理排期失败", e); }
+    // 疫苗排期：幼猫系列针 + 年度加强
+    try { syncAllVaccines(); } catch (e) { console.warn("[App] 疫苗排期失败", e); }
+    // 老版本只在档案存储里写品种/年龄，宠物索引那份一直是空的。
+    // 补一次，健康对比页才看得到（幂等，已有值不覆盖）。
+    try {
+      backfillPetProfiles();
+    } catch (e) {
+      console.warn('[App] 档案资料回填失败', e);
+    }
+  }, 400);
   // 引擎路由：
   //   App 默认 local-device（端侧模型），失败自动转云端再转预设；
   //   H5 默认 local（开发机 localhost:8788）。
@@ -317,11 +322,27 @@ html:not(.pc-h5-frame) .uni-tabbar-border {
 /* H5 原生导航栏是 fixed 的页头：不管 pages.json 的 navigationBarBackgroundColor
    有没有带到（200% 字号 / 不同壳里偶发丢失），都钉死纸色实底 + 层级，
    滚动正文绝不会从标题后面透出来。 */
-html:not(.pc-h5-frame) .uni-page-head {
-  background-color: var(--paper) !important;
+html:not(.pc-h5-frame) uni-page-head,
+html:not(.pc-h5-frame) uni-page-head .uni-page-head {
+  /* 用字面色不用 var(--paper)：200% 字号复验里页头背景没生效、正文从标题下透出来。
+     两层都钉死实底 + 外层硬裁剪。 */
+  background-color: #f3eee4 !important;
+  overflow: hidden !important;
   /* 底边用 inset 阴影画 1px 分隔线（不占高度，44px 占位不用跟着改）：
      正文滚到标题下沿时有一条清楚的边界，不会像从标题后面直接透出来。 */
   box-shadow: inset 0 -1px 0 rgba(33, 30, 26, .07) !important;
+}
+/* 200% 字号时页头标题字号翻倍会撑出 44px 的页头、压到滚动正文上
+   （复验 major：标题 bounds 高 163px）。页头标题限死在 17px/30px 行高，
+   外层 overflow:hidden 兜底裁剪；标题只是导航标签，不跟随正文字号放大。 */
+html:not(.pc-h5-frame) uni-page-head .uni-page-head-bd { overflow: hidden !important; }
+html:not(.pc-h5-frame) uni-page-head .uni-page-head__title {
+  font-size: 17px !important;
+  line-height: 30px !important;
+  max-height: 30px !important;
+  overflow: hidden !important;
+  white-space: nowrap !important;
+  text-overflow: ellipsis !important;
 }
 /* 顶部栏是 absolute 全宽，里面的猫名胶囊原本贴屏幕左边 14px。
    补上内容列偏移 + 原有的 28rpx 内边距；手机上 --col-pad=0，等于原值。 */

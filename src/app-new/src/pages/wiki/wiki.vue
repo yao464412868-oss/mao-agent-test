@@ -1,7 +1,11 @@
 <template>
   <view class="page" :style="kbStyle">
 
-    <scroll-view scroll-y class="content" :show-scrollbar="false">
+    <!-- 不用 <scroll-view>：uni 的 scroll-view 是两层 height:100% 嵌套的滚动壳，
+         在部分 Android WebView（Pixel 7 实测）上内层高度被算短、外层把内容裁在 ~2/3 屏
+         且无法滚动（百科「行为問題」以下空白）。这里直接用普通块 + overflow-y:auto，
+         滚动容器就是 .content 自己，少一层高度链。 -->
+    <view class="content">
       <!-- ==================== ① 默认首页：按 v3 换位，它在说什么置顶 ==================== -->
       <block v-if="!q.trim() && !activeCat">
         <!-- 它在说什么：原来是装饰文字，现在是 4 个能点的 chip -->
@@ -139,7 +143,7 @@
       <!-- 免责与出处：三个视图共用一份，不再各写各的 -->
       <text class="disc">{{ $t('wiki.t36') }}</text>
       <text class="disc-org">{{ $t('wikiIn.t105') }}</text>
-    </scroll-view>
+    </view>
 
     <!-- ============ 输入条：落在底部、跟着键盘抬，结果只在它上面长 ============ -->
     <view class="searchbar">
@@ -563,7 +567,9 @@ const _unused: Kind[] = []
 
 .content {
   flex: 1;
-  height: 0;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
   /* 底部留白 = 搜索条高度（88rpx）+ 上下内边距 + 安全区，再按字号余量加大：
      200% 字号下搜索条本身和末尾文字都变高，140rpx 不够，滚到底时页脚会被压住。
      180rpx + 24px 在 360dp 上约 113px，覆盖搜索条（约 56px）并留出余量。 */

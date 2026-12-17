@@ -28,7 +28,7 @@ import java.util.List;
  *
  * ==================== 为什么从 MediaStore 换成 SAF ====================
  *
- * 老实现用 MediaStore 往 Documents/猫言猫语/ 写，靠"只返回本应用创建的条目"
+ * 老实现用 MediaStore 往 Documents/猫语手记/ 写，靠"只返回本应用创建的条目"
  * 做归属过滤。实测撞了三堵墙（2026-12-08，Android 16 模拟器）：
  *
  *   ① 卸载重装后系统换了 uid（10197 → 10261），旧安装写的文件新安装
@@ -50,8 +50,8 @@ import java.util.List;
  * ==================== 目录约定 ====================
  *
  *   用户授权的是「文档」根目录（或他自己选的任意目录）
- *     └─ 猫言猫语/                    ← App 自己建，不跟着 App 改名走
- *          ├─ 猫言猫语备份.json        ← 固定名，每次覆盖，永远一份
+ *     └─ 猫语手记/                    ← App 自己建，不跟着 App 改名走
+ *          ├─ 猫语手记备份.json        ← 固定名，每次覆盖，永远一份
  *          └─ 版本/                   ← 每周归档 + 恢复前快照，各自留几份
  *
  * 目录名故意保留旧名：里面是用户卸载重装后要读回的文件，改名等于让老备份失联。
@@ -61,9 +61,9 @@ public class BackupStore {
     private static final String TAG = "MaoBackup";
 
     /** 子目录名。故意保留旧名，改目录名 = 老用户的备份全部失联 */
-    private static final String FOLDER = "猫言猫语";
+    private static final String FOLDER = "猫语手记";
     /** 主备份固定文件名：一份就够，多了用户不知道选哪个 */
-    private static final String MAIN_NAME = "猫言猫语备份.json";
+    private static final String MAIN_NAME = "猫语手记备份.json";
     /** 多版本子目录 */
     private static final String VER_DIR = "版本";
     private static final String WEEK_PREFIX = "周备份-";
@@ -353,7 +353,7 @@ public class BackupStore {
                 treeUri, DocumentsContract.getTreeDocumentId(treeUri));
     }
 
-    /** 子目录「猫言猫语」；create=true 时不存在就建 */
+    /** 子目录「猫语手记」；create=true 时不存在就建 */
     private Uri folderUri(boolean create) {
         Uri root = rootDoc();
         if (root == null) return null;
