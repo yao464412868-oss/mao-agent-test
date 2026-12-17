@@ -269,14 +269,30 @@ html:not(.pc-h5-frame) {
      第 5 轮复验再修：0.78 在 iPad 834 上只算出 650，仍偏窄；≥768 单独改成
      「视口减 48px，封顶 780」：768→720、834→780、1024+→780。
      放在媒体查询里，手机段（<768）仍走原来的连续函数，完全不动。 */
-  --col: min(780px, max(560px, 78vw)); /* 不用 100vw*0.78：旧 WebView 的 calc 不支持乘法，会让 --col-w 失效 */
-  --col-w: min(100vw, var(--col));
-  --col-pad: max(0px, calc((100vw - var(--col-w)) / 2));
+  /* 旧 Android WebView（Nexus 5X / Android 10 的旧 WebView）不支持 CSS min()/max()：
+     用它们定义 --col/--col-w 会让变量在计算值时失效 → .uni-tabbar 的 width:var(--col-w)
+     回退成收缩宽度，底部导航塌成左下角一条小字（第 6/7 轮小屏简体复验 major）。
+     改成媒体查询分段 + 纯 px/vw/calc（只做减法和除以数字），各宽度档与原来的连续函数等价：
+       <560 → 100vw / pad 0
+       560–717 → 560 / pad (100vw-560)/2
+       718–767 → 78vw / pad 11vw
+       768–827 → 100vw-48 / pad 24
+       ≥828 → 780 / pad (100vw-780)/2 */
+  --col: 560px;
+  --col-w: 100vw;
+  --col-pad: 0px;
+}
+@media (min-width: 560px) {
+  html:not(.pc-h5-frame) { --col-w: 560px; --col-pad: calc((100vw - 560px) / 2); }
+}
+@media (min-width: 718px) {
+  html:not(.pc-h5-frame) { --col-w: 78vw; --col-pad: 11vw; }
 }
 @media (min-width: 768px) {
-  html:not(.pc-h5-frame) {
-    --col: min(780px, calc(100vw - 48px));
-  }
+  html:not(.pc-h5-frame) { --col: calc(100vw - 48px); --col-w: calc(100vw - 48px); --col-pad: 24px; }
+}
+@media (min-width: 828px) {
+  html:not(.pc-h5-frame) { --col: 780px; --col-w: 780px; --col-pad: calc((100vw - 780px) / 2); }
 }
 html:not(.pc-h5-frame) .page {
   box-sizing: border-box !important;
