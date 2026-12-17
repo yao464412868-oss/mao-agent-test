@@ -407,7 +407,7 @@ let draftTimer: ReturnType<typeof setTimeout> | null = null
 let draftLocked = false
 /** 本页刚保存出的单 id：保存后用户还能在残留界面上点「全部对上了」/逐条确认，
     这时必须立刻落盘（replaceItems + 重建提醒），不能只改本地状态。 */
-const savedRxId = ref('')
+const savedRxIds = ref<string[]>([])   // 拆频次可能一存多张卡，逐张落确认
 
 function draftHasContent(): boolean {
   return !!(rawText.value.trim() || clinic.value.trim() || doctor.value.trim()
@@ -706,12 +706,38 @@ function confirmAll() {
  * 这些改动原来只改内存 → 跳回日程卡片还是「待你核对」，待办一条不生成（iOS 复验 major）。
  * 已保存的步行：整体替换条目（confirmedAt 由 replaceItems 维护）→ 清旧提醒 → 重建。
  */
+/**
+ * 保存时按「每天次数」分组：频次不同的药各成一张卡；复查/观察等非药物条目跟第一组。
+ * 只有一种频次时就是原样一张。
+ */
+function splitByFreq(all: RxItem[]): RxItem[][] {
+  const meds = all.filter(i => i.kind === 'medicine')
+  const perDays: number[] = []
+  for (const m of meds) {
+    const k = m.perDay || 0
+    if (k > 0 && perDays.indexOf(k) < 0) perDays.push(k)
+  }
+  if (perDays.length <= 1) return [all]
+  const others = all.filter(i => i.kind !== 'medicine')
+  return perDays.map((k, gi) => {
+    const g = meds.filter(m => (m.perDay || 0) === k)
+    if (gi === 0) g.push(...others)
+    return g
+  })
+}
+
 async function persistConfirmIfSaved() {
-  const id = savedRxId.value
-  if (!id) return
-  replaceItems(id, toRxItems())
-  clearRemindersOf(id)
-  try { await buildReminders(id) } catch { /* 提醒失败不影响已确认 */ }
+  const ids = savedRxIds.value
+  if (!ids.length) return
+  /* 多张卡时每张只写回自己那一组条目 —— 整体写回会把别组药也塞进每张卡（本地实测踩到） */
+  const groups = splitByFreq(toRxItems())
+  for (let i = 0; i < ids.length; i++) {
+    const id = ids[i]
+    const g = ids.length === groups.length ? groups[i] : toRxItems()
+    replaceItems(id, g)
+    clearRemindersOf(id)
+    try { await buildReminders(id) } catch { /* 提醒失败不影响已确认 */ }
+  }
 }
 const canSave = computed(() =>
   filledItems.value.length > 0 || !!rawText.value.trim() || hasPhoto.value
@@ -980,16 +1006,27 @@ async function save() {
   }
 
   let rxId = editingId.value
+  const savedIds: string[] = []
   if (rxId) {
     updatePrescription(rxId, payload)
     // 顺序很重要：先撤掉旧的提醒，再替换条目、重建。
     // 直接重建会让同一张卡片一天堆出两遍「该喂药了」。
     clearRemindersOf(rxId)
     replaceItems(rxId, toRxItems())
+    savedIds.push(rxId)
   } else {
-    const rx = createPrescription({ ...payload, petId: formPetId.value })
-    rxId = rx.id
-    replaceItems(rxId, toRxItems())
+    /* 一张单里混着频次不同的两种药（速诺 2 次/天 + 妥布霉素 3 次/天）：
+       打卡状态是「按单」算的（need = 单内最大频次），混在一起会把 2 次/天的药
+       显示成早/中/晚三个打卡位、能记 3 次、周表还判记满（复验 major）。
+       保存时按「每天次数」拆成不同卡片：每种频次一张，复查/观察等非药物条目
+       留在第一张。各卡自己的顿次、提醒、周统计就一致了。 */
+    const groups = splitByFreq(toRxItems())
+    for (const g of groups) {
+      const rx = createPrescription({ ...payload, petId: formPetId.value })
+      replaceItems(rx.id, g)
+      savedIds.push(rx.id)
+    }
+    rxId = savedIds[0]
   }
 
   // 写盘失败就停在这儿：不能一边提示「存好了」一边把人送走，
@@ -1002,9 +1039,10 @@ async function save() {
   clearDraft()
   // 本页后续（保存成功后的残留界面上的确认/勾选）都不再写草稿，只往已存的这张单上落
   draftLocked = true
-  savedRxId.value = rxId
+  savedRxIds.value = savedIds.slice()
 
-  const n = await buildReminders(rxId)
+  let n = 0
+  for (const id of savedIds) n += await buildReminders(id)
   const un = pendingCount.value
   // 有多少条是被「内容改动」打回待核对的 —— 必须告诉用户，不能悄悄改状态
   const dropped = filledItems.value.filter(it => it.confirmed && wasEdited(it)).length
