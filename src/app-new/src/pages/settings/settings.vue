@@ -12,29 +12,39 @@
       <!-- 吸顶区块导航：整页 3 屏出头，靠它直达，不让用户从上拉到下。
            只在设置页出现——这一页区块多且互相独立，跳比滚有效。 -->
       <view class="secnav">
-        <scroll-view scroll-x class="secnav-scroll" :show-scrollbar="false">
-          <view class="secnav-inner">
-            <view
-              v-for="n in NAVS" :key="n.id"
-              class="navchip" :class="{ on: activeNav === n.id }"
-              @tap="jumpTo(n.id)"
-              role="tab" :aria-selected="activeNav === n.id"
-            ><text>{{ $t(n.key) }}</text></view>
-          </view>
-        </scroll-view>
-        <!-- 可横滑提示：右/左还有标签时，边缘渐隐 + 一个常驻圆形箭头按钮。
-             原来只有一层很淡的渐隐，200% 字号（「备份」只剩 4px）和 5.2 吋繁体（「回馈」被切、
-             「关于」在屏外）下看不出这排还能滑。箭头是真的按钮：点一下往那边翻一屏。 -->
-        <view v-if="navMore.right" class="secnav-fade r" aria-hidden="true"></view>
-        <view v-if="navMore.left" class="secnav-fade l" aria-hidden="true"></view>
+        <!-- 箭头放在胶囊滚动区【外侧】占位（左右各一颗、同时渲染保持宽度稳定），
+             不再 absolute 压在胶囊上：200% 字号下箭头会盖住最右的「备份」，
+             且滚动容器被遮住的半截点不到。窄屏/100% 下不溢出时两颗都不渲染，
+             与原来一行胶囊的样子一致。 -->
         <view
-          v-if="navMore.right" class="secnav-more r" role="button" aria-label="›"
-          @tap.stop="navScroll(1)"
-        ><text class="secnav-more-i">›</text></view>
-        <view
-          v-if="navMore.left" class="secnav-more l" role="button" aria-label="‹"
-          @tap.stop="navScroll(-1)"
+          v-if="navMore.left || navMore.right"
+          class="secnav-more l" :class="{ off: !navMore.left }"
+          role="button" aria-label="‹" :aria-hidden="!navMore.left"
+          @tap.stop="navMore.left && navScroll(-1)"
         ><text class="secnav-more-i">‹</text></view>
+        <view class="secnav-track">
+          <scroll-view scroll-x class="secnav-scroll" :show-scrollbar="false">
+            <view class="secnav-inner">
+              <view
+                v-for="n in NAVS" :key="n.id"
+                class="navchip" :class="{ on: activeNav === n.id }"
+                @tap="jumpTo(n.id)"
+                role="tab" :aria-selected="activeNav === n.id"
+              ><text>{{ $t(n.key) }}</text></view>
+            </view>
+          </scroll-view>
+          <!-- 可横滑提示：右/左还有标签时，边缘渐隐（pointer-events:none 只是视觉提示）。
+               原来只有一层很淡的渐隐，200% 字号（「备份」只剩 4px）和 5.2 吋繁体
+               （「回馈」被切、「关于」在屏外）下看不出这排还能滑。 -->
+          <view v-if="navMore.right" class="secnav-fade r" aria-hidden="true"></view>
+          <view v-if="navMore.left" class="secnav-fade l" aria-hidden="true"></view>
+        </view>
+        <view
+          v-if="navMore.left || navMore.right"
+          class="secnav-more r" :class="{ off: !navMore.right }"
+          role="button" aria-label="›" :aria-hidden="!navMore.right"
+          @tap.stop="navMore.right && navScroll(1)"
+        ><text class="secnav-more-i">›</text></view>
       </view>
 
       <!-- ① 对话引擎（本页主操作） -->
@@ -889,7 +899,7 @@ function setPresenceLevel(id: PresenceLevel) {
 }
 import { VOICES, getVoiceId, setVoiceId, ttsBase, setTtsBase, ttsReady } from '../../services/tts'
 import {
-  listPets, addPet, renamePet, archivePet, activePetId, type Pet
+  listPets, addPet, archivePet, activePetId, setActivePet, type Pet
 } from '../../services/store'
 import { rawGet as readStore, rawSet as writeStore } from '../../services/store'
 import { SUPPORT_EMAIL, APP_VERSION, APP_ICP } from '../../config/support'
@@ -1097,13 +1107,22 @@ function refreshPets() {
 }
 function openPets() { refreshPets(); petsOpen.value = true }
 // 群聊里「当前猫」只决定档案页默认显示谁，不再切换对话流（所有人都在一个群里）
+/**
+ * 点列表里的一只猫 = 把它切成年档案猫（全 App 的 activePetId 跟着走）。
+ *
+ * 之前这里误写成 `renamePet(id, p.name)`（原地改名）再提示「已设为档案猫」：
+ * 第 7 轮 iOS iPad 复验 major —— 点另一只只弹 toast，当前标记、
+ * 档案页、日程页全是旧猫。改名走档案页猫卡「⋯」，这里只负责切换。
+ * 用与首页/档案页一致的 setActivePet + toast.t109（已切换到 X），
+ * 设置页自己的 activeId 立刻刷新，标记立即跟着变；档案页 onShow 会 reloadForCurrentPet。
+ */
 function pickCat(id: string) {
-  // 改名入口：点非当前猫先改名，点当前猫只提示
   const p = cats.value.find(x => x.id === id)
   if (!p) return
   if (id === activeId.value) { showToast(say('toast.t098')); return }
-  renamePet(id, p.name)
-  showToast(say('toast.t046'))
+  if (!setActivePet(id)) { showToast(say('toast.t011')); return }
+  refreshPets()
+  showToast(say('toast.t109', [p.name]))
 }
 function addCat() {
   const name = newCatName.value.trim()
@@ -2063,6 +2082,8 @@ onShow(() => {
   applyChrome()
   // 回到本页 / 旋转 / 系统字号变化后，分页条是否溢出要重算（箭头跟着出现或消失）
   refreshNavMoreSoon()
+  // 在档案页切过猫再回来：列表里的「当前」标记要跟 activePetId 对齐（本来只在打开浮层时读）
+  refreshPets()
   probeTts(); void refreshStorage(); refreshBackup()
   // 一进来就先看一眼通没通：只在「进阶展开 + 有 Key + 还没测过」时自动测，
   // 免得用户以为配好了，其实是 Key 填错了。测过就保留结果，不反复打扰。
@@ -2116,24 +2137,32 @@ onShow(() => {
   z-index: 8;
   margin: 0 -32rpx;
   padding: 10rpx 32rpx 12rpx;
+  /* 一行三段：左箭头（有得滑才渲染）· 胶囊滚动区 · 右箭头。
+     箭头在流内占位，绝不压住任何胶囊；滚动区宽度 = 整行 - 箭头，
+     最右的「备份」滑到底时完整落在可视区内（内层不再需要给箭头预留 padding）。 */
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
   background: var(--paper);
   box-shadow: 0 2rpx 0 rgba(33, 30, 26, .05);
 }
+.secnav-track { position: relative; flex: 1; min-width: 0; }
 .secnav-scroll { width: 100%; white-space: nowrap; }
-/* 可横滑提示：右/左还有标签时，边缘渐隐 + 常驻圆形箭头（见模板）。
-   盖在滚动区之上但 pointer-events:none；箭头本体是按钮，自己接点击。 */
+/* 可横滑提示：只做边缘渐隐，pointer-events:none 不接点击；
+   滚动区只覆盖胶囊本身，渐隐不会盖到箭头按钮上（箭头在 track 外侧）。 */
 .secnav-fade {
   position: absolute; top: 0; bottom: 0;
-  width: 112rpx;
+  width: 64rpx;
   pointer-events: none;
   z-index: 1;
 }
-.secnav-fade.r { right: 32rpx; background: linear-gradient(90deg, rgba(243, 238, 228, 0), var(--paper) 76%); }
-.secnav-fade.l { left: 32rpx; background: linear-gradient(270deg, rgba(243, 238, 228, 0), var(--paper) 76%); }
+.secnav-fade.r { right: 0; background: linear-gradient(90deg, rgba(243, 238, 228, 0), var(--paper) 92%); }
+.secnav-fade.l { left: 0; background: linear-gradient(270deg, rgba(243, 238, 228, 0), var(--paper) 92%); }
 .secnav-more {
-  position: absolute; top: 50%;
-  transform: translateY(-50%);
-  z-index: 2;
+  /* 普通 flex 子项（不是 absolute）：38px 圆钮自己占一列，字号放大到 200% 也不会
+     压到胶囊上。左右两颗同时渲染、没得滑的那侧 visibility:hidden 只占位不显示，
+     这样翻到最右时滚动区宽度不变，不会出现"右箭头消失→变宽→又出现"的抖动。 */
+  flex: none;
   width: 38px; height: 38px;
   box-sizing: border-box;
   border-radius: 50%;
@@ -2141,12 +2170,9 @@ onShow(() => {
   background: var(--paper);
   border: 2rpx solid rgba(33, 30, 26, .22);
   box-shadow: 0 4rpx 12rpx rgba(60, 45, 30, .18);
+  cursor: pointer;
 }
-/* 箭头必须整个落在横滑容器（.secnav 的内边距以内）里：超出滚动区右缘的部分会被
-   滚动容器的 overflow 裁掉，点击也落不到（200% 下实测中心点落在裁切线外，点不动）。
-   32rpx 内边距 + 6rpx 间隔 = right/left: 38rpx。 */
-.secnav-more.r { right: 38rpx; }
-.secnav-more.l { left: 38rpx; }
+.secnav-more.off { visibility: hidden; pointer-events: none; }
 .secnav-more:active { background: var(--rust-soft); }
 .secnav-more-i {
   display: block;
@@ -2154,7 +2180,9 @@ onShow(() => {
   color: var(--rust);
   margin-top: -3px;
 }
-.secnav-inner { display: inline-flex; gap: 8rpx; padding-right: 84rpx; }
+/* 只在行尾留 4rpx 呼吸（圆角描边不被滚动区切掉），不再垫 84rpx 给 absolute 箭头：
+   那段空白正是 200% 下「备份」被切掉/被箭头压住的根源。 */
+.secnav-inner { display: inline-flex; gap: 8rpx; padding: 0 4rpx; }
 .navchip {
   flex: none;
   /* 原 64rpx(35dp) 点不准。设 46px 而不是 44：

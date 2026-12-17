@@ -11,6 +11,8 @@
  * 画布 1000×1500（约 2:3），2 倍密度。米纸主题，和 App 一致。
  */
 
+import { t } from '../locale'
+
 export type ReportInput = {
   petName: string
   /** 品种 · 年龄，如「中华田园猫 · 8岁7个月」。兽医第一眼要看这个 */
@@ -88,19 +90,19 @@ export function renderHealthReport(d: ReportInput): string {
 
     let bodyH = 0
     const sections: { title: string; items: string[] }[] = []
-    if (d.symptomLines.length) sections.push({ title: 'SYMPTOMS / 症状', items: d.symptomLines })
-    if (d.stoolLines.length) sections.push({ title: 'STOOL / 粪便评分', items: d.stoolLines })
-    if (d.appetiteLine) sections.push({ title: 'APPETITE / 进食', items: [d.appetiteLine] })
-    if (d.dailyLines.length) sections.push({ title: 'DAILY / 日常状态', items: d.dailyLines })
-    if (d.weightLines.length) sections.push({ title: 'WEIGHT / 体重', items: d.weightLines })
-    if (d.medLine) sections.push({ title: 'MEDICATION / 用药', items: [d.medLine] })
-    if (d.visitLines.length) sections.push({ title: 'VISIT / 就诊', items: d.visitLines })
-    if (d.dangerLines.length) sections.push({ title: 'WATCH / 需要注意', items: d.dangerLines })
+    if (d.symptomLines.length) sections.push({ title: t('healthReport.secSymptoms'), items: d.symptomLines })
+    if (d.stoolLines.length) sections.push({ title: t('healthReport.secStool'), items: d.stoolLines })
+    if (d.appetiteLine) sections.push({ title: t('healthReport.secAppetite'), items: [d.appetiteLine] })
+    if (d.dailyLines.length) sections.push({ title: t('healthReport.secDaily'), items: d.dailyLines })
+    if (d.weightLines.length) sections.push({ title: t('healthReport.secWeight'), items: d.weightLines })
+    if (d.medLine) sections.push({ title: t('healthReport.secMed'), items: [d.medLine] })
+    if (d.visitLines.length) sections.push({ title: t('healthReport.secVisit'), items: d.visitLines })
+    if (d.dangerLines.length) sections.push({ title: t('healthReport.secWatch'), items: d.dangerLines })
     if (d.medSummaryLines && d.medSummaryLines.length) {
-      sections.push({ title: 'MEDICATION / 用药与记录', items: d.medSummaryLines })
+      sections.push({ title: t('healthReport.secMedSummary'), items: d.medSummaryLines })
     }
     if (d.orderLines && d.orderLines.length) {
-      sections.push({ title: 'CARE ORDERS / 医嘱要求', items: d.orderLines })
+      sections.push({ title: t('healthReport.secOrders'), items: d.orderLines })
     }
 
     for (const s of sections) {
@@ -161,7 +163,7 @@ export function renderHealthReport(d: ReportInput): string {
     ctx.fillStyle = faint
     ctx.font = '400 24px "Songti SC", "SimSun", serif'
     ctx.textAlign = 'right'
-    ctx.fillText(d.days > 0 ? '观察 ' + d.days + ' 天' : '', W - L, y)
+    ctx.fillText(d.days > 0 ? t('healthReport.daysObserved', [d.days]) : '', W - L, y)
     ctx.textAlign = 'left'
     y += 34
 
@@ -219,25 +221,25 @@ export function renderHealthReport(d: ReportInput): string {
       y += 6
     }
 
-    if (d.symptomLines.length) { section('SYMPTOMS / 症状'); rows(d.symptomLines, 6) }
-    if (d.stoolLines.length) { section('STOOL / 粪便评分'); rows(d.stoolLines, 6) }
-    if (d.appetiteLine) { section('APPETITE / 进食'); rows([d.appetiteLine], 1) }
-    if (d.dailyLines.length) { section('DAILY / 日常状态'); rows(d.dailyLines, 4) }
-    if (d.weightLines.length) { section('WEIGHT / 体重'); rows(d.weightLines, 4) }
-    if (d.medLine) { section('MEDICATION / 用药'); rows([d.medLine], 1) }
-    if (d.visitLines.length) { section('VISIT / 就诊'); rows(d.visitLines, 4) }
+    if (d.symptomLines.length) { section(t('healthReport.secSymptoms')); rows(d.symptomLines, 6) }
+    if (d.stoolLines.length) { section(t('healthReport.secStool')); rows(d.stoolLines, 6) }
+    if (d.appetiteLine) { section(t('healthReport.secAppetite')); rows([d.appetiteLine], 1) }
+    if (d.dailyLines.length) { section(t('healthReport.secDaily')); rows(d.dailyLines, 4) }
+    if (d.weightLines.length) { section(t('healthReport.secWeight')); rows(d.weightLines, 4) }
+    if (d.medLine) { section(t('healthReport.secMed')); rows([d.medLine], 1) }
+    if (d.visitLines.length) { section(t('healthReport.secVisit')); rows(d.visitLines, 4) }
     if (d.medSummaryLines && d.medSummaryLines.length) {
-      section('MEDICATION / 用药与记录')
+      section(t('healthReport.secMedSummary'))
       rows(d.medSummaryLines, 5)
     }
     if (d.orderLines && d.orderLines.length) {
-      section('CARE ORDERS / 医嘱要求')
+      section(t('healthReport.secOrders'))
       rows(d.orderLines, 4)
     }
-    if (d.vitalLine) { section('VITALS / 生命体征'); rows([d.vitalLine], 1) }
-    if (d.vaccLine) { section('VACCINE / 疫苗与驱虫'); rows([d.vaccLine], 1) }
+    if (d.vitalLine) { section(t('healthReport.secVitals')); rows([d.vitalLine], 1) }
+    if (d.vaccLine) { section(t('healthReport.secVaccine')); rows([d.vaccLine], 1) }
     if (d.dangerLines.length) {
-      section('WATCH / 需要注意')
+      section(t('healthReport.secWatch'))
       ctx.fillStyle = rust
       ctx.font = '400 26px "Songti SC", "SimSun", serif'
       for (const it of d.dangerLines.slice(0, 3)) {
@@ -249,13 +251,13 @@ export function renderHealthReport(d: ReportInput): string {
 
     // 留给医生的空白：查体、触诊、诊断、下次复查 —— 医生愿意在这张纸上写字，它才有用
     if (d.blankForDoctor) {
-      section('FOR THE VET / 医生补充')
+      section(t('healthReport.secForVet'))
       /* 一块大空白 + 三条实线，看起来像"该填的没填"，不像"请你填"。
          改成两条更浅的线，标题右侧写清这块是干什么的 —— 省 50px，观感也正了。 */
       ctx.fillStyle = faint
       ctx.font = '400 18px "Songti SC", "SimSun", serif'
       ctx.textAlign = 'right'
-      ctx.fillText('查体 · 诊断 · 下次复查', W - L, y - 44)
+      ctx.fillText(t('healthReport.vetBlankHint'), W - L, y - 44)
       ctx.textAlign = 'left'
       ctx.strokeStyle = '#e2dbcc'
       ctx.lineWidth = 0.7
@@ -269,7 +271,7 @@ export function renderHealthReport(d: ReportInput): string {
     // 照片：最多 2 张并排，裁成正方形，圆角
     const photos = (d.photos || []).slice(0, 2)
     if (photos.length) {
-      section('PHOTO / 照片')
+      section(t('healthReport.secPhoto'))
       const gap = 24
       const size = Math.min(300, Math.floor((maxW - gap) / 2))
       photos.forEach((img, idx) => {

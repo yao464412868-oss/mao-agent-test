@@ -42,8 +42,10 @@
       </view>
 
       <!-- 空状态引导：新用户进来四块内容同时铺开，会不知道从哪开始。
-           这里给一句明确的"先做这个"，指到最近的那一步。 -->
-      <view v-if="!events.length" class="start-hint">
+           这里给一句明确的"先做这个"，指到最近的那一步。
+           只在「今天」段显示：引导说的是下面的日常检查/症状芯片，
+           切到「补记」「档案」时不在了，再挂着就是指向错位。 -->
+      <view v-if="!events.length && seg === 'today'" class="start-hint">
         <text class="start-t">{{ $t('health.startTitle') }}</text>
         <text class="start-s">{{ $t('health.startSub') }}</text>
       </view>
@@ -1082,12 +1084,18 @@ function switchSeg(k: HealthSeg) {
 
 const folds = ref<Record<FoldKey, boolean>>({ more: true, trend: false })
 
-/* 从别处带着分段进来（日程页的「记观察」= ?seg=record）。
-   只认三个合法值，其余一律留在「今天」——参数错误不该抛错，也不该白屏。
+/* 从别处带着分段进来：日程页的「记观察」/ 空态「去记一笔」= ?seg=record。
+   「记观察」要记的是今天的日常检查和症状——它们都在「今天」段；
+   原来把 record 直接当落地段，人一到就停在「补记」（只有喂药/就诊/体检/体征），
+   上面的引导又说"点上面的食欲、饮水…点下面的症状"，对不上（复验 major）。
+   所以 record 一律落到「今天」；in-page 点「补记」页签仍可照常切过去。
+   只认合法值，其余一律留在「今天」——参数错误不该抛错，也不该白屏。
    这里只设一次，不做跳转，所以不会和 onShow 里的 reload() 打架。 */
 onLoad((q: any) => {
   const want = String((q && q.seg) || '')
-  if (want === 'today' || want === 'record' || want === 'review') seg.value = want as HealthSeg
+  if (want === 'review') seg.value = 'review'
+  else if (want === 'record') seg.value = 'today'
+  else if (want === 'today') seg.value = 'today'
   /* 从日程「记录」列表点某条进来：带上 eventId，等 reload() 把 events 读出来后
      直接铺这条的编辑态。原来只跳 ?seg=record、落地在补记分段，看不到刚点的详情。 */
   const eventId = String((q && q.eventId) || '')
@@ -3024,7 +3032,7 @@ async function buildReportInput() {
     const d1 = new Date(last); d1.setHours(0, 0, 0, 0)
     const spanDays = Math.round((d1.getTime() - d0.getTime()) / 86400000) + 1
     const markedDays = new Set(asc.map(e => dayKey(e.at))).size
-    coverageLine = '记录区间 ' + mdShort(first) + '–' + mdShort(last) + '（' + spanDays + ' 天），其中 ' + markedDays + ' 天有记录'
+    coverageLine = t('healthReport.coverage', [mdShort(first), mdShort(last), spanDays, markedDays])
   }
 
   let vitalLine = ''
@@ -3032,10 +3040,10 @@ async function buildReportInput() {
     const v = events.value.filter(e => e.kind === 'vital').sort((a, b) => b.at - a.at)[0]
     if (v) {
       const bits: string[] = []
-      if (typeof (v as any).temperature === 'number') bits.push('体温 ' + (v as any).temperature + '℃')
-      if (typeof (v as any).respRate === 'number') bits.push('呼吸 ' + (v as any).respRate + ' 次/分')
-      if (typeof (v as any).heartRate === 'number') bits.push('心率 ' + (v as any).heartRate + ' 次/分')
-      if (bits.length) vitalLine = bits.join(' · ') + '（' + mdShort(v.at) + ' 测）'
+      if (typeof (v as any).temperature === 'number') bits.push(t('healthReport.vTemp', [(v as any).temperature]))
+      if (typeof (v as any).respRate === 'number') bits.push(t('healthReport.vResp', [(v as any).respRate]))
+      if (typeof (v as any).heartRate === 'number') bits.push(t('healthReport.vHeart', [(v as any).heartRate]))
+      if (bits.length) vitalLine = bits.join(' · ') + t('healthReport.vAt', [mdShort(v.at)])
     }
   }
 
@@ -3045,11 +3053,11 @@ async function buildReportInput() {
     if (m) {
       for (const r of m.rows.slice(0, 3)) {
         medSummaryLines.push(
-          r.drug + ' · ' + (r.freq || '频次未填') + (r.days ? ' · ' + r.days + ' 天' : '') +
-          (r.given > 0 ? ' · 已记录 ' + r.given + ' 次' : ' · 尚未记录打卡')
+          r.drug + ' · ' + (r.freq || t('healthReport.freqEmpty')) + (r.days ? ' · ' + t('healthReport.daysN', [r.days]) : '') +
+          (r.given > 0 ? ' · ' + t('healthReport.medGiven', [r.given]) : ' · ' + t('healthReport.medNotLogged'))
         )
       }
-      medSummaryLines.push('未记录 ≠ 未给药')
+      medSummaryLines.push(t('healthReport.medNoRecordNotDose'))
     }
   }
 
@@ -3058,8 +3066,8 @@ async function buildReportInput() {
     const v: any = vaccForPdf()
     if (v) {
       const bits: string[] = []
-      for (const sh of (v.shots || [])) bits.push(sh.name + ' 最近 ' + sh.lastText + '（累计 ' + sh.count + ' 针）')
-      for (const c of (v.care || [])) bits.push(c.name + ' 最近 ' + c.lastText)
+      for (const sh of (v.shots || [])) bits.push(t('healthReport.vaccShotLine', [sh.name, sh.lastText, sh.count]))
+      for (const c of (v.care || [])) bits.push(t('healthReport.vaccCareLine', [c.name, c.lastText]))
       vaccLine = bits.slice(0, 3).join(' · ')
     }
   }
@@ -3225,7 +3233,7 @@ function exportCsv() {
   })
   const csv = head + '\n' + rows.join('\n')
   // 同一天只留一份：带日期不带时分，重复导出直接覆盖，别在文档目录里堆一串
-  copyOrSave(csv, '健康记录-' + dayKey(Date.now()).replace(/-/g, '') + '.csv', 'health.csvCopied')
+  copyOrSave(csv, t('healthReport.filePrefix') + dayKey(Date.now()).replace(/-/g, '') + '.csv', 'health.csvCopied')
 }
 
 /** JSON：完整原始数据，换机或迁移用 */
@@ -3309,8 +3317,8 @@ function vaccForPdf() {
 
   const shotsOut: Array<{ name: string; count: number; lastText: string }> = []
   const named: Array<{ kind: 'core' | 'rabies'; name: string }> = [
-    { kind: 'core', name: '猫三联' },
-    { kind: 'rabies', name: '狂犬' }
+    { kind: 'core', name: t('vac.core') },
+    { kind: 'rabies', name: t('vac.rabies') }
   ]
   for (const n of named) {
     const list = shots.filter(s => s.kind === n.kind)
@@ -3320,7 +3328,8 @@ function vaccForPdf() {
   }
 
   const careNames: Record<string, string> = {
-    deworm_in: '体内驱虫', deworm_out: '体外驱虫', nail: '剪指甲', bath: '洗澡', brush: '梳毛'
+    deworm_in: t('care.dewormIn'), deworm_out: t('care.dewormOut'), nail: t('care.nail'),
+    bath: t('care.bath'), brush: t('care.brush')
   }
   const careOut: Array<{ name: string; lastText: string }> = []
   for (const k of CARE_KINDS) {
@@ -3357,7 +3366,7 @@ function medsForPdf() {
       if (it.kind !== 'medicine') continue
       const name = (it.drug || it.text || '').trim()
       rows.push({
-        drug: (name || '未填药名').slice(0, 12),
+        drug: (name || t('healthReport.drugUnnamed')).slice(0, 12),
         freq: it.freq || '',
         days: it.days || 0,
         startText: it.dueAt ? ymd(new Date(it.dueAt)) : undefined,
@@ -3370,7 +3379,11 @@ function medsForPdf() {
       const hist = givenHistory(p, 7)
       if (hist.some(d => d.times.length)) {
         days = hist.map(d => ({
-          label: d.label,
+          // givenHistory 的 label 里「今天/昨天/前天」是写死的简体，按当前语言换掉
+          label: d.label === '今天' ? t('health.todayWord')
+            : d.label === '昨天' ? t('health.yesterdayWord')
+              : d.label === '前天' ? t('healthReport.dayBefore')
+                : d.label,
           times: d.times.join('  '),
           need: d.need,
           given: d.times.length
@@ -3575,7 +3588,7 @@ function exportJson() {
     petName: petName.value,
     events: [...events.value].sort((a, b) => a.at - b.at)
   }, null, 2)
-  copyOrSave(json, '健康记录-' + dayKey(Date.now()).replace(/-/g, '') + '.json', 'health.jsonCopied')
+  copyOrSave(json, t('healthReport.filePrefix') + dayKey(Date.now()).replace(/-/g, '') + '.json', 'health.jsonCopied')
 }
 
 /**

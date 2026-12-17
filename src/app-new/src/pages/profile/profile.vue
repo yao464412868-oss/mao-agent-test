@@ -373,8 +373,9 @@
     </view>
 
     <!-- ============ 分段导航：左右滑 或 点按 切换 ============ -->
-    <!-- 右边缘渐隐：5 段在 411dp 上要横向滚动，不提示的话
-         用户会以为只有 4 段（「打卡」被截在屏幕外） -->
+    <!-- 第 7 轮 200% 字号复验：原来是单行横向滚动 + 右缘渐隐，字号翻倍后每段变宽，
+         整排超出屏幕，COST 贴右缘被裁、CHECK-IN 滑不到（100% 小屏也切过 CHECK-IN）。
+         改成 flex-wrap：放得下仍是一行 5 段，放不下就整段换到下一行，不再裁字。 -->
     <view class="seg-bar-wrap">
     <view class="seg-bar">
       <view
@@ -386,7 +387,6 @@
         <view class="seg-ink"></view>
       </view>
     </view>
-      <view class="seg-fade" aria-hidden="true"></view>
     </view>
 
     <!-- ============ 三段横滑：每段独立滚动，页面不再无限变长 ============ -->
@@ -3417,43 +3417,38 @@ onShow(() => {
   font-size: 36rpx; color: var(--faint);
 }
 
-/* ===== 分段导航：四段横滑的头部，点按与滑动双向同步 ===== */
+/* ===== 分段导航：5 段头部的断行规则 ===== */
 .seg-bar-wrap { position: relative; flex: none; }
-.seg-fade {
-  position: absolute; top: 0; right: 0; bottom: 0;
-  width: 44rpx; pointer-events: none;
-  background: linear-gradient(to right, rgba(243, 238, 228, 0), var(--paper));
-}
+/* 旧的右缘渐隐遮罩（.seg-fade）已删：换成 flex-wrap 后不再横向裁切，
+   所有段始终完整可见，不需要"右边还有内容"的提示。 */
 .seg-bar {
   flex: none;
   display: flex;
+  flex-wrap: wrap;       /* 放不下整段换行，绝不半字裁切 */
+  align-items: stretch;
   gap: 4rpx;
-  padding: 18rpx 32rpx 10rpx;
-  /* 5 段（关系/记忆/瞬间/账单/打卡）在 411dp 上：5×132=660rpx，
-     扣掉左右 padding 64rpx 后可用 758rpx —— 能全部放下，不用滚动。
-     之前 152rpx 时第五段「CHECK / 打卡」被切到只剩 "CHEC"，
-     右边缘渐隐又太淡，用户以为只有 4 段（实测截图抓到）。
-     滚动能力保留：320dp 窄屏仍可横滑。 */
-  overflow-x: auto;
-  overflow-y: hidden;
-  -webkit-overflow-scrolling: touch;
-  /* 左右留白给结尾让位：小屏 / 200% 字号下文字列变宽、整排可横滑，
-     右侧多留一段（64rpx）保证最后一段能滑过右缘渐隐、完整露出来。 */
-  padding-right: 64rpx;
+  padding: 18rpx 24rpx 10rpx;
+  box-sizing: border-box;
+  /* 原方案：overflow-x:auto 单行横滑 + padding-right:64rpx 给渐隐让位。
+     100% 时 5×132=660rpx 刚好放得下，但 200% 字号下 rpx(rem) 与字号一起翻倍，
+     每段 min-width 涨到 3.75rem≈128px，5 段远超屏宽：COST 贴右缘被裁、
+     CHECK-IN 整段在屏外（还容易把横滑手势误判成 swiper 翻页）。
+     改 flex-wrap 后：一段都跑不掉，也不需要滚动条/渐隐提示。 */
 }
-.seg-bar::-webkit-scrollbar { display: none; }
 .seg-item {
   position: relative;
-  /* 1 0 auto：可以长胖（占满）、不允许缩小（保持可读宽度）、基准按 min-width */
+  /* 1 0 auto：可以长胖（占满所在行）、不缩小到内容以下（文字不裁）、基准按内容宽；
+     不用 min-width:max(120rpx,...) 的原因同上——rem 会随字号翻倍。
+     54px 是固定下限：COST 这类短词也保证 ≥44px 触控宽度，且 320dp 一行仍放得下 5 段。 */
   flex: 1 0 auto;
-  min-width: max(120rpx, 58px);
+  min-width: 54px;
   min-height: 88rpx;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 6rpx;
-  padding: 8rpx 12rpx 12rpx;
+  padding: 8rpx 10rpx 12rpx;
   box-sizing: border-box;
 }
 /* 英文小标题：字距改用 em（随字号同比放大），200% 字号下字母不再粘成一团；

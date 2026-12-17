@@ -620,10 +620,31 @@ const curRx = ref<Prescription | null>(null)
 const rxFlashId = ref('')
 const scrollTo = ref('')
 function refreshRx() { rxList.value = listForCurrentPet() }
-function goNewRx() { uni.navigateTo({ url: '/pages/prescription/new' }) }
-function goHealth() { uni.navigateTo({ url: '/pages/health/health' }) }
+/**
+ * 行程页几个「去记一张 / 去记一笔」入口统一走这里。
+ *
+ * 第 7 轮 iOS Safari 繁體复验：存过第一张医嘱后再点「记医嘱」「记观察」没反应。
+ * 除了入口被压住（见 .rx-head 的层级）之外，uni.navigateTo 在 switchTab 回来后
+ * 若被路由判定为取消/重复（失败回调不接就是静默失败）也会表现成点不动。
+ * 因此这里接住失败：先 redirectTo（同样能进目标页），再不行直接改 hash 兜底。
+ */
+function goPage(url: string) {
+  const fallback = () => {
+    try {
+      uni.redirectTo({
+        url,
+        fail: () => { try { location.hash = '#' + url } catch { /* 忽略 */ } }
+      })
+    } catch { try { location.hash = '#' + url } catch { /* 忽略 */ } }
+  }
+  try {
+    uni.navigateTo({ url, fail: fallback })
+  } catch { fallback() }
+}
+function goNewRx() { goPage('/pages/prescription/new') }
+function goHealth() { goPage('/pages/health/health') }
 /** 「记观察」的意图是补记，不是看今天——直接落到健康页的「记录」段 */
-function goHealthRecord() { uni.navigateTo({ url: '/pages/health/health?seg=record' }) }
+function goHealthRecord() { goPage('/pages/health/health?seg=record') }
 
 /* ===== 观察记录摘要卡 =====
    日程页原来只有一个跳转按钮，用户记完回来什么也看不到，等于把记录藏进了二级页。
@@ -699,12 +720,12 @@ const rxFromVisit = computed(() => {
 /** 回健康页「回顾」段：不需要精确定位到那条就诊 */
 function goHealthReview() {
   closeRx()
-  uni.navigateTo({ url: '/pages/health/health?seg=review' })
+  goPage('/pages/health/health?seg=review')
 }
 
 /** 长按行 = 直接进编辑；弹层里的「改一下」仍是主路径 */
 function editRxDirect(p: Prescription) {
-  uni.navigateTo({ url: '/pages/prescription/new?id=' + p.id })
+  goPage('/pages/prescription/new?id=' + p.id)
 }
 
 /**
@@ -1040,7 +1061,7 @@ function editRx() {
   const p = curRx.value
   if (!p) return
   curRx.value = null
-  uni.navigateTo({ url: '/pages/prescription/new?id=' + p.id })
+  goPage('/pages/prescription/new?id=' + p.id)
 }
 
 /* ===== 待办 / 记录 两个分段 ===== */
@@ -1165,7 +1186,7 @@ function openEventInHealth(e?: any) {
   // 必须把点中的那条 id 带过去：原来固定跳 ?seg=record，落地在"补记"分段，
   // 看不到刚点的那条详情（实测 major）。带上 eventId 让健康页打开后直接铺这条。
   const id = e && e.id ? String(e.id) : ''
-  uni.navigateTo({ url: '/pages/health/health?seg=record' + (id ? '&eventId=' + encodeURIComponent(id) : '') })
+  goPage('/pages/health/health?seg=record' + (id ? '&eventId=' + encodeURIComponent(id) : ''))
 }
 
 /** 删除卡片：级联取消它派生的提醒（deletePrescription 内部处理） */
@@ -1809,7 +1830,9 @@ onShow(() => {
 
 /* 栏目标题 */
 /* ===== 医嘱卡片 ===== */
-.rx-head { display: flex; align-items: center; gap: 16rpx; flex-wrap: wrap; row-gap: 14rpx; margin: 8rpx 0 24rpx; }
+/* 标题行抬到同页浮层/卡片之上并显式接点击：复验里「存过第一张医嘱后两个入口点不动」，
+   先排除被后续卡片或残留层盖住的可能（点击热区已由 .add-pill::after 补到 48px）。 */
+.rx-head { position: relative; z-index: 3; display: flex; align-items: center; gap: 16rpx; flex-wrap: wrap; row-gap: 14rpx; margin: 8rpx 0 24rpx; }
 /* 标题必须完整：四个字被挤成「医嘱卡 / 片」比换行还难看。
    给 flex:none + nowrap，空间不够时让按钮整行换下去，标题不受委屈。 */
 .rx-head .block-title { flex: none; white-space: nowrap; }
@@ -1828,6 +1851,10 @@ onShow(() => {
   display: flex; align-items: center;
   border-radius: 999rpx;
   background: var(--rust-soft); border: 2rpx solid rgba(169,80,47,.26);
+  /* iOS Safari 对非原生控件的点击委托需要 cursor:pointer 更稳；并去掉 300ms 延迟 */
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
 .add-pill text { font: 500 max(26rpx, 11px)/1 var(--sans); color: var(--rust-deep); }
 /* 药丸视觉只有 35px 高，伪元素把热区补到 96rpx=48px（平板实测「＋记件事」80×35dp）。 */

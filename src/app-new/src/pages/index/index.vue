@@ -1569,10 +1569,61 @@ const { shotPhoto, closeShot, lastCatLine, takePhoto, takeVideo } = useCamera({
 })
 
 /* ---- 文字输入与发送 ---- */
+/**
+ * 发送前取「输入框里肉眼真正看得见的文字」。
+ *
+ * 第 7 轮 Android 小屏复验 major：输入 `hello kitty how are you today` 不按空格
+ * 直接点「发送」，气泡少了 `today`。原因在 uni-h5 的 input 实现（不是业务代码）：
+ *   ① compositionstart → compositionend 组合期间只同步内部 state.value，
+ *      压根不发 update:modelValue（v-model 停在组合前的旧值）；
+ *   ② @input 还套了 100ms throttle，连打时最后一次 emit 也会滞后。
+ * 点发送时未上屏的最后一个词还在原生 input 的 value 里（组合中的可见文本也算），
+ * 但 inputText 里没有。所以发送以 DOM 的 value 为准，不以 v-model 为准。
+ * 取完顺手把 DOM 也清掉；发送按钮绑了 touchstart/touchend/tap 三重回调，
+ * 靠 sendText 开头的时间护栏防重复发送（见下方）。
+ */
+function readComposerValue(): string {
+  try {
+    if (typeof document !== 'undefined') {
+      const el = document.querySelector('.field input, .field textarea') as HTMLInputElement | null
+      if (el) {
+        const domVal = String(el.value || '')
+        if (domVal.trim()) {
+          el.value = ''
+          // 组合态下发空会被输入法写回，且 uni-input 的内部 composing 标志要等
+          // compositionend 才复位；不补这一下，发完第一条后继续打字时 @input
+          // 仍被当成"组合中"而吞掉（发送键不出现）。补一个 compositionend 让
+          // uni 复位内部状态（没在组合时它的 handler 是空操作，无副作用）。
+          try {
+            el.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true, data: '' }))
+          } catch { /* 老内核没有 CompositionEvent 构造器：维持原有行为 */ }
+          return domVal
+        }
+      }
+    }
+  } catch { /* 取不到 DOM（非 H5 宿主）就退回 v-model */ }
+  return String(inputText.value || '')
+}
+
+let lastSendAt = 0
+
 function sendText() {
-  const t = inputText.value.trim()
+  // 发送按钮同时绑了 touchstart / touchend / tap（防第一次点击只收起键盘不触发，
+  // 见模板注释），一次点按会进来 2~3 次。第一次已经读走文本并 respond；
+  // 且输入法组合态下给 input.value 赋空会被浏览器立刻写回组合文本（实测），
+  // 后两次读 DOM 仍能读到同一句 → 会连发两条。350ms 内的重复触发直接忽略。
+  if (Date.now() - lastSendAt < 350) return
+  const raw = readComposerValue()
+  const t = raw.trim()
   if (!t) return
+  lastSendAt = Date.now()
   inputText.value = ''
+  // uni input 的 100ms throttle 可能在发送后把「上一键的全文」尾随 emit 回来，
+  // 把刚清空的输入框又填回原文（还会让发送键重新出现）。160ms 内若 v-model
+  // 原样变回刚发出去的这句，说明是回声，再清一次；用户自己重打同一句的概率可忽略。
+  setTimeout(() => {
+    if (inputText.value.trim() === t) inputText.value = ''
+  }, 160)
   activePanel.value = null
   mode.value = 'default'
   // 强制记忆优先：用户明确说「你记住X」，就别等 AI 从对话里猜
@@ -1715,6 +1766,7 @@ function respond(userText: string) {
   // 情绪要在待办识别之前算好：detectTodo 要靠它跳过"倾诉被当待办"的误判
   turnOwnerMood = detectOwnerMood(userText)
   markMsgAt()   // 主动层靠它判断"多久没说话了"
+  rxGuideLine = ''
   detectTodo(userText)
   triggerReply(userText)
 }
@@ -1724,6 +1776,7 @@ function respond(userText: string) {
 let todoConfirmLine = ''               // 识别到有时间：猫回复末尾自然带一句确认
 let todoAskTime = false                // 识别到待办但没时间：本轮猫反问补全
 let awaitingTimeFor: string | null = null  // 反问后等待用户补时间的待办标题
+let rxGuideLine = ''                   // 本轮这句像医嘱：跳过待办，改回引导去「记医嘱」
 
 function createReminder(title: string, originalText: string, timeText: string, remindAt: number) {
   const clean = (title || originalText || '').trim().slice(0, 12)
@@ -1775,6 +1828,49 @@ function createReminder(title: string, originalText: string, timeText: string, r
   return r
 }
 
+/** 这句是不是「医嘱 / 用药 / 复诊」类指令（而不是普通待办或闲聊）。
+ *  第 7 轮 iOS 简体复验 major：「每天早晚各喂一次速诺 50mg，两周后复查」被
+ *  extractTodoByRules 抽成一条「就这一次 / 其它」的待办，和「记医嘱」自动排的
+ *  吃药、复查提醒重复还互相矛盾。根因在 todo-engine 把句里的时间片段当成了
+ *  一次性安排；这里在下单前加护栏，这类句子不再进待办（也不反问"啥时候"）。
+ *  判据：必须有医疗语义（药名/剂型/复查）+ 剂量/频次/复诊等 regimen 信号；
+ *  问句和已完成陈述放过；提到猫粮/罐头/零食等食物的不进（避免「每天喂三粒冻干」
+ *  被「几粒」误伤）。纯字符串规则，简繁都覆盖，不依赖网络。 */
+function looksLikeRxInstruction(text: string): boolean {
+  const s = String(text || '').trim()
+  if (!s) return false
+  // 问句（怎么吃/能吃多少/要不要复查）是在问用法，不是在下医嘱，交回原链路
+  if (/[?？]\s*$/.test(s) || /(吗|嗎|呢)$/.test(s)) return false
+  if (/怎么|怎麼|怎样|怎樣|如何|多少|能不能|可不可以|要不要|是否|多久|几天|幾天|几点|幾點/.test(s)) return false
+  // 已经做完的事（喂过了 / 昨天吃了）不是新安排
+  if (/(刚才|剛剛|刚刚|昨天|前天|已经|已經|刚|剛).*(了|过|過)[。.!！~～]*$/.test(s)) return false
+
+  const med = /药|藥|速诺|速諾|阿莫西林|抗生素|消炎|止痛|驱虫|驅蟲|益生菌|处方|處方|医嘱|醫囑|剂量|劑量|疗程|療程|胶囊|膠囊/.test(s)
+  const food = /猫粮|貓糧|罐头|罐頭|零食|冻干|凍乾|猫条|貓條|主食|狗粮|狗糧|湿粮|濕糧|肉|鱼|魚|饭|飯/.test(s)
+  if (!med && food) return false
+  const hardDose = /\d+(?:\.\d+)?\s*(?:mg|毫克|mcg|μg|ug|iu|单位|單位|万单位|萬單位)/i.test(s)
+  const pill = /(?:半|[一二两兩三四五六\d])\s*(?:片|顆|颗|粒|滴)/.test(s)
+  const liquid = /\d+(?:\.\d+)?\s*(?:ml|毫升|g(?![a-z])|克)/i.test(s)
+  const dose = hardDose || pill || liquid
+  const schedule = /每天|每日|早晚|一天|一日|每\s*[0-9一二两兩三]\s*(?:个?小时|個?小時|天|日|次)|隔天|隔日|每周|每週|一周|一週|两周|兩周|两週|兩週|[0-9一二两兩三四五六]\s*(?:天|日|周|週|个?月|個月)/.test(s)
+  const recheck = /复查|復查|复诊|複診|回诊|回診/.test(s)
+  const take = /喂|餵|吃|服|滴|涂|塗|抹|外用|注射|打针|打針/.test(s)
+  const directive = /记得|記得|提醒|别忘了|別忘了|别忘|別忘|按时|按時|按医嘱|按醫囑|遵医嘱|遵醫囑|每次|应该|應該|需要|要|得/.test(s)
+
+  if (med && (dose || schedule || recheck)) return true
+  if (med && take && directive) return true
+  if (dose && (take || schedule)) return true
+  if (recheck && schedule) return true
+  return false
+}
+
+/** 医嘱引导话术：简繁各一份（写在页内，不动 locale 文件）。 */
+const RX_GUIDE_HANS = '这像是用药/复诊的医嘱，我先不把它当普通待办记。点「＋ → 记医嘱」，拍一下医嘱单，吃药和复查会自动排进提醒。'
+const RX_GUIDE_HANT = '這像是用藥／複診的醫囑，我先不把它當一般待辦記。點「＋ → 記醫囑」，拍一下醫囑單，吃藥和複診會自動排進提醒。'
+function rxGuideText(): string {
+  return currentLocale() === 'zh-Hant' ? RX_GUIDE_HANT : RX_GUIDE_HANS
+}
+
 /** 发消息后调用：规则识别 → 有时间就入库调度，没时间就反问补全 */
 function detectTodo(userText: string) {
   // 客户实测踩到的坑：问「你还记得我家猫怕打雷吗」被当成待办，
@@ -1788,6 +1884,14 @@ function detectTodo(userText: string) {
   // 已经发生的事不是待办：「我昨天带它去打疫苗了」被当成待办→ 反问"啥时候"，
   // 完全答非所问。带明确过去时间 + 句尾"了"的，是陈述不是安排。
   if (/(昨天|上周|前几天|今天).*了$/.test(q)) return
+
+  // 医嘱类指令：不建普通待办，改为引导去「记医嘱」（避免与医嘱提醒重复/矛盾）
+  if (looksLikeRxInstruction(q)) {
+    awaitingTimeFor = null
+    todoAskTime = false
+    rxGuideLine = rxGuideText()
+    return
+  }
 
   // 上一轮反问补全：用户这句只给了时间 → 直接补齐，不重复走识别
   if (awaitingTimeFor) {
@@ -2324,6 +2428,9 @@ function updateCatLine(id: number, text: string, engine: 'ai' | 'local') {
 
 async function triggerReply(userText = '') {
   const t0 = Date.now()
+  // 本轮是不是医嘱指令（detectTodo 刚判的）：同步取走，读完即清，避免串到下一轮
+  const rxGuide = rxGuideLine
+  rxGuideLine = ''
   // 本轮主人情绪定一次，群聊接话全程沿用（不让第二只猫把倾诉当玩笑）
   turnOwnerMood = detectOwnerMood(userText)
   // 首唤醒判断要在模型加载之前问：一旦 generateOnDevice 跑了 load，原生就 ready 了
@@ -2396,6 +2503,10 @@ async function triggerReply(userText = '') {
         })
       }, 900)
     }
+  } else if (rxGuide) {
+    // 医嘱类指令：不建普通待办，也不进模型，直接回一句引导去「记医嘱」
+    line = rxGuide
+    hardBlocked = true
   } else {
     // ② 卡片查询 → 只做机械日期差；卡片没写就固定话术
     const ans = answerFromCard(userText)

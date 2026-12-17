@@ -14,6 +14,8 @@
  * 打印友好：纸色用近白（#faf7f0），双线框保留品牌感但不吃墨。
  */
 
+import { t } from '../locale'
+
 export type PdfGroup = {
   dayLabel: string
   items: { time: string; text: string; note?: string }[]
@@ -232,7 +234,7 @@ function renderLabPage(lab: PdfLab, petName: string, dateText: string, profileBr
   const c = newCanvas()
   if (!c) return ''
   const ctx = c.ctx
-  let y = header(ctx, petName, dateText + ' · 化验数值', pageNo, total, profileBrief)
+  let y = header(ctx, petName, dateText + ' · ' + t('healthReport.subLab'), pageNo, total, profileBrief)
   const L = 68
   const R = PW - 68
 
@@ -246,11 +248,11 @@ function renderLabPage(lab: PdfLab, petName: string, dateText: string, profileBr
   const C_NAME = L, C_VAL = L + 200, C_UNIT = L + 310, C_PREV = L + 400, C_REF = L + 500, C_FLAG = L + 682
   ctx.fillStyle = RUST
   ctx.font = FONT_SM
-  ctx.fillText('指标', C_NAME, y)
-  ctx.fillText('本次', C_VAL, y)
-  ctx.fillText('上次', C_PREV, y)
-  ctx.fillText('参考区间', C_REF, y)
-  ctx.fillText('提示', C_FLAG, y)
+  ctx.fillText(t('healthReport.labColItem'), C_NAME, y)
+  ctx.fillText(t('healthReport.labColThis'), C_VAL, y)
+  ctx.fillText(t('healthReport.labColPrev'), C_PREV, y)
+  ctx.fillText(t('healthReport.labColRef'), C_REF, y)
+  ctx.fillText(t('healthReport.labColFlag'), C_FLAG, y)
   y += 12
   ctx.strokeStyle = LINE
   ctx.lineWidth = 1
@@ -307,7 +309,7 @@ function renderLabPage(lab: PdfLab, petName: string, dateText: string, profileBr
   // 参考区间来源声明：内置区间是"常用值"，不写这句会被当成医院的参考范围
   ctx.fillStyle = FAINT
   ctx.font = FONT_SM
-  wrap(ctx, '参考区间为本 App 内置常用值，请以化验单上的区间为准。', R - L)
+  wrap(ctx, t('healthReport.labRefNote'), R - L)
     .slice(0, 2).forEach(l => { ctx.fillText(l, L, y); y += 28 })
   y += 8
 
@@ -337,7 +339,7 @@ function renderMedsPage(meds: PdfMeds, petName: string, dateText: string, profil
   const c = newCanvas()
   if (!c) return ''
   const ctx = c.ctx
-  let y = header(ctx, petName, dateText + ' · 用药记录', pageNo, total, profileBrief)
+  let y = header(ctx, petName, dateText + ' · ' + t('healthReport.subMeds'), pageNo, total, profileBrief)
   const L = 68
   const R = PW - 68
 
@@ -345,11 +347,11 @@ function renderMedsPage(meds: PdfMeds, petName: string, dateText: string, profil
   const C_DRUG = L, C_FREQ = L + 268, C_COURSE = L + 424, C_START = L + 548, C_TODAY = L + 660
   ctx.fillStyle = RUST
   ctx.font = FONT_SM
-  ctx.fillText('药品', C_DRUG, y)
-  ctx.fillText('频次', C_FREQ, y)
-  ctx.fillText('疗程', C_COURSE, y)
-  ctx.fillText('开始', C_START, y)
-  ctx.fillText('今天记录', C_TODAY, y)
+  ctx.fillText(t('healthReport.medColDrug'), C_DRUG, y)
+  ctx.fillText(t('healthReport.medColFreq'), C_FREQ, y)
+  ctx.fillText(t('healthReport.medColCourse'), C_COURSE, y)
+  ctx.fillText(t('healthReport.medColStart'), C_START, y)
+  ctx.fillText(t('healthReport.medColToday'), C_TODAY, y)
   y += 12
   ctx.strokeStyle = LINE
   ctx.lineWidth = 1
@@ -365,13 +367,13 @@ function renderMedsPage(meds: PdfMeds, petName: string, dateText: string, profil
     ctx.fillStyle = FAINT
     ctx.font = FONT_SM
     ctx.fillText(r.freq || '—', C_FREQ, y)
-    ctx.fillText(r.days ? r.days + ' 天' : '—', C_COURSE, y)
+    ctx.fillText(r.days ? t('healthReport.daysN', [r.days]) : '—', C_COURSE, y)
     ctx.fillText(r.startText || '—', C_START, y)
 
     // 今天记录：没记过用灰，记了用墨色。不出现"差几次"这种判断
     ctx.fillStyle = r.given > 0 ? INK : FAINT
     ctx.font = FONT_BODY
-    const today = r.need ? r.given + ' / ' + r.need + ' 次' : r.given + ' 次'
+    const today = r.need ? t('healthReport.timesOfNeed', [r.given, r.need]) : t('healthReport.timesCount', [r.given])
     ctx.fillText(today, C_TODAY, y)
     y += 40
   }
@@ -385,7 +387,7 @@ function renderMedsPage(meds: PdfMeds, petName: string, dateText: string, profil
 
     ctx.fillStyle = RUST
     ctx.font = FONT_SM
-    ctx.fillText('近 7 天打卡记录', L, y)
+    ctx.fillText(t('healthReport.medRecentTitle'), L, y)
     y += 34
 
     const C_DAY = L, C_TIMES = L + 150, C_N = L + 660
@@ -401,7 +403,7 @@ function renderMedsPage(meds: PdfMeds, petName: string, dateText: string, profil
 
       ctx.fillStyle = d.given ? FAINT : FAINT
       ctx.font = FONT_SM
-      ctx.fillText(d.need ? d.given + ' / ' + d.need + ' 次' : d.given + ' 次', C_N, y)
+      ctx.fillText(d.need ? t('healthReport.timesOfNeed', [d.given, d.need]) : t('healthReport.timesCount', [d.given]), C_N, y)
       y += 34
     }
 
@@ -409,7 +411,7 @@ function renderMedsPage(meds: PdfMeds, petName: string, dateText: string, profil
     y += 8
     ctx.fillStyle = FAINT
     ctx.font = FONT_SM
-    for (const ln of wrap(ctx, '只记录主人点了「今天喂了」的时刻；喂了没记是常事，空白不代表没有喂药。', R - L)) {
+    for (const ln of wrap(ctx, t('healthReport.medBlankNote'), R - L)) {
       ctx.fillText(ln, L, y); y += 26
     }
   }
@@ -449,22 +451,22 @@ function renderVaccPage(v: PdfVacc, petName: string, dateText: string, profileBr
   const c = newCanvas()
   if (!c) return ''
   const ctx = c.ctx
-  let y = header(ctx, petName, dateText + ' · 疫苗与驱虫', pageNo, total, profileBrief)
+  let y = header(ctx, petName, dateText + ' · ' + t('healthReport.subVacc'), pageNo, total, profileBrief)
   const L = 68
   const R = PW - 68
 
   if (v.shots.length) {
     ctx.fillStyle = RUST
     ctx.font = FONT_SM
-    ctx.fillText('疫苗', L, y)
+    ctx.fillText(t('healthReport.vaccSection'), L, y)
     y += 34
 
     const C_NAME = L, C_TOTAL = L + 240, C_LAST = L + 380
     ctx.fillStyle = FAINT
     ctx.font = FONT_SM
-    ctx.fillText('疫苗', C_NAME, y)
-    ctx.fillText('累计针数', C_TOTAL, y)
-    ctx.fillText('最近一次', C_LAST, y)
+    ctx.fillText(t('healthReport.vaccSection'), C_NAME, y)
+    ctx.fillText(t('healthReport.vaccColTotal'), C_TOTAL, y)
+    ctx.fillText(t('healthReport.vaccColLast'), C_LAST, y)
     y += 12
     ctx.strokeStyle = LINE
     ctx.beginPath(); ctx.moveTo(L, y); ctx.lineTo(R, y); ctx.stroke()
@@ -476,7 +478,7 @@ function renderVaccPage(v: PdfVacc, petName: string, dateText: string, profileBr
       ctx.fillText(s.name, C_NAME, y)
       ctx.fillStyle = FAINT
       ctx.font = FONT_SM
-      ctx.fillText(s.count + ' 针', C_TOTAL, y)
+      ctx.fillText(t('healthReport.vaccShotsUnit', [s.count]), C_TOTAL, y)
       ctx.fillStyle = INK
       ctx.font = FONT_BODY
       ctx.fillText(s.lastText, C_LAST, y)
@@ -488,14 +490,14 @@ function renderVaccPage(v: PdfVacc, petName: string, dateText: string, profileBr
   if (v.care.length) {
     ctx.fillStyle = RUST
     ctx.font = FONT_SM
-    ctx.fillText('驱虫与日常护理', L, y)
+    ctx.fillText(t('healthReport.vaccCareTitle'), L, y)
     y += 34
 
     const C_NAME = L, C_LAST = L + 380
     ctx.fillStyle = FAINT
     ctx.font = FONT_SM
-    ctx.fillText('项目', C_NAME, y)
-    ctx.fillText('最近一次', C_LAST, y)
+    ctx.fillText(t('healthReport.vaccCareCol'), C_NAME, y)
+    ctx.fillText(t('healthReport.vaccColLast'), C_LAST, y)
     y += 12
     ctx.strokeStyle = LINE
     ctx.beginPath(); ctx.moveTo(L, y); ctx.lineTo(R, y); ctx.stroke()
@@ -517,7 +519,7 @@ function renderVaccPage(v: PdfVacc, petName: string, dateText: string, profileBr
   y += 14
   ctx.fillStyle = FAINT
   ctx.font = FONT_SM
-  for (const ln of wrap(ctx, '以上为本 App 内记录到的时刻，空白不代表没有接种或驱虫。', R - L)) {
+  for (const ln of wrap(ctx, t('healthReport.vaccBlankNote'), R - L)) {
     ctx.fillText(ln, L, y); y += 26
   }
 
@@ -580,7 +582,7 @@ function renderTimelinePages(groups: PdfGroup[], petName: string, dateText: stri
   pages.forEach((pageRows, i) => {
     const c = newCanvas()
     if (!c) return
-    let y = header(c.ctx, petName, dateText + ' · 观察明细', startPage + i, total, profileBrief)
+    let y = header(c.ctx, petName, dateText + ' · ' + t('healthReport.subTimeline'), startPage + i, total, profileBrief)
     const L = 68
     for (const r of pageRows) {
       if (r.type === 'day') {
@@ -624,7 +626,7 @@ function renderPhotoPages(photos: PdfPhoto[], petName: string, dateText: string,
   for (let p = 0; p < totalPages; p++) {
     const c = newCanvas()
     if (!c) return out
-    let y = header(c.ctx, petName, dateText + ' · 照片', startPage + p, startPage + totalPages - 1, profileBrief)
+    let y = header(c.ctx, petName, dateText + ' · ' + t('healthReport.subPhoto'), startPage + p, startPage + totalPages - 1, profileBrief)
     const L = 68
     const cellW = (PW - L * 2 - 24 * 2) / 3
     const cellH = cellW
@@ -733,7 +735,7 @@ export function exportHealthPdf(input: PdfInput): Promise<{ ok: boolean; uri: st
     // 同一天重复导出会覆盖同一份（原生侧按名字查重），不会堆一串 (1)(2)(3)
     const d = new Date()
     const stamp = d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0')
-    const safeName = '健康记录-' + (input.petName || '猫').replace(/[\\/:*?"<>|]/g, '') + '-' + stamp
+    const safeName = t('healthReport.filePrefix') + (input.petName || t('healthReport.petFallback')).replace(/[\\/:*?"<>|]/g, '') + '-' + stamp
     const uri = bridge.savePdf(JSON.stringify(pages), safeName)
     if (!uri) return Promise.resolve(fail)
     return Promise.resolve({ ok: true, uri })
