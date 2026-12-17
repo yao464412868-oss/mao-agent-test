@@ -179,8 +179,8 @@ onHide(() => {
   position: absolute;
   left: 50%;
   top: 46%;
-  width: calc(var(--chev-size) * .44);
-  height: calc(var(--chev-size) * .44);
+  width: 44%;
+  height: 44%;
   border-right: var(--chev-stroke) solid var(--caret);
   border-bottom: var(--chev-stroke) solid var(--caret);
   border-radius: 1px;
@@ -269,7 +269,7 @@ html:not(.pc-h5-frame) {
      第 5 轮复验再修：0.78 在 iPad 834 上只算出 650，仍偏窄；≥768 单独改成
      「视口减 48px，封顶 780」：768→720、834→780、1024+→780。
      放在媒体查询里，手机段（<768）仍走原来的连续函数，完全不动。 */
-  --col: min(780px, max(560px, 100vw * 0.78));
+  --col: min(780px, max(560px, 78vw)); /* 不用 100vw*0.78：旧 WebView 的 calc 不支持乘法，会让 --col-w 失效 */
   --col-w: min(100vw, var(--col));
   --col-pad: max(0px, calc((100vw - var(--col-w)) / 2));
 }

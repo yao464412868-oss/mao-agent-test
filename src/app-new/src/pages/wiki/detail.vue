@@ -585,12 +585,4 @@ onLoad((opt: any) => {
   color: var(--paper);
   font: 600 var(--fs-caption)/1 var(--sans);
 }
-/* ============================================================
- * 本页自己按 100vh 设计（底部 padding-bottom 已为搜索条/tabbar 留好）。
- * App.vue 全局 `.page{height:100% !important}` 会把它压成 uni wrapper 的高度
- * （扣掉 44px 标题栏 + tabbar，约矮 90dp）→ scroll-view 内层高度跟着缩、
- * 内容被裁且滚不动（复验 major：百科主页「行为问题」后空白/整页不能滚，
- * 平板横屏清单视口只到中段）。这里用更高优先级恢复 100vh，桌面预览除外。
- * ============================================================ */
-html:not(.pc-h5-frame) .page { height: 100vh !important; max-height: none !important; }
 </style>

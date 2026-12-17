@@ -332,7 +332,7 @@ function onConfirm() {
 .wp-body {
   position: relative;
   display: flex;
-  height: calc(88rpx * 5);
+  height: 440rpx;
   margin: 6rpx 0 12rpx;
   /* 上下渐隐：不画边框，靠透明度收边，和 App 的纸感一致 */
   mask-image: linear-gradient(180deg, transparent 0%, #000 26%, #000 74%, transparent 100%);
@@ -342,7 +342,7 @@ function onConfirm() {
   position: absolute;
   left: 16rpx;
   right: 16rpx;
-  top: calc(88rpx * 2);
+  top: 176rpx;
   height: 88rpx;
   border-radius: 12rpx;
   background: var(--rust-soft);
@@ -352,12 +352,12 @@ function onConfirm() {
 }
 .wp-col {
   flex: 1;
-  height: calc(88rpx * 5);
+  height: 440rpx;
   /* 停止时吸附到整项，不用写"滚到一半自动校正"的补偿逻辑 */
   scroll-snap-type: y mandatory;
 }
 .wp-col :deep(.uni-scroll-view) { scroll-snap-type: y mandatory; }
-.wp-pad { height: calc(88rpx * 2); }
+.wp-pad { height: 176rpx; }
 /* 点击热区 = 整行 88rpx（约 44dp），而不是只有文字那一小块（原 ~17dp）。
    整行由 .wp-item 接 @tap，文字层撑满整行只是为了对齐与命中一致。 */
 .wp-item {
