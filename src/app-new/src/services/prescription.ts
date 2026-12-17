@@ -201,8 +201,25 @@ export function markGiven(rxId: string, at = Date.now()): Prescription | null {
   if (need > 0) {
     const d0 = new Date(at); d0.setHours(0, 0, 0, 0)
     const from = d0.getTime(), to = from + 86400000
-    const cnt = (rx.givenLog || []).filter((t: number) => t >= from && t < to).length
-    if (cnt >= need) return null
+    const today = (rx.givenLog || []).filter((t: number) => t >= from && t < to)
+    if (today.length >= need) return null
+    /* 同一顿不能记两次：23:05 点「标记完成」、23:06 再点「记一次」两次都落在「晚」这一顿，
+       周统计按条数算成 2/2「记满」，可「早」还空着（复验 major）。
+       按 doseStateOf 同一套中点归槽，槽里已有记录就拒绝。 */
+    const slots = DOSE_SLOTS[need] || []
+    if (slots.length > 1) {
+      const slotOf = (ts: number) => {
+        const hh = new Date(ts).getHours() + new Date(ts).getMinutes() / 60
+        let idx = 0
+        for (let i = 1; i < slots.length; i++) {
+          const mid = (slots[i - 1] + slots[i]) / 2
+          if (hh >= mid) idx = i
+        }
+        return idx
+      }
+      const want = slotOf(at)
+      if (today.some((t: number) => slotOf(t) === want)) return null
+    }
   }
   const log = Array.isArray(rx.givenLog) ? rx.givenLog.slice() : []
   // 补记会插入一个**过去**的时刻，不能直接 push：
@@ -644,6 +661,7 @@ export function rxItemLine(it: RxItem): string {
     const what = items.length
       ? t('remCat.watch') + ' ' + items.join('、')
       : (it.text || '').replace(/[，,]?\s*\d+\s*天[\s\S]*$/, '').trim() || t('remCat.watch')
+    if (it.dueAt) { const d = new Date(it.dueAt); return what + ' · ' + t('rxIn.watchEndOn', [pad2(d.getMonth() + 1) + '/' + pad2(d.getDate())]) }
     return it.days ? what + ' · ' + t('rxIn.nDays', [it.days]) : what
   }
   /* 复诊原来回落到原文「3天后复诊」，没有具体日期。

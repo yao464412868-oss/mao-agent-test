@@ -266,8 +266,21 @@ function localizeRouteTitles() {
   } catch { /* 忽略 */ }
 }
 
-export function applyChrome(route?: string) {
+/** 把 pages.json 静态 tabBar / 路由标题都换成本地化文案；main.ts 挂载前也调一次，
+ *  否则冷启动头几帧 tabBar 还是「对话/日程/档案/百科/设置」简体（复验 major）。 */
+export function localizeStaticChrome() {
   localizeRouteTitles()
+  try {
+    const cfg = (globalThis as any).__uniConfig
+    const list = cfg && cfg.tabBar && cfg.tabBar.list
+    if (Array.isArray(list)) {
+      list.forEach((it: any, i: number) => { if (it && TAB_KEYS[i]) it.text = t(TAB_KEYS[i]) })
+    }
+  } catch { /* 忽略 */ }
+}
+
+export function applyChrome(route?: string) {
+  localizeStaticChrome()
   const path = (route || currentRoute()).replace(/^\//, '')
   const key = PAGE_TITLE[path]
   if (key) {

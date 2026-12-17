@@ -2,7 +2,7 @@ import './theme.css';
 import { createSSRApp } from "vue";
 import App from "./App.vue";
 import { bootBackup } from "./services/backup";
-import i18n from "./locale";
+import i18n, { localizeStaticChrome } from "./locale";
 
 /**
  * 备份要在业务代码读存储之前跑完：
@@ -71,6 +71,8 @@ try { bootBackup() } catch (e) { console.warn('[backup] boot failed', e) }
   }
 })();
 // #endif
+
+try { localizeStaticChrome() } catch (e) { console.warn('[chrome] init failed', e) }
 
 export function createApp() {
   const app = createSSRApp(App);

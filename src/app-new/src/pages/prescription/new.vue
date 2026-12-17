@@ -860,10 +860,17 @@ function toRxItems(): RxItem[] {
        而 buildReminders 要求 `kind==='medicine' && it.dueAt` ——
        结果「该喂药了」这条提醒从来没排上过，二次编辑还会把老的清掉。
        没选日期就不算时间，宁可不提醒，也不替用户猜。 */
-    if ((it.kind === 'medicine' || it.kind === 'recheck') && it.dateText) {
+    if ((it.kind === 'medicine' || it.kind === 'recheck' || it.kind === 'watch') && it.dateText) {
       const [y, m, d] = it.dateText.split('-').map(Number)
       const [hh, mm] = (it.timeText || '09:00').split(':').map(Number)
       if (y && m && d) dueAt = new Date(y, m - 1, d, hh || 9, mm || 0).getTime()
+    }
+    /* 「12月30日观察期结束」只给了截止日没写天数：按今天到那天的自然日差补出 days，
+       否则 buildReminders 的 watch 分支（要求 days>0）直接跳过，待办里没有这条（复验 major）。 */
+    if (it.kind === 'watch' && !days && dueAt) {
+      const st0 = new Date(); st0.setHours(0, 0, 0, 0)
+      const end0 = new Date(dueAt); end0.setHours(0, 0, 0, 0)
+      days = Math.max(1, Math.round((end0.getTime() - st0.getTime()) / 86400000))
     }
     /* 一天几次 → 一组钟点。手填过"时间"就用它当唯一钟点；
        填了频次（每天 2 次/bid）就按默认作息展开，用户不用再填时间。 */
@@ -1247,12 +1254,14 @@ onLoad(async (q: any) => {
   display: flex; align-items: center; gap: 14rpx;
   min-height: 96rpx; padding: 8rpx 0;
 }
-.item-line .ck { width: 36rpx; height: 36rpx; border-radius: 8rpx; }
-.item-line .ck.done { background: var(--rust); border-color: var(--rust); position: relative; }
+/* 折叠行的勾选框同样 44×44 可点（视觉方框靠 ::before 居中画） */
+.item-line .ck { position: relative; }
+.item-line .ck::before { border-radius: 8rpx; }
+.item-line .ck.done::before { background: var(--rust); border-color: var(--rust); }
 .item-line .ck.done::after {
-  content: ''; position: absolute; left: 10rpx; top: 4rpx;
+  content: ''; position: absolute; left: 50%; top: 50%;
   width: 8rpx; height: 16rpx; border: 3rpx solid var(--paper);
-  border-top: 0; border-left: 0; transform: rotate(40deg);
+  border-top: 0; border-left: 0; transform: translate(-50%, -58%) rotate(40deg);
 }
 .line-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4rpx; }
 .line-title { font: 600 max(27rpx, 12px)/1.25 var(--sans); color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1271,7 +1280,7 @@ onLoad(async (q: any) => {
 }
 /* 有"猜的/缺的"字段就变琥珀：用户只需要看这几条 */
 .line-kind.warn { color: #9A6A16; background: rgba(214,158,46,.16); }
-.line-del { width: 56rpx; flex: none; text-align: center; font-size: max(30rpx, 12px); color: var(--faint); }
+.line-del { width: 44px; height: 44px; flex: none; display: inline-flex; align-items: center; justify-content: center; font-size: max(30rpx, 12px); color: var(--faint); }
 .line-caret { flex: none; margin: 0 2rpx; }
 .item-body { padding: 4rpx 0 22rpx; }
 .item-top { display: flex; align-items: center; gap: 12rpx; margin-bottom: 14rpx; }
@@ -1337,15 +1346,20 @@ onLoad(async (q: any) => {
 /* 视觉 28rpx 不动，触控热区用伪元素撑到 48×48px（无障碍实测「确认这条」只有 20×21dp）。
    必须 position:relative 让伪元素落在自身上；伪元素属于宿主，点它同样触发 @tap.stop。
    两处 .ck（折叠行 + 逐条确认行）共用这条规则。 */
-.ck { width: 28rpx; height: 28rpx; border-radius: 6rpx; border: 2rpx solid rgba(33,30,26,.3); flex: none; position: relative; }
+/* 元素自身就是 44×44 的触控区（辅助检查按元素 bounds 量，伪元素扩热区不算），
+   视觉上的小方框画在 ::before 里，居中 28rpx。 */
+.ck { width: 44px; height: 44px; flex: none; position: relative; }
 .ck::before {
   content: '';
   position: absolute;
   left: 50%; top: 50%;
-  width: 48px; height: 48px;
+  width: 28rpx; height: 28rpx;
   transform: translate(-50%, -50%);
+  box-sizing: border-box;
+  border-radius: 6rpx;
+  border: 2rpx solid rgba(33,30,26,.3);
 }
-.confirm-row.done .ck { background: var(--rust); border-color: var(--rust); }
+.ck.done::before, .confirm-row.done .ck::before { background: var(--rust); border-color: var(--rust); }
 .add-item { display: flex; align-items: center; justify-content: center; min-height: 88rpx; padding: 8rpx 0 4rpx; text-align: center; font: 500 max(25rpx, 11px)/1 var(--sans); color: var(--rust-deep); }
 .bottom-note { padding: 8rpx 12rpx 20rpx; font: 400 max(22rpx, 10px)/1.55 var(--sans); color: var(--faint); }
 /* 表单末尾留白：跟着吸底条实测高度走（--dock-h 由脚本按 .dock 实际高度写入，200% 字号下

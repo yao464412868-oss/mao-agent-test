@@ -425,7 +425,7 @@ export function extractPrescriptionText(text: string, now = new Date()): RxExtra
     const freq = freqProbe
     const days = pickDays(line, kind === 'watch')
     const note = pickNote(line)
-    const dueAt = kind === 'recheck' ? pickDueAt(line, now) : { value: undefined, confidence: 'low' as const }
+    const dueAt = (kind === 'recheck' || kind === 'watch') ? pickDueAt(line, now) : { value: undefined, confidence: 'low' as const }
 
     const blockedReason = [dose, freq, days].map(f => (f as any).blockedReason).filter(Boolean).join('；') || undefined
 

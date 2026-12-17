@@ -405,24 +405,22 @@ const _unused: Kind[] = []
   border: 2rpx solid rgba(255, 255, 255, .9);
   box-shadow: inset 0 2rpx 0 #fff, 0 16rpx 44rpx rgba(92, 70, 42, .08);
 }
-.hero-h { display: flex; align-items: center; gap: 16rpx; margin-bottom: 16rpx; min-height: 88rpx; }
+.hero-h { display: flex; flex-wrap: wrap; align-items: center; gap: 8rpx 16rpx; margin-bottom: 16rpx; min-height: 88rpx; }
 .hh-b { font: 600 31rpx/1 var(--sans); color: var(--ink); }
-.hh-en { font: 400 max(18rpx, 10px)/1 var(--mono); letter-spacing: 2.6rpx; color: var(--faint); }
+.hh-en { font: 400 max(18rpx, 10px)/1 var(--mono); letter-spacing: 2.6rpx; color: var(--faint); white-space: nowrap; }
 .hh-go {
   position: relative;
   margin-left: auto; display: flex; align-items: center; gap: 6rpx;
   /* 原来只有 13px 高，点不到；热区用伪元素撑到 44px，视觉仍是一行小字 */
   min-height: 88rpx;
   font: 400 max(23rpx, 11px)/1 var(--sans); color: var(--faint);
+  white-space: nowrap; flex: none;
 }
 .hh-go::after { content: ''; position: absolute; left: -16rpx; right: -8rpx; top: -14rpx; bottom: -14rpx; }
 .hh-go-i { flex: none; font-size: var(--caret-size); line-height: 1; color: var(--caret); }
 .chips {
-  display: flex; gap: 10rpx;
-  /* 原来 overflow:hidden：390 屏刚好放下 4 个，字号一涨第 4 个就被切掉半个字。
-     改成可横滑 + 隐藏滚动条，窄屏宁可滑一下，也不要切字。 */
-  overflow-x: auto; overflow-y: hidden;
-  -webkit-overflow-scrolling: touch;
+  /* 200% 字号下 4 个胶囊一排放不下，横滑看不出能滑（「农民揣」被挤到屏外）→ 直接换行 */
+  display: flex; flex-wrap: wrap; gap: 10rpx;
 }
 .chips::-webkit-scrollbar { display: none; }
 /* 药丸画在里面的 text 上，外层 .chip 是 88rpx 高的隐形热区：
@@ -553,6 +551,8 @@ const _unused: Kind[] = []
 }
 .s-ph {
   color: rgba(33, 30, 26, .55);
+  /* 200% 字号下长占位文案右侧被切半个字 → 单行省略号收尾 */
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .s-clear {
   width: 72rpx;
@@ -573,7 +573,7 @@ const _unused: Kind[] = []
   /* 底部留白 = 搜索条高度（88rpx）+ 上下内边距 + 安全区，再按字号余量加大：
      200% 字号下搜索条本身和末尾文字都变高，140rpx 不够，滚到底时页脚会被压住。
      180rpx + 24px 在 360dp 上约 113px，覆盖搜索条（约 56px）并留出余量。 */
-  padding: 16rpx 32rpx calc(180rpx + 24px + env(safe-area-inset-bottom));
+  padding: 16rpx 32rpx calc(260rpx + 40px + env(safe-area-inset-bottom));
   box-sizing: border-box;
 }
 

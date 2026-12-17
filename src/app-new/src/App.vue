@@ -335,14 +335,14 @@ html:not(.pc-h5-frame) uni-page-head .uni-page-head {
 /* 200% 字号时页头标题字号翻倍会撑出 44px 的页头、压到滚动正文上
    （复验 major：标题 bounds 高 163px）。页头标题限死在 17px/30px 行高，
    外层 overflow:hidden 兜底裁剪；标题只是导航标签，不跟随正文字号放大。 */
-html:not(.pc-h5-frame) uni-page-head .uni-page-head-bd { overflow: hidden !important; }
+html:not(.pc-h5-frame) uni-page-head { padding-top: calc(2px + env(safe-area-inset-top)) !important; padding-bottom: 2px !important; }
+html:not(.pc-h5-frame) uni-page-head .uni-page-head-bd { overflow: hidden !important; height: 100%; }
 html:not(.pc-h5-frame) uni-page-head .uni-page-head__title {
+  /* 不写 max-height/overflow：200% 字号（WebView textZoom）下字形比 30px 行盒高，
+     会裁掉上半截（复验 major）。只限字号 + 紧凑行高，剩下的交给 44px 页头的硬裁剪。 */
   font-size: 17px !important;
-  line-height: 30px !important;
-  max-height: 30px !important;
-  overflow: hidden !important;
+  line-height: 1.1 !important;
   white-space: nowrap !important;
-  text-overflow: ellipsis !important;
 }
 /* 顶部栏是 absolute 全宽，里面的猫名胶囊原本贴屏幕左边 14px。
    补上内容列偏移 + 原有的 28rpx 内边距；手机上 --col-pad=0，等于原值。 */

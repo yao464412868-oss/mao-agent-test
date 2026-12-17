@@ -1,6 +1,6 @@
 <template>
   <view v-if="visible" class="wp-mask" @tap="onCancel" @touchmove.stop.prevent>
-    <view class="wp-sheet" :class="{ dragging }" :style="sheetStyle" @tap.stop>
+    <view class="wp-sheet" :class="{ dragging }" :style="sheetStyle" @tap.stop @touchmove.stop>
       <view
         class="wp-drag"
         @touchstart="onDragStart" @touchmove.stop="onDragMove"

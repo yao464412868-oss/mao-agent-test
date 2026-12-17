@@ -297,7 +297,7 @@
 
     <!-- 打卡撤销：5 秒后自己消失，不长期占底部。
          位置避开了 tabBar（58px）和安全区，不然会被压在导航栏下面点不着。 -->
-    <view v-if="givenUndo" class="given-undo" role="status" aria-live="polite">
+    <view v-if="givenUndo && !curRx" class="given-undo" role="status" aria-live="polite">
       <text class="gu-t">{{ $t('gallery.givenUndoTitle') }}</text>
       <view class="gu-btn" role="button" @tap="undoGiven"><text>{{ $t('gallery.undoLabel') }}</text></view>
     </view>
@@ -346,8 +346,9 @@
           >{{ it.confirmed ? $t('galleryIn.t05') : $t('galleryIn.t06') }}</text>
         </view>
         <view v-if="curRx.imageMomentId" class="rx-origin" @tap="openRxOrigin">{{ $t('gallery.t29') }}</view>
-        <!-- 喂药打卡：从"记了一张单子"走到"今天喂过了" -->
-        <view class="rx-given">
+        <!-- 喂药打卡：从"记了一张单子"走到"今天喂过了"。
+             纯观察/复查卡片没有用药条目，不能出现「喂药打卡」（复验 major）。 -->
+        <view v-if="rxHasMed" class="rx-given">
           <view class="rx-given-info" @tap="rxHistOpen = !rxHistOpen" :aria-expanded="rxHistOpen">
             <!-- 有按顿明细时不再压一行「今天已喂 1 次 · 一天 2 次」：
                  下面「早 还没记 / 晚 19:48」把同一件事说得更清楚，
@@ -382,6 +383,11 @@
             </view>
           </view>
           <!-- 撤销确认条：位置固定，不挤格子；说清撤的是哪一顿的几点 -->
+          <!-- 抽屉里打卡的撤销：放在卡内（原来底部全局黑条会盖住「改一下/删掉/收好」） -->
+          <view v-if="givenUndo && curRx && givenUndo.rxId === curRx.id" class="rx-undo-inline">
+            <text class="rx-ui-t">{{ $t('gallery.givenUndoTitle') }}</text>
+            <view class="rx-undo-btn" @tap.stop="undoGiven" role="button"><text>{{ $t('gallery.undoDo') }}</text></view>
+          </view>
           <view v-if="pendingUndoAt" class="rx-undo-bar">
             <text class="rx-undo-t">{{ $t('gallery.undoSlotBody', [clockOf(pendingUndoAt)]) }}</text>
             <view class="rx-undo-btns">
@@ -932,7 +938,8 @@ function rxLineOf(p: Prescription) {
  */
 function commitGiven(p: Prescription, at?: number) {
   const next = markGiven(p.id, at)
-  if (!next) { showToast(say('toast.t068')); return }
+  // 同一顿重复记 / 当天该喂的都记过了：明确告诉用户「这顿记过了」，不说「没记上」
+  if (!next) { showToast(say('gallery.slotAlready')); return }
   // 抽屉正好开着同一张单时，把它的状态也换掉，否则关了列表还是旧的
   if (curRx.value && curRx.value.id === next.id) {
     curRx.value = { ...next, givenLog: (next.givenLog || []).slice() }
@@ -980,6 +987,7 @@ const rxHist = computed(() => {
 const rxHistOpen = ref(false)
 
 /** 今天的按顿状态：抽屉里点着一顿补记、或撤销那一顿 */
+const rxHasMed = computed(() => !!(curRx.value && (curRx.value.items || []).some(i => i.kind === 'medicine')))
 const rxSlots = computed(() => {
   const p = curRx.value
   if (!p) return null
@@ -2344,6 +2352,13 @@ onShow(() => {
 .at-time-v { margin-left: auto; color: var(--rust-deep); font-weight: 600; }
 .at-ok { justify-content: center; color: var(--rust-deep); font-weight: 600; }
 
+.rx-undo-inline {
+  display: flex; align-items: center; justify-content: space-between; gap: 12rpx;
+  margin-top: 12rpx; padding: 6rpx 8rpx 6rpx 18rpx; border-radius: 16rpx;
+  background: rgba(33, 30, 26, .9); color: #fff;
+}
+.rx-ui-t { flex: 1; font: 400 max(23rpx, 11px)/1.3 var(--sans); color: #fff; }
+.rx-undo-inline .rx-undo-btn { color: #ffd9c2; }
 /* 喂药打卡 */
 .rx-given {
   /* 允许换行：补记入口原来和"今天喂了"挤在同一行，右端被压到贴边、还折成两行 */
