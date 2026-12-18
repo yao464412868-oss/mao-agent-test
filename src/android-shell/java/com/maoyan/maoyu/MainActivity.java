@@ -474,13 +474,9 @@ public class MainActivity extends Activity {
 
     private void startVideo() {
         try {
-            Intent i = new Intent(android.provider.MediaStore.ACTION_VIDEO_CAPTURE);
-            i.putExtra(android.provider.MediaStore.EXTRA_VIDEO_QUALITY, 1);
-            i.putExtra(android.provider.MediaStore.EXTRA_DURATION_LIMIT, 60);
-            /* 华为等 ROM 录完返回 RESULT_OK 但 data.getData() 为空 —— 预插一条视频记录当输出目标 */
-            pendingVideoCapture = newVideoTarget();
-            if (pendingVideoCapture != null) i.putExtra(android.provider.MediaStore.EXTRA_OUTPUT, pendingVideoCapture);
-            startActivityForResult(i, REQ_VIDEO_CAPTURE);
+            /* 自己录：系统相机在华为上录完停在确认页，用户不点 ✓ 就被当取消，
+               还会误导成「权限问题」。App 内录完点停止即保存，一步到位。 */
+            startActivityForResult(new Intent(this, VideoRecordActivity.class), REQ_VIDEO_CAPTURE);
         } catch (Exception e) {
             Log.w(TAG, "video start fail", e);
             jsCallback("window.__onVideoCancel && window.__onVideoCancel()");
@@ -738,37 +734,14 @@ public class MainActivity extends Activity {
             return;
         }
         if (req == REQ_VIDEO_CAPTURE) {
-            Uri src = (res == RESULT_OK && data != null) ? data.getData() : null;
-            if (src == null && res == RESULT_OK) src = pendingVideoCapture;
-            if (src == null) {
+            String path = (res == RESULT_OK && data != null) ? data.getStringExtra(VideoRecordActivity.EXTRA_PATH) : null;
+            if (path == null || !(new File(path)).isFile()) {
                 jsCallback("window.__onVideoCancel && window.__onVideoCancel()");
                 return;
             }
-            if (res != RESULT_OK && pendingVideoCapture != null) {
-                try { getContentResolver().delete(pendingVideoCapture, null, null); } catch (Throwable ignored) { }
-            }
-            pendingVideoCapture = null;
-            String name = "vid_" + System.currentTimeMillis() + ".mp4";
-            long dur = 0;
-            try {
-                File dir = new File(getCacheDir(), "shots");
-                if (!dir.isDirectory()) dir.mkdirs();
-                InputStream in = getContentResolver().openInputStream(src);
-                if (in != null) {
-                    java.io.FileOutputStream out = new java.io.FileOutputStream(new File(dir, name));
-                    byte[] buf = new byte[16384]; int n;
-                    while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
-                    out.close(); in.close();
-                }
-                android.database.Cursor c = getContentResolver().query(src,
-                        new String[]{android.provider.MediaStore.Video.Media.DURATION}, null, null, null);
-                if (c != null && c.moveToFirst()) {
-                    try { dur = c.getLong(0) / 1000L; } catch (Throwable ignored) { }
-                    c.close();
-                }
-            } catch (Exception e) {
-                Log.w(TAG, "video copy fail", e);
-            }
+            /* 文件已由录像页写进同一个 cache/shots，直接按同源 URL 回给页面，不再复制 */
+            String name = new File(path).getName();
+            long dur = (res == RESULT_OK && data != null) ? data.getLongExtra("duration", 0) : 0;
             jsCallback("window.__onVideo && window.__onVideo('" + BASE + VIDEO_PREFIX + name + "'," + dur + ")");
             return;
         }

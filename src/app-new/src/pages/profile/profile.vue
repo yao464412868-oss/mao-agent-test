@@ -3093,11 +3093,9 @@ async function shootVideo() {
   shooting.value = true
   try {
     const cap = await captureVideoWithCamera()
-    if (!cap) {
-      if (camPermState('video') !== 0) await ensureCamPerm('video')
-      else showToast(t('profile.camFailVideo'))
-      return
-    }
+    /* App 内录像页自己会提示「太短没保存」；这里再弹一句「检查权限」纯属误导
+       （权限其实已授予，只是用户主动取消），点 ✕ 退出就静默返回。 */
+    if (!cap) return
     await pushMoment(await addMoment(cap.path, { kind: 'video', duration: cap.duration }), '🎬 已收进美好瞬间')
   } catch (e) {
     showToast(errText(e))

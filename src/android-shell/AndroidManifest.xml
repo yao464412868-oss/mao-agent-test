@@ -85,5 +85,14 @@
             android:exported="false"
             android:configChanges="orientation|screenSize|keyboardHidden"
             android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen" />
+
+        <!-- App 内录像：不用系统相机，避免华为录完还要在相机里点 ✓ 的二次确认。
+             录完点停止直接把 mp4 写进 cache/shots，由 MainActivity 同源回给 H5。 -->
+        <activity
+            android:name=".VideoRecordActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen" />
     </application>
 </manifest>
