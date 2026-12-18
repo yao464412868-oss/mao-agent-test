@@ -785,6 +785,8 @@ export default {
     lastTime: '最後一次',
     doseNotYet: '今天還沒餵 · 一天 {0} 次',
     doseGiven: '今天已餵 {0} 次 · 一天 {1} 次',
+    doseNotYetPrev: '昨天還沒餵 · 一天 {0} 次',
+    doseGivenPrev: '昨天已餵 {0} 次 · 一天 {1} 次',
     t28: '原文',
     autoFrom: '自動 · 來源「{0}」',
     askFreq: '一天幾次？',

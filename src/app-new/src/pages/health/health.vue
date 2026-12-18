@@ -1172,20 +1172,23 @@ const subSummary = computed<Record<SubKey, string>>(() => {
      处方数据在 localStorage，靠 rxRev 触发重算；离开再进 reload() 会 +1。 */
   let rxGiven = 0
   let rxNeed = 0
+  let rxPrev = false
+  const _t0 = new Date(); _t0.setHours(0, 0, 0, 0)
   const rxDrugs: string[] = []
   for (const p of listForCurrentPet()) {
     const st = doseStateOf(p)
     if (!st) continue
     rxGiven += st.given
     rxNeed += st.need
+    if (st.doseDay < _t0.getTime()) rxPrev = true
     if (st.drug && rxDrugs.indexOf(st.drug) < 0) rxDrugs.push(st.drug)
   }
   const rxMed = rxNeed > 0
     ? [
         rxDrugs.join('、'),
         rxGiven > 0
-          ? t('rxIn.doseGiven', [String(rxGiven), String(rxNeed)])
-          : t('rxIn.doseNotYet', [String(rxNeed)])
+          ? t(rxPrev ? 'rxIn.doseGivenPrev' : 'rxIn.doseGiven', [String(rxGiven), String(rxNeed)])
+          : t(rxPrev ? 'rxIn.doseNotYetPrev' : 'rxIn.doseNotYet', [String(rxNeed)])
       ].filter(Boolean).join(' · ')
     : ''
   return {

@@ -900,6 +900,8 @@ export type DoseState = {
   lastAt: number
   /** 按钟点拆开的今日状态；算不出频次时是空数组 */
   slots: DoseSlot[]
+  /** 这份状态对应的「用药日」起点（凌晨取的是前一天）：与日历日不同时文案要说「昨天」 */
+  doseDay: number
   /**
    * 此刻最该补的那一顿的钟点（第一个到点未记的）。0 = 没有该补的顿。
    * 漏服提醒按它去重：一天三次的药，早顿催过不代表晚顿不用催。
@@ -949,6 +951,15 @@ function buildSlots(hours: number[], at: number[], curHour: number): DoseSlot[] 
 /** 某次打卡属于「按顿」的哪一顿（钟点）——与 doseStateOf 的槽位同一套 slotOf 规则。
  *  记录页显示「早/晚」必须用它，不能拿自然钟点：01:57 补记的那笔归「晚」，钟点却是 1 点
  *  （第 16 轮 iOS 复验 major：卡片写晚、记录列表写早）。 */
+/** 某次打卡属于哪个用药日（slotOf 的槽日；没有频次时退化为自然日）。记录页按它分组，与卡片一致。 */
+export function givenDoseDay(p: Prescription, ts: number): number {
+  const meds = p.items.filter(i => i.kind === 'medicine')
+  const need = Math.max(0, ...meds.map(i => freqPerDay(i.freq)))
+  const slots = DOSE_SLOTS[need] || []
+  if (!slots.length) return startOfDay(ts)
+  return slotOf(ts, slots).day
+}
+
 export function slotHourAt(p: Prescription, ts: number): number {
   const meds = p.items.filter(i => i.kind === 'medicine')
   const need = Math.max(0, ...meds.map(i => freqPerDay(i.freq)))
@@ -1027,7 +1038,8 @@ export function doseStateOf(p: Prescription, now = Date.now()): DoseState | null
     serious: !grace && given < need && hour >= lastSlot + 2,
     lastAt: log.length ? log[log.length - 1] : 0,
     slots: builtSlots,
-    dueSlot: firstDue ? firstDue.hour : 0
+    dueSlot: firstDue ? firstDue.hour : 0,
+    doseDay: dayStart
   }
 }
 
@@ -1040,6 +1052,8 @@ export type RxLineStatus = {
   courseText: string
   /** 有用药条目、且已过「开始日 + 天数」：疗程结束 */
   done: boolean
+  /** 当前用药日不是日历日（凌晨窗口，显示的是「昨天」那一轮） */
+  prevDay?: boolean
   /** 今天还能不能打卡：有在吃的药、疗程没结束（复查单 / 饮食单 / 已结束都不行） */
   canMark: boolean
   /** 按顿的今日状态；算不出频次 / 疗程已结束都是空数组 */
@@ -1070,11 +1084,13 @@ export function rxLineStatus(p: Prescription, now = Date.now()): RxLineStatus {
   const done = ends.length > 0 && now > Math.max(...ends)
 
   const st = done ? null : doseStateOf(p, now)
+  /* 凌晨窗口里 doseStateOf 的用药日是前一天：文案跟着说「昨天」，不要写「今天已喂」 */
+  const prevDay = !!(st && st.doseDay < startOfDay(now))
   let doseText = ''
   if (st && st.need) {
     doseText = st.given === 0
-      ? t('rxIn.doseNotYet', [st.need])
-      : t('rxIn.doseGiven', [st.given, st.need])
+      ? t(prevDay ? 'rxIn.doseNotYetPrev' : 'rxIn.doseNotYet', [st.need])
+      : t(prevDay ? 'rxIn.doseGivenPrev' : 'rxIn.doseGiven', [st.given, st.need])
   } else {
     /* 非每日频次（每月一次 / 每周一次 / 单次）：按顿算不出来，
        但卡片上必须写清"多久一次" —— 否则「大宠爱」这张卡只剩
@@ -1101,7 +1117,8 @@ export function rxLineStatus(p: Prescription, now = Date.now()): RxLineStatus {
     courseText,
     done,
     canMark: meds.length > 0 && !done,
-    slots: st ? st.slots : []
+    slots: st ? st.slots : [],
+    prevDay
   }
 }
 
@@ -1151,11 +1168,13 @@ export function givenHistory(p: Prescription, limit = 14): GivenDay[] {
 
   const need = Math.max(0, ...p.items.filter(i => i.kind === 'medicine').map(i => freqPerDay(i.freq)))
   const today = startOfDay(Date.now())
+  /* 按用药日分桶（与 doseStateOf / 周表同一套 slotOf）：凌晨那笔归前一晚，不再落到日历上的新一天 */
+  const hSlots = DOSE_SLOTS[need] || []
 
   const byDay = new Map<string, number[]>()
   for (const t of log) {
     const d = new Date(t)
-    const key = ymdOf(t)
+    const key = ymdOf(hSlots.length ? slotOf(t, hSlots).day : t)
     if (!byDay.has(key)) byDay.set(key, [])
     byDay.get(key)!.push(d.getHours() * 60 + d.getMinutes())
   }

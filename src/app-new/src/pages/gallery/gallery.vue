@@ -602,7 +602,7 @@ import {
   listForCurrentPet, rxTitle, rxSourceBadge, rxSourceFull, rxMeta,
   rxItemLine, rxItemRaw, deletePrescription, storageWriteFailed, markGiven, unmarkGiven,
   confirmItem, buildReminders, getPrescription, clearRemindersOf, loadPrescriptions,
-  doseStateOf, dueDose, givenHistory, rxLineStatus, slotHourAt, givenSlotTaken,
+  doseStateOf, dueDose, givenHistory, rxLineStatus, slotHourAt, givenSlotTaken, givenDoseDay,
   RX_KIND_META, RX_FOCUS_KEY, type Prescription
 } from '../../services/prescription'
 import { reviewCandidates } from '../../services/rx-review'
@@ -917,8 +917,11 @@ const rxTodayText = computed(() => {
   if (!st || !st.need) return hasLog ? t('gallery.givenLast', [rxLastGiven.value]) : t('gallery.rxNoLog')
   // 只说"记了几次 / 一天几次"，不写"够了/还差一次"——
   // 那是替兽医下判断，我们来路只是用户自己填的频次
-  if (st.given === 0) return t('rxIn.doseNotYet', [String(st.need)])
-  return t('rxIn.doseGiven', [String(st.given), String(st.need)])
+  /* 凌晨窗口里用药日是前一天：说「昨天」而不是「今天」 */
+  const t0 = new Date(); t0.setHours(0, 0, 0, 0)
+  const prev = st.doseDay < t0.getTime()
+  if (st.given === 0) return t(prev ? 'rxIn.doseNotYetPrev' : 'rxIn.doseNotYet', [String(st.need)])
+  return t(prev ? 'rxIn.doseGivenPrev' : 'rxIn.doseGiven', [String(st.given), String(st.need)])
 })
 
 /** 到点了还没喂——卡片上要给一个明确的状态，不能等用户自己算 */
@@ -1172,7 +1175,7 @@ const recEvents = computed(() => {
       const med = (p.items || []).find((i: any) => i.kind === 'medicine') as any
       const name = (med && med.drug) ? String(med.drug) : rxTitle(p)
       for (const ts of (p.givenLog || [])) {
-        given.push({ id: 'gv-' + p.id + '-' + ts, kind: 'given', at: ts, rxId: p.id, drug: name, slotHour: slotHourAt(p, ts) })
+        given.push({ id: 'gv-' + p.id + '-' + ts, kind: 'given', at: ts, rxId: p.id, drug: name, slotHour: slotHourAt(p, ts), dayKey: givenDoseDay(p, ts) })
       }
     }
   }
@@ -1184,20 +1187,23 @@ const recEvents = computed(() => {
   return list.slice().sort((a, b) => b.at - a.at)
 })
 const recGroups = computed(() => {
-  const map = new Map<string, any[]>()
+  const map = new Map<string, { dayMs: number; items: any[] }>()
   for (const e of recEvents.value) {
-    const d = new Date(e.at); d.setHours(0, 0, 0, 0)
+    /* 用药打卡按「用药日」分组（凌晨归前一晚），和医嘱卡片的「早/晚」与次数同一口径；
+       健康事件仍按自然日。否则 03:15 的打卡在卡片算昨天、在记录页却落到今天。 */
+    const base = (e.kind === 'given' && e.dayKey) ? e.dayKey : e.at
+    const d = new Date(base); d.setHours(0, 0, 0, 0)
     const k = '' + d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0')
-    if (!map.has(k)) map.set(k, [])
-    map.get(k)!.push(e)
+    if (!map.has(k)) map.set(k, { dayMs: d.getTime(), items: [] })
+    map.get(k)!.items.push(e)
   }
   const today = new Date(); today.setHours(0, 0, 0, 0)
-  return Array.from(map.entries()).map(([day, items]) => {
-    const d = new Date(items[0].at); d.setHours(0, 0, 0, 0)
-    const diff = Math.round((today.getTime() - d.getTime()) / 86400000)
+  return Array.from(map.entries()).map(([day, g]) => {
+    const d = new Date(g.dayMs)
+    const diff = Math.round((today.getTime() - g.dayMs) / 86400000)
     const label = diff === 0 ? t('health.todayWord') : diff === 1 ? t('health.yesterdayWord')
       : (d.getMonth() + 1) + '/' + d.getDate()
-    return { day, label, items }
+    return { day, label, items: g.items }
   })
 })
 /** 默认只展开"今天"，其余收成一行 */
@@ -2031,7 +2037,7 @@ onShow(() => {
 /* 药丸视觉只有 35px 高，伪元素把热区补到 96rpx=48px（平板实测「＋记件事」80×35dp）。 */
 .add-pill::after {
   content: ''; position: absolute; left: -6rpx; right: -6rpx;
-  top: 50%; transform: translateY(-50%); height: 96rpx;
+  top: 50%; transform: translateY(-50%); height: 112rpx;   /* 56px 热区：小屏手指略偏上也能点到 */
 }
 .add-pill:active { transform: scale(.96); }
 /* 并排两个药丸时，只有第一个保留 auto 外边距，否则两颗会被推到看不见 */
