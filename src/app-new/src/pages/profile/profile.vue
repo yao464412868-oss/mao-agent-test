@@ -2350,11 +2350,15 @@ const ckMore = ref(false)
  */
 const basicSummary = computed(() => {
   const bits: string[] = []
-  if (breedLabelText.value) bits.push(breedLabelText.value)
-  if (ageDisplay.value) bits.push(ageDisplay.value)
+  /* 只列真填了的项：原来把占位词也拼进来，空白档案显示成「没填 · 没填年龄」，
+     像报错（用户反馈）。一项都没填时统一显示「详细资料」，点开再填。 */
+  const breed = (catProfile.value.breed || '').trim()
+  if (breed) bits.push(breed)
+  const av = resolvedAge.value
+  if (av.text || (av.stage && av.stage !== 'unknown')) bits.push(ageDisplay.value)
   const n = neuterOpts.find(o => o.value === catProfile.value.neutered)
   if (n && n.value !== 'unknown') bits.push(t(n.lk))
-  return bits.length ? bits.join(' · ') : t('profile.t32')
+  return bits.length ? bits.join(' · ') : t('profile.basicMore')
 })
 
 /* ===== 年龄弹层：三路入口 + 分格输入 ===== */
