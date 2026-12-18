@@ -437,6 +437,41 @@ function probeVideoH5(src: string): Promise<{ duration: number; poster: Blob | n
   })
 }
 
+/**
+ * 壳里走系统相机录视频：华为 WebView 里 <input type=file accept=video/*> 点了没反应，
+ * 所以 NativeCam.openVideo() 起 ACTION_VIDEO_CAPTURE，录完由壳按同源 __vid/ 回传。
+ * 浏览器预览 / 老壳没有这个桥 → fellBack=true，调用方退回文件选择器。
+ */
+async function nativeVideoShot(): Promise<{ cap: CapturedVideo | null; fellBack: boolean }> {
+  const nc = (globalThis as any).NativeCam
+  if (!nc || typeof nc.openVideo !== 'function') return { cap: null, fellBack: true }
+  let fellBack = false
+  const cap = await new Promise<CapturedVideo | null>((resolve) => {
+    const g: any = globalThis
+    let settled = false
+    const done = (v: CapturedVideo | null) => {
+      if (settled) return
+      settled = true
+      g.__onVideo = null
+      g.__onVideoCancel = null
+      resolve(v)
+    }
+    g.__onVideo = (path: string, duration: number) => done(path ? { path, duration: Number(duration) || 0 } : null)
+    g.__onVideoCancel = () => done(null)
+    let ok = false
+    try { ok = !!nc.openVideo() } catch { ok = false }
+    if (!ok) { fellBack = true; done(null) }
+  })
+  return { cap, fellBack }
+}
+
+/** 录一段视频：壳里优先原生相机，浏览器预览退文件选择；取消返回 null */
+export async function captureVideoWithCamera(): Promise<CapturedVideo | null> {
+  const r = await nativeVideoShot()
+  if (!r.fellBack) return r.cap
+  return captureVideo()
+}
+
 /** 录一段视频：真机直接开相机，H5 弹文件选择；取消返回 null */
 export async function captureVideo(): Promise<CapturedVideo | null> {
   if (isH5()) {

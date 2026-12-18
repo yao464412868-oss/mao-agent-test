@@ -1181,7 +1181,7 @@ import {
   type CatProfile, type Gender, type AgeStage, type AgeSource, type NeuterStatus, type Temper
 } from '../../services/meow-selector'
 import {
-  listMoments, addMoment, removeMoment, capturePhoto, captureVideo,
+  listMoments, addMoment, removeMoment, capturePhotoWithCamera, captureVideoWithCamera,
   resolveThumb, resolveFull, saveMomentToAlbum, momentDate, formatDuration,
   type Moment
 } from '../../services/moments'
@@ -3047,8 +3047,10 @@ async function shootPhoto() {
   addMenu.value = false
   shooting.value = true
   try {
-    const path = await capturePhoto()
-    if (!path) return
+    /* 美好瞬间也走原生相机：WebView 里 uni.chooseMedia 退化成 <input type=file>，
+       华为 ROM 上点了直接没反应（用户实测）。 */
+    const path = await capturePhotoWithCamera()
+    if (!path) { showToast('没拍成，检查一下相机权限'); return }
     await pushMoment(await addMoment(path), '📷 已收进美好瞬间')
   } catch (e) {
     showToast(errText(e))
@@ -3062,8 +3064,8 @@ async function shootVideo() {
   addMenu.value = false
   shooting.value = true
   try {
-    const cap = await captureVideo()
-    if (!cap) return
+    const cap = await captureVideoWithCamera()
+    if (!cap) { showToast('没录成，检查一下相机和麦克风权限'); return }
     await pushMoment(await addMoment(cap.path, { kind: 'video', duration: cap.duration }), '🎬 已收进美好瞬间')
   } catch (e) {
     showToast(errText(e))

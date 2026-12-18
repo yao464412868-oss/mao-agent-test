@@ -54,11 +54,15 @@ public class MainActivity extends Activity {
     private static final String BASE = "http://" + HOST + "/";
     /** 前置相机拍的照片走这条同源路径回给页面，见 shouldInterceptRequest */
     private static final String SHOT_PREFIX = "__shot/";
+    /** 系统相机刚录的那段视频：单独前缀，MIME 要按 video/mp4 回 */
+    private static final String VIDEO_PREFIX = "__vid/";
     private static final int REQ_SELFIE = 4002;
     private static final int REQ_CAMERA = 1002;
     private static final int REQ_MIC = 1003;
     /** H5 里 <input type="file"> 打开的选择器 */
     private static final int REQ_FILE = 4003;
+    private static final int REQ_VIDEO_CAPTURE = 4004;
+    private static final int REQ_VIDEO_PERM = 1004;
     /** 与 tokens.css 的 --paper 一致，避免状态栏出现一条突兀的白边 */
     private static final int PAPER = 0xFFF3EEE4;
     /**
@@ -197,6 +201,21 @@ public class MainActivity extends Activity {
                                         200, "OK", null, new FileInputStream(f));
                             } catch (IOException e) {
                                 Log.w(TAG, "shot read fail " + name);
+                            }
+                        }
+                    }
+                    return new WebResourceResponse("text/plain", "utf-8", 404, "Not Found", null, null);
+                }
+                if (path.startsWith(VIDEO_PREFIX)) {
+                    String name = path.substring(VIDEO_PREFIX.length());
+                    if (name.matches("[A-Za-z0-9_.-]+")) {
+                        File f = new File(new File(getCacheDir(), "shots"), name);
+                        if (f.isFile()) {
+                            try {
+                                return new WebResourceResponse("video/mp4", null,
+                                        200, "OK", null, new FileInputStream(f));
+                            } catch (IOException e) {
+                                Log.w(TAG, "video read fail " + name);
                             }
                         }
                     }
@@ -386,6 +405,26 @@ public class MainActivity extends Activity {
             });
             return true;
         }
+
+        /**
+         * 录一段：WebView 里 <input type=file> 在部分国产 ROM 上直接没反应（华为实测），
+         * 所以走系统相机 ACTION_VIDEO_CAPTURE，录完把文件复制进 cache 以同源 URL 回给页面。
+         */
+        @android.webkit.JavascriptInterface
+        public boolean openVideo() {
+            runOnUiThread(new Runnable() {
+                @Override public void run() {
+                    if (Build.VERSION.SDK_INT >= 23
+                            && (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED
+                            || checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED)) {
+                        requestPermissions(new String[]{Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO}, REQ_VIDEO_PERM);
+                    } else {
+                        startVideo();
+                    }
+                }
+            });
+            return true;
+        }
     }
 
     /** 待生效的拍照提示语，权限回调后才真正起相机，所以要先存着 */
@@ -402,6 +441,18 @@ public class MainActivity extends Activity {
         } catch (Exception e) {
             Log.w(TAG, "selfie start fail", e);
             jsCallback("window.__onSelfieCancel && window.__onSelfieCancel()");
+        }
+    }
+
+    private void startVideo() {
+        try {
+            Intent i = new Intent(android.provider.MediaStore.ACTION_VIDEO_CAPTURE);
+            i.putExtra(android.provider.MediaStore.EXTRA_VIDEO_QUALITY, 1);
+            i.putExtra(android.provider.MediaStore.EXTRA_DURATION_LIMIT, 60);
+            startActivityForResult(i, REQ_VIDEO_CAPTURE);
+        } catch (Exception e) {
+            Log.w(TAG, "video start fail", e);
+            jsCallback("window.__onVideoCancel && window.__onVideoCancel()");
         }
     }
 
@@ -640,6 +691,36 @@ public class MainActivity extends Activity {
             deliverFileChoice(res, data);
             return;
         }
+        if (req == REQ_VIDEO_CAPTURE) {
+            Uri src = (res == RESULT_OK && data != null) ? data.getData() : null;
+            if (src == null) {
+                jsCallback("window.__onVideoCancel && window.__onVideoCancel()");
+                return;
+            }
+            String name = "vid_" + System.currentTimeMillis() + ".mp4";
+            long dur = 0;
+            try {
+                File dir = new File(getCacheDir(), "shots");
+                if (!dir.isDirectory()) dir.mkdirs();
+                InputStream in = getContentResolver().openInputStream(src);
+                if (in != null) {
+                    java.io.FileOutputStream out = new java.io.FileOutputStream(new File(dir, name));
+                    byte[] buf = new byte[16384]; int n;
+                    while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+                    out.close(); in.close();
+                }
+                android.database.Cursor c = getContentResolver().query(src,
+                        new String[]{android.provider.MediaStore.Video.Media.DURATION}, null, null, null);
+                if (c != null && c.moveToFirst()) {
+                    try { dur = c.getLong(0) / 1000L; } catch (Throwable ignored) { }
+                    c.close();
+                }
+            } catch (Exception e) {
+                Log.w(TAG, "video copy fail", e);
+            }
+            jsCallback("window.__onVideo && window.__onVideo('" + BASE + VIDEO_PREFIX + name + "'," + dur + ")");
+            return;
+        }
         if (req == REQ_SELFIE) {
             if (res == RESULT_OK && data != null) {
                 String path = data.getStringExtra("path");
@@ -663,6 +744,13 @@ public class MainActivity extends Activity {
             boolean ok = results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED;
             if (ok) startSelfie();
             else jsCallback("window.__onSelfieCancel && window.__onSelfieCancel()");
+            return;
+        }
+        if (code == REQ_VIDEO_PERM) {
+            boolean ok = true;
+            for (int r : results) ok = ok && r == PackageManager.PERMISSION_GRANTED;
+            if (ok) startVideo();
+            else jsCallback("window.__onVideoCancel && window.__onVideoCancel()");
             return;
         }
         if (code == REQ_MIC) {
