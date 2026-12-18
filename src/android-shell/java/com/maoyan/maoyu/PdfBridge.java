@@ -108,7 +108,7 @@ public class PdfBridge {
     /** 写文件并返回可分享的 URI */
     private String write(String title, PdfDocument doc) throws Exception {
         if (Build.VERSION.SDK_INT >= 29) {
-            String rel = Environment.DIRECTORY_DOWNLOADS + "/猫语手记";
+            String rel = Environment.DIRECTORY_DOWNLOADS + "/" + Brand.dir();
             String fileName = title + ".pdf";
             // 先查同名：同一天导第二次不能变成「xxx (1).pdf」，
             // 否则用户每导一次就多一份，下载目录里很快堆一串看不懂的文件
@@ -135,7 +135,7 @@ public class PdfBridge {
         }
         // Android 7–9：直接写公共下载目录
         File dir = new File(Environment.getExternalStoragePublicDirectory(
-                Environment.DIRECTORY_DOWNLOADS), "猫语手记");
+                Environment.DIRECTORY_DOWNLOADS), Brand.dir());
         if (!dir.exists() && !dir.mkdirs()) return "";
         File f = new File(dir, title + ".pdf");
         FileOutputStream fos = new FileOutputStream(f);

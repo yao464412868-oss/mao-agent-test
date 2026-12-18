@@ -428,6 +428,9 @@ export async function buildReminders(rxId: string): Promise<number> {
          以前这里要求 `it.dueAt`（用户必须手填"几点"，而且只能一个钟点），
          所以「BID 一天两次」在旧模型里根本表达不了。 */
       const perDay = it.perDay || perDayOfFreq(it.freq)
+      // 没有频次就不排：原来这里算出 0 后回落到 timesForPerDay(0) → 默认每天 09:00，
+      // 把「一天几次？」还没填的药静默排成每天一次（复验 major）
+      if (!perDay) continue
       const period = periodOfFreq(it.freq)
       const times = (it.times && it.times.length)
         ? it.times

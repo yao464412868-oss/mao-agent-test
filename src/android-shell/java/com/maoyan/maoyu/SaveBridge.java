@@ -51,7 +51,7 @@ public class SaveBridge {
             v.put(MediaStore.Images.Media.MIME_TYPE, "image/png");
             if (Build.VERSION.SDK_INT >= 29) {
                 v.put(MediaStore.Images.Media.RELATIVE_PATH,
-                        Environment.DIRECTORY_PICTURES + "/猫语手记");
+                        Environment.DIRECTORY_PICTURES + "/" + Brand.dir());
             }
 
             Uri uri = act.getContentResolver()

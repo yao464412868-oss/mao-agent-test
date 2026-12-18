@@ -61,9 +61,9 @@ public class BackupStore {
     private static final String TAG = "MaoBackup";
 
     /** 子目录名。故意保留旧名，改目录名 = 老用户的备份全部失联 */
-    private static final String FOLDER = "猫语手记";
+    private static final String FOLDER = Brand.dir();
     /** 主备份固定文件名：一份就够，多了用户不知道选哪个 */
-    private static final String MAIN_NAME = "猫语手记备份.json";
+    private static final String MAIN_NAME = Brand.dir() + "备份.json";
     /** 多版本子目录 */
     private static final String VER_DIR = "版本";
     private static final String WEEK_PREFIX = "周备份-";

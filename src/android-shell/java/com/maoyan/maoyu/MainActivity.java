@@ -597,7 +597,7 @@ public class MainActivity extends Activity {
                     "rx_" + System.currentTimeMillis() + ".jpg");
             v.put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/jpeg");
             v.put(android.provider.MediaStore.Images.Media.RELATIVE_PATH,
-                    android.os.Environment.DIRECTORY_PICTURES + "/猫语手记");
+                    android.os.Environment.DIRECTORY_PICTURES + "/" + Brand.dir());
             return getContentResolver().insert(
                     android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v);
         } catch (Throwable t) {

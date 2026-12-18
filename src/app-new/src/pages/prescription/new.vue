@@ -546,6 +546,12 @@ function addItem() { items.value.push(newItem()) }
 function removeItem(i: number) { items.value.splice(i, 1) }
 function kindHint(k: RxKind) { return tt(RX_KIND_META[k].hint) }
 function toggleConfirm(it: FormItem) {
+  // 用药条目缺频次不能确认：否则「已核对」却按默认 09:00 每天一次静默排提醒（复验 major）
+  if (!it.confirmed && it.kind === 'medicine' && !String(it.freq || '').trim()) {
+    it.open = true
+    uni.showToast({ title: tt('rxIn.askFreq'), icon: 'none' })
+    return
+  }
   it.confirmed = !it.confirmed
   /* 自己点了核对，就别再挂着「缺这格」的琥珀色 —— 用户会以为自己漏了什么。
      只留「药名是猜的」这一条：它核对完仍然成立，改两个字就准确了。 */
@@ -725,7 +731,12 @@ const unconfirmedCount = computed(() =>
  * 让他点一次就够 —— 不用勾 6 次。
  */
 function confirmAll() {
-  items.value.forEach(i => { if (isItemFilled(i)) i.confirmed = true })
+  // 缺频次的用药条目不跟着「全部对上了」一起确认（要先把「一天几次？」填了）
+  items.value.forEach(i => {
+    if (!isItemFilled(i)) return
+    if (i.kind === 'medicine' && !String(i.freq || '').trim()) return
+    i.confirmed = true
+  })
   uni.showToast({ title: say('toast.t101'), icon: 'none' })
   void persistConfirmIfSaved()
   // 已存好的单：全部核对完 → 马上回日程看卡片（待办/提醒已随持久化重建）
