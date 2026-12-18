@@ -57,7 +57,10 @@ public class MainActivity extends Activity {
     private static final int REQ_CAMERA = 1002;
     /** H5 里 <input type="file"> 打开的选择器 */
     private static final int REQ_FILE = 4003;
-    private static final int REQ_VIDEO_CAPTURE = 4004;
+    /** 注意：不能再用 4004 —— 它和 BackupStore.REQ_TREE(4004) 撞了：
+     *  选完备份文件夹回来会被这里当录像结果吃掉，__maoTreePicked 永远不回调，
+     *  「导出备份」卡死无提示（2026-12-19 真机实测）。 */
+    private static final int REQ_VIDEO_CAPTURE = 4005;
     private static final int REQ_VIDEO_PERM = 1004;
     /** 与 tokens.css 的 --paper 一致，避免状态栏出现一条突兀的白边 */
     private static final int PAPER = 0xFFF3EEE4;
