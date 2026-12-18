@@ -11,13 +11,16 @@ import { listMoments, getMomentMedia, putMomentMedia, pruneMomentMedia } from '.
  *      （Documents/AI猫记/maoyan-backup.json），卸载不清理，重装首启自动读回。
  *
  * 快照的口径：所有 `cat_` 前缀的 localStorage 键（猫、聊天、记忆、提醒、打卡、
- * 亲密度、引擎配置……），导出成一段 JSON。引擎 Key 也在里面——它本来就是
- * 用户自己的东西，换机要带走；导出文本时界面会提示"里面含 API Key"。
+ * 亲密度、引擎配置……），导出成一段 JSON。**API Key 默认不带**——备份 zip 会
+ * 发微信/网盘/蓝牙，Key 等于钱包，不能默认跟着出门；引擎的其它设置照带，
+ * 用户明确要带（导出时勾上）才会保留。恢复时本机已填的 Key 也不会被备份清掉。
  *
  * 没有原生壳（H5 预览、小程序）时自动退化成纯文本导出/导入，不报错。
  */
 
 const PREFIX = 'cat_'
+/** 对话引擎配置（API Key 存放在它的 apiKey 字段里；备份默认抹掉这个字段） */
+const ENGINE_KEY = 'cat_engine_v1'
 /** 上次成功备份的时间，别放进快照递归 */
 const AT_KEY = 'cat_backup_at_v1'
 /**
@@ -50,7 +53,34 @@ function ls(): any {
 
 /* ==================== 快照 ==================== */
 
-export function snapshot(): Snapshot {
+/** 本机是否填过 API Key：备份弹层靠它决定要不要显示「带上 Key」开关和提醒 */
+export function hasApiKey(): boolean {
+  const s = ls()
+  if (!s) return false
+  try {
+    const o = JSON.parse(String(s.getItem(ENGINE_KEY) || 'null'))
+    return !!(o && typeof o.apiKey === 'string' && o.apiKey.trim())
+  } catch { return false }
+}
+
+/**
+ * 备份里引擎配置的 Key 处理：默认抹成空串，其余（引擎选择 / 模型 / 地址 / 是否允许回落）原样保留。
+ * 保留整个 cat_engine_v1 键（只是 apiKey 为空）而不是删键——恢复时引擎设置还在，
+ * 新手机只需要补填 Key 就能继续用同一个模型。
+ */
+function scrubEngineKey(raw: string, include: boolean): string {
+  if (include) return raw
+  try {
+    const o = JSON.parse(raw)
+    if (!o || typeof o !== 'object') return raw
+    if (typeof o.apiKey !== 'string' || !o.apiKey.trim()) return raw
+    o.apiKey = ''
+    return JSON.stringify(o)
+  } catch { return raw }
+}
+
+export function snapshot(opts: { includeApiKey?: boolean } = {}): Snapshot {
+  const include = opts.includeApiKey === true
   const s = ls()
   const keys: Record<string, string> = {}
   if (s) {
@@ -60,15 +90,16 @@ export function snapshot(): Snapshot {
         if (!k || !k.startsWith(PREFIX)) continue
         if (k === AT_KEY || k === NAG_KEY || k === MANUAL_KEY || k === ARCHIVE_KEY) continue
         const v = s.getItem(k)
-        if (v != null) keys[k] = v
+        if (v != null) keys[k] = k === ENGINE_KEY ? scrubEngineKey(v, include) : v
       }
     } catch { /* 隐私模式 */ }
   }
   return { v: 1, app: 'maoyan', at: Date.now(), keys }
 }
 
-export function exportText(): string {
-  return JSON.stringify(snapshot())
+/** 备份文本。默认不带 API Key；只有用户明确勾了「同时导出 API Key」才 includeApiKey=true */
+export function exportText(includeApiKey = false): string {
+  return JSON.stringify(snapshot({ includeApiKey: !!includeApiKey }))
 }
 
 export type BackupStat = {
@@ -169,7 +200,8 @@ export function restoreFromText(text: string): RestoreResult {
       const k = s.key(i)
       if (!k || !k.startsWith(PREFIX)) continue
       if (k === AT_KEY || k === NAG_KEY || k === MANUAL_KEY || k === ARCHIVE_KEY) continue
-      if (!Object.prototype.hasOwnProperty.call(keys, k)) stale.push(k)
+      // 引擎配置永远不清：备份里没有这个键时，本机已填的 Key 不能跟着丢
+      if (!Object.prototype.hasOwnProperty.call(keys, k) && k !== ENGINE_KEY) stale.push(k)
     }
     for (const k of stale) { try { s.removeItem(k) } catch { /* 忽略 */ } }
   } catch { /* 忽略 */ }
@@ -178,11 +210,35 @@ export function restoreFromText(text: string): RestoreResult {
     // 备份自己的记账不参与恢复：把旧的 MANUAL_KEY 搬回来，
     // 会让"七天没备份"的计时从一个过期时间点起算，一恢复就弹提醒。
     if (!k.startsWith(PREFIX) || k === AT_KEY || k === NAG_KEY || k === MANUAL_KEY || k === ARCHIVE_KEY) continue
-    try { s.setItem(k, String((keys as any)[k])); n++ } catch { /* 单条失败不影响其它 */ }
+    try {
+      const v = k === ENGINE_KEY ? mergeEngineKey(String((keys as any)[k]), s) : String((keys as any)[k])
+      s.setItem(k, v); n++
+    } catch { /* 单条失败不影响其它 */ }
   }
   return n
     ? { ok: true, count: n, msg: t('backup.b04', [n]) }
     : { ok: false, count: 0, msg: t('backup.b05') }
+}
+
+/**
+ * 恢复引擎配置时的 Key 合并规则：
+ *   1. 本机已经填了 Key → 保留本机的（备份默认不带 Key，不能一恢复把本机的清空；
+ *      旧备份带来的另一把 Key 也不覆盖本机这把）
+ *   2. 本机没填、备份里带了（老备份 / 用户勾了「同时导出 API Key」）→ 接过来
+ *   3. 两边都没有 → 空着，界面会提醒去重填
+ * 引擎 / 模型 / 地址等其余字段仍以备份为准（换机时设置跟着走）。
+ */
+function mergeEngineKey(incomingRaw: string, s: any): string {
+  try {
+    const inc = JSON.parse(incomingRaw)
+    if (!inc || typeof inc !== 'object') return incomingRaw
+    let local: any = null
+    try { local = JSON.parse(String(s.getItem(ENGINE_KEY) || 'null')) } catch { /* 本机没有或坏了 */ }
+    const localKey = local && typeof local.apiKey === 'string' ? local.apiKey : ''
+    const inKey = typeof inc.apiKey === 'string' ? inc.apiKey : ''
+    inc.apiKey = localKey.trim() ? localKey : (inKey.trim() ? inKey : '')
+    return JSON.stringify(inc)
+  } catch { return incomingRaw }
 }
 
 /** 恢复前快照：写进 文档/AI猫记/版本/恢复前-*.json，只保留最近 3 份 */
@@ -508,7 +564,7 @@ const ZIP_CHUNK_B64 = 384 * 1024 // 必须是 4 的倍数，每块可独立 base
  * 把完整备份（文字 + 照片/视频）打包成 zip 写到 文档/AI猫记/AI猫记备份.zip。
  * 文字 json 由调用方先经 saveToPhone() 写好；这里只负责 zip。
  */
-export async function saveFullZip(onProgress?: (done: number, total: number) => void): Promise<{ ok: boolean; msg: string; media: number; moments: number; needTree?: boolean }> {
+export async function saveFullZip(onProgress?: (done: number, total: number) => void, includeApiKey = false): Promise<{ ok: boolean; msg: string; media: number; moments: number; needTree?: boolean }> {
   const b = bridge()
   if (!b || typeof b.zipBegin !== 'function' || typeof b.zipFinish !== 'function') return { ok: false, msg: 'NO_ZIP', media: 0, moments: 0 }
   // 新流程不依赖文档目录授权：有免授权「下载」就直接打（原来这里只看 treeReady，
@@ -519,7 +575,7 @@ export async function saveFullZip(onProgress?: (done: number, total: number) => 
     const files = await collectMediaForBackup()
     const ids = new Set<string>()
     for (const f of files) { const m = /^media\/([A-Za-z0-9_\-]+)__/.exec(f.name); if (m) ids.add(m[1]) }
-    b.zipBegin(exportText())
+    b.zipBegin(exportText(!!includeApiKey))
     for (let i = 0; i < files.length; i++) {
       try { onProgress?.(i, files.length) } catch { /* 忽略 */ }
       const b64 = await blobToBase64(files[i].blob)

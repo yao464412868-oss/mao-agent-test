@@ -599,6 +599,7 @@
           <text v-if="bkDone.ids > 0" class="bk-done-s">{{ $t('bk2.doneMedia', [String(bkDone.ids)]) }}</text>
           <text v-else-if="bkDone.hadPhotos" class="bk-done-s warn">{{ $t('bk2.doneMediaFail') }}</text>
           <text v-else class="bk-done-s">{{ $t('bk2.doneNoMedia') }}</text>
+          <text v-if="bkDone.noKey" class="bk-done-s warn">{{ $t('bk2.doneNoKey') }}</text>
           <text v-if="bkDoneSummary" class="bk-done-sum">{{ bkDoneSummary }}</text>
           <view class="sheet-btn primary" @tap="finishRestore">{{ $t('bk2.doneReload') }}</view>
         </view>
@@ -619,6 +620,15 @@
             <text class="bk-prev-sum">{{ bkSummary }}</text>
             <text v-if="bkMediaCount > 0" class="bk-prev-ok">{{ $t('bk2.withMedia', [String(bkMediaCount)]) }}</text>
             <text v-else class="bk-prev-warn">{{ $t('bk2.noMedia') }}</text>
+          </view>
+
+          <!-- 导出是否带 API Key：默认关。备份文件要发给别人，Key 等于钱包，不能默认跟着出门 -->
+          <view v-if="bkHasKey" class="bk-key-row" @tap="bkWithKey = !bkWithKey" role="switch" :aria-checked="bkWithKey" :aria-label="$t('bk2.withKey')">
+            <view class="bk-key-info">
+              <text class="bk-key-t">{{ $t('bk2.withKey') }}</text>
+              <text class="bk-key-s" :class="{ warn: bkWithKey }">{{ bkWithKey ? $t('bk2.withKeyOn') : $t('bk2.withKeyOff') }}</text>
+            </view>
+            <view class="switch" :class="{ on: bkWithKey }"><view class="switch-dot"></view></view>
           </view>
 
           <!-- 存一份：存到手机=完整 zip（文字+照片视频）；复制/分享=文字版 -->
@@ -921,7 +931,7 @@ import { rawGet as readStore, rawSet as writeStore } from '../../services/store'
 import { SUPPORT_EMAIL, APP_VERSION, APP_ICP } from '../../config/support'
 import {
   backupStat, exportText, restoreFromText, saveToPhone, pickFromPhone, previewText, readMainPackage,
-  readDownloadPackage, downloadReady, shareZipFile,
+  readDownloadPackage, downloadReady, shareZipFile, hasApiKey,
   saveFullZip, hydrateMedia, pruneRestoredMedia,
   markManualBackup, requestTree, treeReady
 } from '../../services/backup'
@@ -967,12 +977,19 @@ const bkText = ref('')
 const bkTip = ref('')
 /** 正在打包 / 恢复：按钮置灰防连点，同时显示进度文案 */
 const bkBusy = ref(false)
+/**
+ * 导出时是否带上 API Key：**默认不带**。
+ * 备份文件会发微信/蓝牙/网盘，Key 等于钱包，不能默认跟着出门；要带必须自己打开。
+ */
+const bkWithKey = ref(false)
+/** 本机是否填过 API Key：有才显示开关与「没带 Key」的提醒 */
+const bkHasKey = ref(false)
 /** 手动粘贴框默认折叠（选文件读到的文本不再灌满屏） */
 const bkManualOpen = ref(false)
 /** 当前 bkText 来自哪份文件（选的文件带媒体清单）；手动改字后清掉 */
 const bkLoaded = ref<{ name: string; kind: string; photos: string[] } | null>(null)
 /** 恢复完成结果面板 */
-const bkDone = ref<{ count: number; ids: number; hadPhotos: boolean; preview: any; name: string } | null>(null)
+const bkDone = ref<{ count: number; ids: number; hadPhotos: boolean; preview: any; name: string; noKey?: boolean } | null>(null)
 const bkCount = ref(0)
 const bkAt = ref(0)
 const bkManualAt = ref(0)
@@ -994,6 +1011,7 @@ function refreshBackup(): void {
     bkArchiveAt.value = s.archiveAt
     bkNative.value = s.native
     bkTreeReady.value = treeReady()
+    bkHasKey.value = hasApiKey()
   } catch { /* 隐私模式读不到就算了 */ }
 }
 
@@ -1087,9 +1105,20 @@ function onBkManualInput(): void {
   if (bkLoaded.value) bkLoaded.value = null
 }
 
+/** 导出后的提醒尾巴：没带 Key 且用户确实有一把 → 说清新手机要重填 */
+function keyLeftOut(): boolean {
+  return !bkWithKey.value && bkHasKey.value
+}
+function keyLeftNote(): string {
+  return keyLeftOut() ? ' ' + t('bk2.noKeyTip') : ''
+}
+
 async function doBackupNow(fromSheet = false): Promise<void> {
   if (bkBusy.value) return
-  if (!fromSheet) { bkTip.value = ''; bkDone.value = null; bkOpen.value = true; refreshBackup() }
+  if (!fromSheet) {
+    bkTip.value = ''; bkDone.value = null; bkOpen.value = true; refreshBackup()
+    bkWithKey.value = false // 每次打开都回到默认：不带 Key
+  }
   bkBusy.value = true
   try {
     // 本机还是全新空数据、而「下载」/文档里已经有像样的旧备份：先问要不要找回，
@@ -1135,7 +1164,7 @@ async function doBackupNow(fromSheet = false): Promise<void> {
     bkTip.value = t('bk2.packing')
     const zr = await saveFullZip((done, total) => {
       if (total > 0 && done < total) bkTip.value = t('bk2.packingN', [String(done + 1), String(total)])
-    })
+    }, bkWithKey.value)
     refreshBackup()
     if (zr.ok) {
       const time = fmtHm(new Date())
@@ -1146,23 +1175,23 @@ async function doBackupNow(fromSheet = false): Promise<void> {
         if (nb && typeof nb.zipName === 'function') { const nm = String(nb.zipName() || ''); if (nm) fileName = nm }
       } catch { /* 忽略 */ }
       bkTip.value = downloadReady()
-        ? t('bk2.savedOk', [fileName, time, String(bkCount.value), String(zr.moments)])
-        : t('bk2.savedOkDoc', [time, String(bkCount.value), String(zr.moments)])
+        ? t('bk2.savedOk', [fileName, time, String(bkCount.value), String(zr.moments)]) + keyLeftNote()
+        : t('bk2.savedOkDoc', [time, String(bkCount.value), String(zr.moments)]) + keyLeftNote()
       showToast(say('toast.t114', [bkCount.value]))
     } else if (zr.msg === 'NEED_TREE') {
       // 老壳 zip 写文档目录时授权失效：让用户补一次授权再重试
       const ok = await requestTree()
       if (!ok) { bkTip.value = t('bk2.cancelled'); return }
-      const retry = await saveFullZip()
+      const retry = await saveFullZip(undefined, bkWithKey.value)
       refreshBackup()
       if (retry.ok) {
-        bkTip.value = t('bk2.savedOkDoc', [fmtHm(new Date()), String(bkCount.value), String(retry.moments)])
+        bkTip.value = t('bk2.savedOkDoc', [fmtHm(new Date()), String(bkCount.value), String(retry.moments)]) + keyLeftNote()
         showToast(say('toast.t114', [bkCount.value]))
       } else {
         bkTip.value = t('bk2.zipFail', [retry.msg || ''])
       }
     } else if (zr.msg === 'NO_ZIP') {
-      bkTip.value = t('bk2.savedTextOnly', [String(bkCount.value)])
+      bkTip.value = t('bk2.savedTextOnly', [String(bkCount.value)]) + keyLeftNote()
       showToast(say('toast.t114', [bkCount.value]))
     } else {
       bkTip.value = t('bk2.zipFail', [zr.msg || ''])
@@ -1179,6 +1208,7 @@ function openBackup(): void {
   bkManualOpen.value = false
   bkLoaded.value = null
   bkText.value = ''
+  bkWithKey.value = false // 默认：不带 API Key
   refreshBackup()
   bkOpen.value = true
 }
@@ -1208,7 +1238,7 @@ async function shareBackup(): Promise<void> {
   }
   if (r === 'unsupported') {
     // 老壳：退回文字版分享
-    const text = exportText()
+    const text = exportText(bkWithKey.value)
     if (!text) { showToast(say('toast.t132')); return }
     const s = (globalThis as any).NativeShare
     if (!s || typeof s.shareText !== 'function') { showToast(say('toast.t131')); return }
@@ -1223,7 +1253,7 @@ async function shareBackup(): Promise<void> {
 async function copyBackup(): Promise<void> {
   bkDone.value = null
   bkLoaded.value = null
-  bkText.value = exportText()
+  bkText.value = exportText(bkWithKey.value)
   bkManualOpen.value = false
   const ok = await copyText(bkText.value)
   if (ok) {
@@ -1232,7 +1262,7 @@ async function copyBackup(): Promise<void> {
     refreshBackup()
   }
   bkTip.value = ok
-    ? t('engineFix.bkCopied', [String(bkText.value.length)])
+    ? t('engineFix.bkCopied', [String(bkText.value.length)]) + keyLeftNote()
     : t('engineFix.bkCopyFail')
 }
 
@@ -1293,7 +1323,10 @@ async function doRestore(text: string, photos: string[]): Promise<void> {
       try { const res = await hydrateMedia(photos); ids = res.ids } catch { /* 单张失败不影响文字恢复 */ }
     }
     try { saveToPhone(true) } catch { /* 忽略 */ }
-    bkDone.value = { count: r.count, ids, hadPhotos: !!(photos && photos.length), preview: pv, name: (bkLoaded.value && bkLoaded.value.name) || '' }
+    // 恢复后发现「选了云端引擎但没有 Key」：在完成面板提醒去重填（备份默认不带 Key）
+    let noKey = false
+    try { const ec = loadEngine(); noKey = ec.engine === 'cloud' && !ec.apiKey } catch { /* 忽略 */ }
+    bkDone.value = { count: r.count, ids, hadPhotos: !!(photos && photos.length), preview: pv, name: (bkLoaded.value && bkLoaded.value.name) || '', noKey }
     bkTip.value = ''
     refreshBackup()
   } finally {
@@ -3193,7 +3226,8 @@ onShow(() => {
 .bk-note { display: block; margin-top: 14rpx; font: 400 max(22rpx, 11px)/1.5 var(--sans); color: var(--faint); }
 
 /* 备份弹层：文本框要能装下一大段 JSON，但按钮必须留在屏幕内 */
-.bk-sheet { max-height: 82vh; display: flex; flex-direction: column; }
+/* 内容比屏高时（有 Key 多出一行开关 / 选了备份出现摘要卡 / 小屏矮屏）自己滚，不能把恢复按钮裁到屏外 */
+.bk-sheet { max-height: 82vh; display: flex; flex-direction: column; overflow-y: auto; overscroll-behavior: contain; }
 .bk-input {
   width: 100%;
   box-sizing: border-box;
@@ -3228,6 +3262,12 @@ onShow(() => {
 .bk-prev-ok { margin-top: 6rpx; font: 500 max(22rpx, 11.5px)/1.5 var(--sans); color: var(--rust-deep); }
 .bk-prev-warn { margin-top: 6rpx; font: 400 max(22rpx, 11.5px)/1.5 var(--sans); color: var(--muted); }
 .bk-hint { display: block; margin-top: 10rpx; font: 400 max(21rpx, 11px)/1.55 var(--sans); color: var(--muted); }
+/* 导出「同时带上 API Key」开关：默认关，打开时说明变警示色 */
+.bk-key-row { margin-top: 16rpx; padding: 14rpx 18rpx; border-radius: 16rpx; background: rgba(255, 255, 255, .55); border: 2rpx solid var(--line); display: flex; align-items: center; justify-content: space-between; gap: 20rpx; }
+.bk-key-info { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.bk-key-t { font: 500 var(--fs-caption)/1.4 var(--sans); color: var(--ink); }
+.bk-key-s { margin-top: 4rpx; font: 400 max(21rpx, 11px)/1.5 var(--sans); color: var(--muted); }
+.bk-key-s.warn { color: var(--rust-deep); font-weight: 500; }
 .quick-backup { margin: 6rpx 0 18rpx; padding: 18rpx 22rpx; min-height: 46px; box-sizing: border-box; border-radius: 18rpx; display: flex; align-items: center; justify-content: space-between; background: rgba(169, 80, 47, .08); border: 2rpx solid rgba(169, 80, 47, .22); }
 .quick-backup:active { opacity: .78; }
 .quick-backup-t { font: 500 var(--fs-caption)/1.4 var(--sans); color: var(--rust-deep); }
