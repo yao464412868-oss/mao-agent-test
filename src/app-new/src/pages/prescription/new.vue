@@ -235,6 +235,8 @@
       @cancel="pick.open = false"
       @confirm="onPicked"
     />
+    <!-- 剂量"按原文填写"用的输入弹窗（滚轮只列了 ml/片，mg 写不进去） -->
+    <AppDialog ref="dlg" />
   </view>
 </template>
 
@@ -242,6 +244,7 @@
 import { say, t as tt } from '../../locale'
 import { ref, reactive, computed, watch, onMounted, onUnmounted, nextTick } from 'vue'
 import WheelPicker from '../../components/wheel-picker/wheel-picker.vue'
+import AppDialog from '../../components/app-dialog/app-dialog.vue'
 import { onLoad, onUnload } from '@dcloudio/uni-app'
 import { capturePhoto, addMoment, listMoments, resolveThumb, openSystemGallery } from '../../services/moments'
 import {
@@ -578,6 +581,9 @@ function wasEdited(it: FormItem): boolean {
   return !!snap && snap !== itemSig(it)
 }
 
+/** 页面内输入/确认弹窗（剂量按原文填写用） */
+const dlg = ref<InstanceType<typeof AppDialog> | null>(null)
+
 /* ===== 自绘滚轮：一个状态机管 7 个入口 ===== */
 type PickKind = 'visit' | 'startDate' | 'startTime' | 'dose' | 'freq'
 const pick = reactive({
@@ -604,21 +610,37 @@ function openPick(kind: PickKind, row = 0) {
   } else if (kind === 'startTime') {
     pick.title = tt('rxIn.pickTime'); pick.type = 'time'; pick.value = it?.timeText || '09:00'
   } else if (kind === 'dose') {
-    pick.title = tt('rxIn.pickDose'); pick.type = 'range'; pick.items = DOSE_STEPS; pick.value = it?.dose || ''
+    /* 滚轮只有 ml / 片，医嘱里写的 50 mg 根本录不进去（第 16 轮 iOS 复验 major）。
+       末尾加一项「按原文填写…」，点它弹输入框，原文剂量原样保留。 */
+    pick.title = tt('rxIn.pickDose'); pick.type = 'range'; pick.items = DOSE_STEPS.concat([tt('rxIn.doseCustom')]); pick.value = it?.dose || ''
   } else {
     pick.title = tt('rxIn.pickFreq'); pick.type = 'range'; pick.items = FREQ; pick.value = it?.freq || ''
   }
   pick.open = true
 }
 
-function onPicked(v: string) {
+async function onPicked(v: string) {
   pick.open = false
   const it = items.value[pick.row]
   if (pick.kind === 'visit') { visitDate.value = v; return }
   if (!it) return
   if (pick.kind === 'startDate') it.dateText = v
   else if (pick.kind === 'startTime') it.timeText = v
-  else if (pick.kind === 'dose') it.dose = v
+  else if (pick.kind === 'dose') {
+    if (v === tt('rxIn.doseCustom')) {
+      const input = await dlg.value?.prompt({
+        en: tt('rxIn.pickDose'),
+        title: tt('rxIn.pickDose'),
+        value: it.dose || '',
+        placeholder: tt('rxIn.doseCustomPh'),
+        confirmText: tt('common.save'),
+        cancelText: tt('common.cancel')
+      })
+      const s = input == null ? '' : String(input).trim()
+      if (!s) return
+      it.dose = s
+    } else it.dose = v
+  }
   else it.freq = v
   /* 补上了这一格，"缺的"就不再成立。
      不清的话：选了「每天 2 次」，追问「一天几次？」还挂在那儿，琥珀徽标也不退 ——

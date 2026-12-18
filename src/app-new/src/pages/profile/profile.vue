@@ -1,5 +1,5 @@
 <template>
-  <view class="page">
+  <view class="page" :class="{ 'big-font': bigFont }">
     <!-- 原刊头已删；切猫反馈改到猫卡片的名字上 -->
 
     <!-- 原来这里还有一个「主子档案」大标题，与导航栏重复且吃掉近 100px，已并入上方刊头 -->
@@ -382,7 +382,8 @@
         v-for="(s, i) in SEGMENTS" :key="s.key" class="seg-item"
         :class="{ on: segIndex === i }" @tap="switchSeg(i)" role="tab" :aria-selected="segIndex === i"
       >
-        <text class="seg-en">{{ s.en }}</text>
+        <!-- 繁体眉标是中文翻译，和标签同词时（關係／關係）只留一个，避免"打错字"观感 -->
+        <text v-if="s.en !== $t(s.lk)" class="seg-en">{{ s.en }}</text>
         <text class="seg-label">{{ $t(s.lk) }}</text>
         <view class="seg-ink"></view>
       </view>
@@ -3240,10 +3241,22 @@ function removeMemory(id: string) {
 }
 
 
+/* 系统字号 200%（Android WebView textZoom）时，顶部固定区（猫卡 + 分段条）会吃掉近四成屏幕：
+   5 个分段各带英文眉标折成两行。检测到放大字号就给页面加 big-font：
+   隐藏分段里的英文小标、压缩段间距，让 5 段尽量收回一行；副标题允许换行不截断。 */
+const bigFont = ref(false)
+function detectBigFont() {
+  try {
+    const fs = parseFloat(getComputedStyle(document.body).fontSize || '16')
+    bigFont.value = fs >= 24
+  } catch { /* 忽略 */ }
+}
+
 onLoad(() => {
   uni.setNavigationBarColor({ frontColor: '#000000', backgroundColor: '#f3eee4' })
 })
 onShow(() => {
+  detectBigFont()
   // 回到页面时重算年龄：跨月跨年后「幼年」该自动变「成年」
   ageNow.value = Date.now()
   // 导航栏标题 / tabBar 文字来自静态配置，按当前语言重设一遍
@@ -3445,6 +3458,12 @@ onShow(() => {
 }
 
 /* ===== 分段导航：5 段头部的断行规则 ===== */
+/* 大字号（200%）紧凑模式：去掉英文小标与多余留白，让分段条收成一行，把高度还给正文 */
+.page.big-font .seg-en { display: none; }
+.page.big-font .seg-item { min-width: 0; padding: 6rpx 4rpx 8rpx; gap: 0; }
+.page.big-font .seg-bar { padding: 8rpx 10rpx 6rpx; gap: 2rpx; }
+.page.big-font .cat-flag { white-space: normal; overflow: visible; text-overflow: clip; }
+.page.big-font .cat-name { white-space: normal; overflow: visible; text-overflow: clip; }
 .seg-bar-wrap { position: relative; flex: none; }
 /* 旧的右缘渐隐遮罩（.seg-fade）已删：换成 flex-wrap 后不再横向裁切，
    所有段始终完整可见，不需要"右边还有内容"的提示。 */

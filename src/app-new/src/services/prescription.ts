@@ -931,6 +931,17 @@ function buildSlots(hours: number[], at: number[], curHour: number): DoseSlot[] 
   return list
 }
 
+/** 某次打卡属于「按顿」的哪一顿（钟点）——与 doseStateOf 的槽位同一套 slotOf 规则。
+ *  记录页显示「早/晚」必须用它，不能拿自然钟点：01:57 补记的那笔归「晚」，钟点却是 1 点
+ *  （第 16 轮 iOS 复验 major：卡片写晚、记录列表写早）。 */
+export function slotHourAt(p: Prescription, ts: number): number {
+  const meds = p.items.filter(i => i.kind === 'medicine')
+  const need = Math.max(0, ...meds.map(i => freqPerDay(i.freq)))
+  const slots = DOSE_SLOTS[need] || []
+  if (!slots.length) return 0
+  return slots[slotOf(ts, slots).idx]
+}
+
 export function doseStateOf(p: Prescription, now = Date.now()): DoseState | null {
   const meds = p.items.filter(i => i.kind === 'medicine' && i.confirmed)
   if (!meds.length) return null

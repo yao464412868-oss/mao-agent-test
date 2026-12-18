@@ -120,7 +120,7 @@ public class SaveBridge {
             byte[] bytes = ("\ufeff" + text).getBytes(java.nio.charset.StandardCharsets.UTF_8);
             String mime = title.toLowerCase(java.util.Locale.US).endsWith(".json")
                     ? "application/json" : "text/csv";
-            String rel = Environment.DIRECTORY_DOCUMENTS + "/猫语手记";
+            String rel = Environment.DIRECTORY_DOCUMENTS + "/" + Brand.dir();   // 繁體系統 → 貓語手記，與 PDF 目錄一致
 
             android.content.ContentResolver cr = act.getContentResolver();
             Uri existing = findFile(cr, title, rel);

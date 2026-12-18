@@ -3817,13 +3817,16 @@ function openDanger(d: DangerSignal) {
 
 /* 急诊红线常驻卡：默认只露标题，点开才列细节 —— 不能因为常驻就把首屏淹没 */
 .er-card { margin: 12rpx 0; padding: 14rpx 20rpx; border-radius: var(--r-card-in); border: 2rpx solid var(--rust); }
-.er-head { display: flex; align-items: center; gap: 14rpx; }
+/* 200% 字号下右侧「展开红线」把标题挤成 4 行窄列（「记录」被拆两行，第 16 轮 major）。
+   允许折行 + 给标题一个较大的换行阈值：放不下时按钮整块掉到下一行，标题占满整行。 */
+.er-head { display: flex; align-items: center; flex-wrap: wrap; gap: 8rpx 14rpx; }
+.er-head .er-right { margin-left: auto; }
 .er-icon {
   flex: none; width: 34rpx; height: 34rpx; line-height: 34rpx; text-align: center;
   border-radius: 50%; background: var(--rust); color: #fff;
   font: 600 max(24rpx, 11px)/34rpx var(--sans);
 }
-.er-head-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2rpx; }
+.er-head-txt { flex: 1 1 220px; min-width: 0; display: flex; flex-direction: column; gap: 2rpx; }
 .er-title { font: 600 max(23rpx, 11px)/1.4 var(--sans); color: var(--rust-deep); }
 .er-hint { font: 400 max(20rpx, 10px)/1.3 var(--sans); color: var(--muted); }
 /* 10px 的小字 + 文案内嵌 ›：真机上箭头几乎看不见，且"展开/收起"两个方向

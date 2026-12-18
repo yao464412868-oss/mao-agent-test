@@ -602,7 +602,7 @@ import {
   listForCurrentPet, rxTitle, rxSourceBadge, rxSourceFull, rxMeta,
   rxItemLine, rxItemRaw, deletePrescription, storageWriteFailed, markGiven, unmarkGiven,
   confirmItem, buildReminders, getPrescription, clearRemindersOf, loadPrescriptions,
-  doseStateOf, dueDose, givenHistory, rxLineStatus,
+  doseStateOf, dueDose, givenHistory, rxLineStatus, slotHourAt,
   RX_KIND_META, RX_FOCUS_KEY, type Prescription
 } from '../../services/prescription'
 import { reviewCandidates } from '../../services/rx-review'
@@ -1168,7 +1168,7 @@ const recEvents = computed(() => {
       const med = (p.items || []).find((i: any) => i.kind === 'medicine') as any
       const name = (med && med.drug) ? String(med.drug) : rxTitle(p)
       for (const ts of (p.givenLog || [])) {
-        given.push({ id: 'gv-' + p.id + '-' + ts, kind: 'given', at: ts, rxId: p.id, drug: name })
+        given.push({ id: 'gv-' + p.id + '-' + ts, kind: 'given', at: ts, rxId: p.id, drug: name, slotHour: slotHourAt(p, ts) })
       }
     }
   }
@@ -1240,7 +1240,10 @@ function evTitle(e: any): string {
 }
 
 function evDetail(e: any): string {
-  if (e.kind === 'given') return slotLabel(new Date(e.at).getHours())
+  if (e.kind === 'given') {
+    // 必须用 slotHourAt 的槽位钟点（凌晨归前一晚最后一顿），不能用自然钟点：01:57 会显示成「早」
+    return slotLabel(e.slotHour ? e.slotHour : new Date(e.at).getHours())
+  }
   const bits: string[] = []
   if (e.kind === 'daily') {
     // 键名要跟病情观察页对齐（health.d.no/half/ok）：原来这里写的是 health.appetitePoor 一族，
@@ -1520,8 +1523,10 @@ function openAdd() {
   editingId.value = null
   resetForm()
   showRemForm.value = true
+  /* 不再自动聚焦输入框：一打开就弹键盘，面板只剩半屏，「提前提醒」「标记为重要」
+     直接被按钮条盖住、滚不到（第 16 轮 繁体/200% 复验 major）。用户点了输入框再弹键盘，
+     这时 .sheet-mask.kb 会把面板撑满并压缩留白。 */
   titleFocus.value = false
-  nextTick(() => { titleFocus.value = true })
 }
 
 function openEdit(r: Reminder) {

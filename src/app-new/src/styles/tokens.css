@@ -191,3 +191,18 @@ body {
  *   10000  授权闸门：.gate
  *   10001  全局对话框：.dl-mask
  * ============================================================ */
+
+/* ============================================================
+ * uni.showToast 的默认样式把提示限宽 200px、最多 2 行（-webkit-line-clamp:2），
+ * 本项目很多提示是「已存好 · 还有 1 条待核对，点全部对上了…」这种带下一步的长句，
+ * 被截成省略号（第 16 轮 繁体/200% 复验 major+minor）。放开行数与宽度。
+ * 只覆盖全局 .toast（useToast）之外走 uni.showToast 的那批提示。
+ * ============================================================ */
+uni-toast .uni-sample-toast { max-width: 84% !important; }
+uni-toast .uni-sample-toast .uni-simple-toast__text {
+  display: block !important;
+  -webkit-line-clamp: unset !important;
+  overflow: visible !important;
+  white-space: normal !important;
+  word-break: break-word;
+}

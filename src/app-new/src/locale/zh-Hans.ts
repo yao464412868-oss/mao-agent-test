@@ -792,6 +792,8 @@ export default {
     hintNeedMore: '还差一点内容',
     savedPending: '存好了 · 核对后才进日程',
     savedStay: '已存好 · 还有 {0} 条待核对，点「全部对上了」或逐条确认就会排提醒',
+    doseCustom: '按原文填写…',
+    doseCustomPh: '如 50 mg',
     anotherCat: '另一只猫',
     photoNote: '医嘱原图',
     savedDropped: '存好了 · {0} 条改过，需重新核对',
@@ -1836,7 +1838,7 @@ needVet: '仅为数值变化，不构成判断。需兽医结合临床症状评�
 
   /* ===== l10nFix：从页面模板/脚本抽出的硬编码文案（上架前 i18n 收口） ===== */
   l10nFix: {
-    bkNoWhere: '还没选位置，点一下选',
+    bkNoWhere: '还没选位置',
     bkWhereReady: '文档/猫语手记/',
     bkNoBackupTime: '还没备份',
     bkNoRun: '还没跑过',
