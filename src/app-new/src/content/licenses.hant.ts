@@ -47,20 +47,20 @@ export const LIB_ENTRIES: LicenseEntry[] = [
   {
     name: 'uni-app',
     license: 'Apache-2.0',
-    holder: 'DCloud（数字天堂）',
+    holder: 'DCloud（數字天堂）',
     role: '跨端應用框架'
   },
   {
     name: 'Vue.js',
     version: '3.x',
     license: 'MIT',
-    holder: 'Evan You 及 Vue 贡献者',
+    holder: 'Evan You 及 Vue 貢獻者',
     role: '介面框架'
   },
   {
     name: 'vue-i18n',
     license: 'MIT',
-    holder: 'Vue I18n 贡献者',
+    holder: 'Vue I18n 貢獻者',
     role: '多語言支援'
   }
 ]

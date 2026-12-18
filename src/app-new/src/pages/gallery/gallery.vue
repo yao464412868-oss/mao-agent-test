@@ -2645,7 +2645,7 @@ onShow(() => {
 }
 
 .rem-row {
-  display: flex; align-items: center; gap: 14rpx;
+  display: flex; align-items: center; flex-wrap: wrap; gap: 6rpx 14rpx;
   min-height: 104rpx; padding: 12rpx 0;
   border-bottom: 2rpx solid var(--line);
 }
@@ -2660,7 +2660,9 @@ onShow(() => {
 }
 .rem-main { display: flex; align-items: center; gap: 12rpx; min-height: var(--tap-secondary); }
 .rem-icon { flex: none; font-size: var(--fs-sub); line-height: 1; }
-.rem-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4rpx; }
+/* flex-basis 140px + row 可换行：200% 字号下时间/勾选框放不下时自动换到下一行，
+   文字列拿到整行宽，药名不再被压成竖排/把英文单词断成三行（复验 major）。 */
+.rem-body { flex: 1 1 140px; min-width: 0; display: flex; flex-direction: column; gap: 4rpx; }
 .rem-title-row { display: flex; align-items: center; gap: 8rpx; }
 /* rust 压在 rust-soft 底上只有 4.12:1，11px 元信息要到 4.5，换 rust-deep */
 .rem-star { flex: none; font-size: var(--fs-micro); color: var(--rust-deep); line-height: 1; }
@@ -2671,7 +2673,7 @@ onShow(() => {
   /* 允许折行：320px 屏上标题列只剩一百来 px，单行省略会把「观察期结束 · 阿奇霉素（7 …」
      截得看不出是哪张单；时间/日期在右侧 .rem-time 里独立可见，不靠标题完整 */
   white-space: normal; overflow: visible; text-overflow: clip;
-  overflow-wrap: anywhere; word-break: break-word;
+  word-break: keep-all; overflow-wrap: anywhere;
 }
 .rem-meta { display: flex; flex-wrap: nowrap; gap: 8rpx; overflow: hidden; }
 .rem-tag {
@@ -2684,7 +2686,7 @@ onShow(() => {
   border: 1rpx solid rgba(169, 80, 47, .18);
   white-space: nowrap;
 }
-.rem-time { flex: none; font: 500 var(--fs-micro)/1 var(--mono); letter-spacing: 1rpx; color: var(--rust-deep); white-space: nowrap; }
+.rem-time { flex: none; margin-left: auto; font: 500 var(--fs-micro)/1 var(--mono); letter-spacing: 1rpx; color: var(--rust-deep); white-space: nowrap; }
 .rem-check {
   position: relative;
   flex: none; width: 72rpx; height: 72rpx;

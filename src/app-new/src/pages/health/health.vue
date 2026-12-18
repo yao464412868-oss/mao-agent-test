@@ -441,7 +441,9 @@
       <view v-if="labPanels.length" class="lab-hist">
         <text class="lab-hist-t">{{ $t('lab.historyTitle') }} · {{ $t('lab.times', [String(labPanels.length)]) }}</text>
         <view v-for="pn in (labHistAll ? labPanels : labPanels.slice(0, 1))" :key="pn.id"
-          class="lab-hrow" @tap="openLabPanel(pn)" @longpress="askDeleteLab(pn.id)"
+          class="lab-hrow" @tap="tapOpenLab(pn)"
+          @touchstart="lpDown($event, () => askDeleteLab(pn.id))" @touchmove="lpMove($event)"
+          @touchend="lpEnd" @touchcancel="lpEnd"
           role="button" :aria-label="$t('lab.detailOpen', [ymd(new Date(pn.at))])">
           <text class="lab-hdate">{{ ymd(new Date(pn.at)) }}</text>
           <text class="lab-hvals">{{ panelSummary(pn) }}</text>
@@ -703,7 +705,9 @@
               <text class="tl-agg-n">×{{ r.items.length }}</text>
             </view>
             <!-- 单条 / 聚合展开后的明细 -->
-            <view v-else class="tl-row" :class="{ sub: r.kind === 'sub' }" @tap="editEvent(r.e)" @longpress="askDelete(r.e)">
+            <view v-else class="tl-row" :class="{ sub: r.kind === 'sub' }" @tap="tapEditEvent(r.e)"
+              @touchstart="lpDown($event, () => askDelete(r.e))" @touchmove="lpMove($event)"
+              @touchend="lpEnd" @touchcancel="lpEnd">
               <view class="tl-dot" :class="r.e.kind"></view>
               <view class="tl-main">
                 <text class="tl-t">{{ eventTitle(r.e) }}</text>
@@ -2676,6 +2680,44 @@ function finishDailyEdit() {
 function cancelDailyEdit() {
   dailyEditing.value = null
   reload()
+}
+
+/* 自定义长按（替代 @longpress）：这套 H5 里 uni 的 longpress 只看按住时长、不判滑动距离——
+   时间线上从下往上滑一下（400ms）就会弹「删掉这条记录？」还会被误点删掉（复验 major）。
+   这里必须手指基本不动（≤8px）按住 600ms；一滑动立刻取消；长按后补发的 tap 也挡掉。 */
+let lpTimer: any = null
+let lpX = 0
+let lpY = 0
+let lpSuppressTap = 0
+function lpDown(ev: any, fn: () => void) {
+  const t = (ev.touches && ev.touches[0]) || (ev.changedTouches && ev.changedTouches[0]) || {}
+  lpX = t.clientX || 0
+  lpY = t.clientY || 0
+  if (lpTimer) { clearTimeout(lpTimer); lpTimer = null }
+  lpTimer = setTimeout(() => {
+    lpTimer = null
+    lpSuppressTap = Date.now() + 800
+    try { fn() } catch { /* 忽略 */ }
+  }, 600)
+}
+function lpMove(ev: any) {
+  if (!lpTimer) return
+  const t = (ev.touches && ev.touches[0]) || {}
+  if (Math.abs((t.clientX || 0) - lpX) > 8 || Math.abs((t.clientY || 0) - lpY) > 8) {
+    clearTimeout(lpTimer)
+    lpTimer = null
+  }
+}
+function lpEnd() {
+  if (lpTimer) { clearTimeout(lpTimer); lpTimer = null }
+}
+function tapEditEvent(e: HealthEvent) {
+  if (Date.now() < lpSuppressTap) return
+  editEvent(e)
+}
+function tapOpenLab(pn: any) {
+  if (Date.now() < lpSuppressTap) return
+  openLabPanel(pn)
 }
 
 function editEvent(e: HealthEvent) {

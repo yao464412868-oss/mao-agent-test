@@ -81,14 +81,15 @@
       </view>
 
       <!-- 原文：逐字保留，不改写 -->
-      <view class="card">
+      <view class="card" id="rx-rawcard">
         <text class="card-h">{{$t('rx.t12')}}</text>
         <textarea
           v-model="rawText" class="raw-input" maxlength="800"
           :placeholder="tt('rxIn.t21')"
           placeholder-style="color:rgba(33,30,26,.55)"
+          @focus="onRawFocus"
         ></textarea>
-        <view class="paste-row">
+        <view class="paste-row" id="rx-paste">
           <view class="paste-btn" @tap="splitTyped">{{ $t('rxIn.t14') }}</view>
           <view class="paste-btn ghost" @tap="pasteAndExtract">{{ $t('rxIn.t15') }}</view>
         </view>
@@ -522,6 +523,17 @@ function discardDraft() {
 }
 /** 拆条后滚到第一条：底部写着"6 条待核对"而屏幕上看不见任何条目，最容易被当成没拆出来 */
 const scrollTo = ref('')
+
+/** 键盘弹起后把原文卡（含「按原文自动拆条/粘贴」）滚到视口顶部：
+    200% 字号下按钮在输入框下方两行，键盘整个盖住它们，盲点还会点到键盘改到原文（复验 major）。 */
+function onRawFocus() {
+  const go = () => {
+    scrollTo.value = ''
+    nextTick(() => { scrollTo.value = 'rx-rawcard' })
+  }
+  setTimeout(go, 360)
+  setTimeout(go, 720)
+}
 
 function newItem(): FormItem {
   return {

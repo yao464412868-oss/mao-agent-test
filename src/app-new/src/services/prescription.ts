@@ -193,35 +193,23 @@ export function markGiven(rxId: string, at = Date.now()): Prescription | null {
   const list = loadPrescriptions()
   const rx = list.find(p => p.id === rxId)
   if (!rx) return null
-  // 一天只能记「该喂的顿数」次：一天 2 次的药点出 3 次打卡，是误触/重复，
-  // 不能进病历（iOS 复验：「可重复记录超过每日 2 次」）。多猫多药取最大顿数。
   const need = Math.max(0, ...(rx.items || [])
     .filter((i: any) => i.kind === 'medicine' && i.confirmed)
     .map((i: any) => freqPerDay(i.freq)))
-  if (need > 0) {
-    const d0 = new Date(at); d0.setHours(0, 0, 0, 0)
-    const from = d0.getTime(), to = from + 86400000
-    const today = (rx.givenLog || []).filter((t: number) => t >= from && t < to)
-    if (today.length >= need) return null
-    /* 同一顿不能记两次：23:05 点「标记完成」、23:06 再点「记一次」两次都落在「晚」这一顿，
-       周统计按条数算成 2/2「记满」，可「早」还空着（复验 major）。
-       按 doseStateOf 同一套中点归槽，槽里已有记录就拒绝。 */
-    const slots = DOSE_SLOTS[need] || []
-    if (slots.length > 1) {
-      const slotOf = (ts: number) => {
-        const hh = new Date(ts).getHours() + new Date(ts).getMinutes() / 60
-        let idx = 0
-        for (let i = 1; i < slots.length; i++) {
-          const mid = (slots[i - 1] + slots[i]) / 2
-          if (hh >= mid) idx = i
-        }
-        return idx
-      }
-      const want = slotOf(at)
-      if (today.some((t: number) => slotOf(t) === want)) return null
-    }
-  }
   const log = Array.isArray(rx.givenLog) ? rx.givenLog.slice() : []
+  /* 按顿记录（能算出频次）：同一顿不堆多条 —— 再按一次就是「把这一顿的时间改成这次」。
+     这样点「记一次」/补记「现在」/「喂了」永远不会"点了没反应"，也不会一天 2 次的药
+     在同一个槽里攒出 3 条被周表算成记满（两次复验 major）。
+     归槽用 slotOf：凌晨 00:17 记的是前一晚最后一顿，不是今早 09:00。 */
+  const slots = DOSE_SLOTS[need] || []
+  if (slots.length) {
+    const target = slotOf(at, slots)
+    const hit = log.findIndex(t => {
+      const s2 = slotOf(t, slots)
+      return s2.day === target.day && s2.idx === target.idx
+    })
+    if (hit >= 0) log.splice(hit, 1)
+  }
   // 补记会插入一个**过去**的时刻，不能直接 push：
   // 「上次喂药」取的是最后一条，append 会让 14:00 补记的排在 09:00 之后。
   log.push(at)
@@ -836,6 +824,27 @@ function startOfDay(now: number): number {
 }
 
 /**
+ * 一条打卡时刻归到哪个「槽日 + 槽位」。
+ * 凌晨（早于第一顿 4 小时以上，比如 00:17 对 09:00/21:00 的药）算**前一天最后一顿**：
+ * 原来直接按当天 00:17 的钟点归槽 → 00:17 被记成「今早 09:00 那顿已经喂了」
+ * （复验 major：「未到 09:00 就能把早顿标记为已喂」）。凌晨喂的其实是昨晚那顿。
+ */
+function slotOf(ts: number, slots: number[]): { day: number; idx: number } {
+  const d = new Date(ts)
+  const hh = d.getHours() + d.getMinutes() / 60
+  const day0 = startOfDay(ts)
+  if (slots.length && hh < slots[0] - 4) {
+    return { day: day0 - 86400000, idx: slots.length - 1 }
+  }
+  let idx = 0
+  for (let i = 1; i < slots.length; i++) {
+    const mid = (slots[i - 1] + slots[i]) / 2
+    if (hh >= mid) idx = i
+  }
+  return { day: day0, idx }
+}
+
+/**
  * 一顿药的状态。
  *
  * 为什么要有这个：卡片原来只写「今天已喂 1 次 · 一天 2 次」，
@@ -938,25 +947,23 @@ export function doseStateOf(p: Prescription, now = Date.now()): DoseState | null
 
   const dayStart = startOfDay(now)
   const log = Array.isArray(p.givenLog) ? p.givenLog : []
-  const given = log.filter(t => t >= dayStart && t <= now).length
 
-  // 把今天的每条记录归到"最近的那一顿"：早 09:12 归早，晚 21:30 归晚。
-  // 同一顿记了两次（点重 / 补记）取最后一次，否则两格会同时亮。
+  /* 把记录归到"最近的那一顿"槽：早 09:12 归早，晚 21:30 归晚；凌晨归前一晚最后一顿。
+     只有「槽日 === 今天」的才算今天的顿。 */
   const slotHours = DOSE_SLOTS[need] || []
   const slotAt: number[] = slotHours.map(() => 0)
   for (const tt of log) {
-    if (tt < dayStart || tt > now) continue
-    const hh = new Date(tt).getHours() + new Date(tt).getMinutes() / 60
-    /* 归到"最近的那一顿"：相邻钟点的中点当边界。
-       原来看「<= 当前小时的前一个槽」，于是晚上 19:48 喂的会被算进早那顿
-       —— 卡片上写「早 19:48」，用户一看就知道不对。 */
-    let idx = 0
-    for (let i = 1; i < slotHours.length; i++) {
-      const mid = (slotHours[i - 1] + slotHours[i]) / 2
-      if (hh >= mid) idx = i
+    if (tt > now) continue
+    if (slotHours.length) {
+      const sl = slotOf(tt, slotHours)
+      if (sl.day !== dayStart) continue
+      if (tt > slotAt[sl.idx]) slotAt[sl.idx] = tt
     }
-    if (tt > slotAt[idx]) slotAt[idx] = tt
   }
+  // 今天已喂 = 今天几个顿已被填（不是日志条数：同一顿重复记不会算成两次）
+  const given = slotHours.length
+    ? slotAt.filter(x => x > 0).length
+    : log.filter(t => t >= dayStart && t <= now).length
 
   const slots = DOSE_SLOTS[need] || []
   const hour = new Date(now).getHours() + new Date(now).getMinutes() / 60
@@ -1225,6 +1232,15 @@ export function rangeReview(from: number, to: number, now = Date.now()): WeekRow
     const endAt = ends.length ? Math.max(...ends) : 0
 
     const log = Array.isArray(p.givenLog) ? p.givenLog : []
+    /* 每天「记了几顿」= 当天归槽后的已填顿数（凌晨那笔归前一晚最后一顿） */
+    const rSlots = DOSE_SLOTS[need] || []
+    const filledByDay: Record<number, number> = {}
+    if (rSlots.length) {
+      for (const tt of log) {
+        const sl = slotOf(tt, rSlots)
+        filledByDay[sl.day] = (filledByDay[sl.day] || 0) + 1
+      }
+    }
     const cells: WeekCell[] = []
     let givenTotal = 0
     let targetTotal = 0
@@ -1245,7 +1261,9 @@ export function rangeReview(from: number, to: number, now = Date.now()): WeekRow
          分母=1，只喂一次显示「1 / 1 次 · 记满」，再补记一次变成不可能的「2 / 1 次」
          （17 台真机测试 major）。目标是每天几次就是几次，少记标「记了一部分」。 */
       const denom = need
-      const given = log.filter(t => t >= dayStart && t < dayStart + 86400000).length
+      const given = rSlots.length
+        ? Math.min(need, filledByDay[dayStart] || 0)
+        : log.filter(t => t >= dayStart && t < dayStart + 86400000).length
 
       let state: WeekCell['state']
       if (denom === 0) state = 'na'          // 不按天算的药（解析不出频次）
