@@ -374,7 +374,7 @@ import { ref, computed, watch, nextTick, getCurrentInstance, onMounted, onUnmoun
 import { onLoad, onReady, onShow, onHide } from '@dcloudio/uni-app'
 import { loadPersonaId, type HiddenPersonaId } from '../../domain/persona'
 import { speakOnDemand, stopSpeak } from '../../services/voice'
-import { asrAvailable, startAsr, stopAsr, cancelAsr, asrErrorText } from '../../services/asr'
+import { asrAvailable, startAsr, stopAsr, cancelAsr, asrErrorText, asrIsDead, asrMarkDead } from '../../services/asr'
 import { unlockAudio } from '../../services/tts'
 import {
   prepareBundledModel, hasNativeRuntime, findInstalledModel, isDeviceWoken, BUNDLED_MODEL_FLAG
@@ -1463,6 +1463,11 @@ function focusInput() {
 
 /* ---- 输入栏三形态 ---- */
 function setMode(m: 'default' | 'voice') {
+  // 系统没有识别服务、或上次实测是空壳（华为 FakeRecognitionService）：别切进一个按了没反应的界面
+  if (m === 'voice' && (!asrAvailable() || asrIsDead())) {
+    showToast(say('toast.t092'))
+    return
+  }
   mode.value = m
   if (m === 'voice') activePanel.value = null
 }
@@ -1773,52 +1778,99 @@ function saveForcedMemory(body: string) {
    识别不出来就明说，绝不发一条假装"录到了"的语音条。 */
 let holdStart = 0
 const asrText = ref('')
+/** 正在等结果的那次识别（松手后 await 它）。闭包里的 resolve/reject 不靠模块变量中转 ——
+ *  原来 endHold 在 await 前把模块级 asrResolve/asrReject 置 null，之后才到的 onResults
+ *  调 asrResolve?.(t) 静默落空 → 永远等到 4 秒超时（真机+本地实测：识别成功也必超时）。
+ *  这条 bug 让「按住说话」在任何手机上都不可能出字。 */
 let asrPending: Promise<string> | null = null
-let asrResolve: ((t: string) => void) | null = null
-let asrReject: ((e: string) => void) | null = null
+/** 起听后识别器有没有真的连上（onReadyForSpeech / 任何回调）。空壳服务永远不会有 */
+let holdReady = false
+/** 起听后等 ready 的上限：超了就当这台手机听不了 */
+const ASR_READY_WAIT = 2500
+let holdTimer: ReturnType<typeof setTimeout> | null = null
+
+function clearHoldTimer() {
+  if (holdTimer) { clearTimeout(holdTimer); holdTimer = null }
+}
+
+/** 按住期间识别失败/无响应：立刻退出按住态并给原因。
+ *  华为实测：系统只有 FakeRecognitionService 空壳 —— 第一次按永远不回调（2.5s 后走这里），
+ *  之后再按全是 busy。空壳设备记 7 天，之后点🎤/按住都直接说明并回键盘，不再让用户空等。 */
+function failHold(code: string) {
+  holdPressing.value = false
+  asrText.value = ''
+  asrPending = null
+  clearHoldTimer()
+  cancelAsr()
+  if (code === 'nocallback' || code === 'noservice' || code === 'startfail') {
+    asrMarkDead()
+    showToast(say('toast.t092'))
+    setMode('default')
+    setTimeout(() => focusInput(), 160)
+    return
+  }
+  showToast(asrErrorText(code))
+}
 
 function startHold() {
   if (holdPressing.value) return
   holdStart = Date.now()
   holdPressing.value = true
+  holdReady = false
   asrText.value = ''
 
-  if (!asrAvailable()) {
+  if (!asrAvailable() || asrIsDead()) {
+    holdPressing.value = false
     showToast(say('toast.t092'))
     setMode('default')
     setTimeout(() => focusInput(), 120)
     return
   }
 
+  let settled = false
+  let done!: (t: string) => void
+  let fail!: (e: string) => void
   asrPending = new Promise<string>((resolve, reject) => {
-    asrResolve = resolve
-    asrReject = reject
+    done = (t: string) => { if (!settled) { settled = true; resolve(t) } }
+    fail = (e: string) => { if (!settled) { settled = true; reject(e) } }
   })
+  // 起听 2.5 秒连 ready 都没有 → 这台手机的识别服务是空壳（华为 FakeRecognitionService），
+  // 原来这里一直显示「听着呢」直到松手 + 4 秒超时（还错弹成"已记下"），用户只看到"没反应"
+  clearHoldTimer()
+  holdTimer = setTimeout(() => {
+    holdTimer = null
+    if (holdPressing.value && !holdReady) failHold('nocallback')
+  }, ASR_READY_WAIT)
   startAsr({
-    partial: t => { asrText.value = t.slice(-18) },
-    final: t => { asrResolve?.(t) },
-    error: e => { asrReject?.(e) }
+    ready: () => { holdReady = true; clearHoldTimer() },
+    partial: t => { holdReady = true; clearHoldTimer(); asrText.value = t.slice(-18) },
+    // final / error 直接调本次闭包的 done/fail：不读会被 endHold 清空的模块变量
+    final: t => { clearHoldTimer(); done(t) },
+    error: e => {
+      clearHoldTimer()
+      // 按住中途就失败（busy / perm / startfail）：立即收掉"听着呢"，别等松手才说
+      if (holdPressing.value) failHold(e)
+      else fail(e)
+    }
   })
 }
 
 function cancelHold() {
+  clearHoldTimer()
   if (!holdPressing.value) return
   holdPressing.value = false
   asrText.value = ''
   asrPending = null
-  asrResolve = null
-  asrReject = null
   cancelAsr()
 }
 
 async function endHold() {
+  clearHoldTimer()
   if (!holdPressing.value) return
   holdPressing.value = false
   const d = Date.now() - holdStart
   const p = asrPending
   asrPending = null
-  asrResolve = null
-  asrReject = null
   if (!p) return
 
   // 按一下就松：不收这次，免得把半句"嗯"当成一句话发出去
@@ -3210,6 +3262,14 @@ onHide(() => {
   if (wakeTimerRef) { clearInterval(wakeTimerRef); wakeTimerRef = null }
   thinking.value = false
   firstWake.value = false
+  // 切走时若还按着「按住说话」：收掉定时器并取消识别，别让"听着呢"留在后台
+  clearHoldTimer()
+  if (holdPressing.value) {
+    holdPressing.value = false
+    asrText.value = ''
+    asrPending = null
+    cancelAsr()
+  }
   // #ifdef H5
   // 离开页面时键盘已经收起：把键盘跟随态复位，别让 tabBar 留在隐藏状态
   kbPx.value = 0

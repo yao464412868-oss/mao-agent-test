@@ -82,6 +82,10 @@ public class MainActivity extends Activity {
     private ReminderBridge reminderBridge;
     /** 语音识别：H5 按住说话时用，见 AsrBridge */
     private SpeechRecognizer asr;
+    /** 本次听写是否还在进行（stop 前判断，别对空闲会话乱 stop） */
+    private boolean asrListening = false;
+    /** busy 时已用新实例重试过一次（防死循环） */
+    private boolean asrBusyRetried = false;
     /**
      * H5 的 <input type="file"> 回调。
      *
@@ -518,6 +522,10 @@ public class MainActivity extends Activity {
                         requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, REQ_MIC);
                         return;
                     }
+                    asrBusyRetried = false;
+                    // 上一次会话若没收干净（服务方还认为在听），先 cancel 掉再开新的
+                    if (asr != null) { try { asr.cancel(); } catch (Throwable ignored) { } }
+                    asrListening = false;
                     beginListen();
                 }
             });
@@ -527,7 +535,7 @@ public class MainActivity extends Activity {
         public void stop() {
             runOnUiThread(new Runnable() {
                 @Override public void run() {
-                    if (asr != null) { try { asr.stopListening(); } catch (Throwable ignored) { } }
+                    if (asr != null && asrListening) { try { asr.stopListening(); } catch (Throwable ignored) { } }
                 }
             });
         }
@@ -536,10 +544,20 @@ public class MainActivity extends Activity {
         public void cancel() {
             runOnUiThread(new Runnable() {
                 @Override public void run() {
-                    if (asr != null) { try { asr.cancel(); } catch (Throwable ignored) { } }
+                    if (asr != null) { try { asr.cancel(); } catch (Throwable ignored) {} }
+                    asrListening = false;
                 }
             });
         }
+    }
+
+    /** 丢弃旧识别器，下次 createSpeechRecognizer 拿新实例（会话卡死时用） */
+    private void resetAsr() {
+        asrListening = false;
+        if (asr == null) return;
+        try { asr.cancel(); } catch (Throwable ignored) { }
+        try { asr.destroy(); } catch (Throwable ignored) { }
+        asr = null;
     }
 
     private void beginListen() {
@@ -548,6 +566,7 @@ public class MainActivity extends Activity {
                 asr = SpeechRecognizer.createSpeechRecognizer(this);
                 asr.setRecognitionListener(new RecognitionListener() {
                     @Override public void onReadyForSpeech(Bundle p) {
+                        asrListening = true;
                         jsCallback("window.__asrReady && window.__asrReady()");
                     }
                     @Override public void onBeginningOfSpeech() { }
@@ -556,9 +575,18 @@ public class MainActivity extends Activity {
                     @Override public void onEndOfSpeech() { }
                     @Override public void onEvent(int type, Bundle p) { }
                     @Override public void onError(int code) {
+                        asrListening = false;
+                        // 服务方会话卡住时会一直报 busy：换一个新识别器再试一次，仍失败才上报页面
+                        if (code == SpeechRecognizer.ERROR_RECOGNIZER_BUSY && !asrBusyRetried) {
+                            asrBusyRetried = true;
+                            resetAsr();
+                            beginListen();
+                            return;
+                        }
                         jsCallback("window.__asrError && window.__asrError('" + asrErrorName(code) + "')");
                     }
                     @Override public void onResults(Bundle b) {
+                        asrListening = false;
                         jsCallback("window.__asrFinal && window.__asrFinal(\"" + escJs(firstResult(b)) + "\")");
                     }
                     @Override public void onPartialResults(Bundle b) {
@@ -571,8 +599,10 @@ public class MainActivity extends Activity {
             it.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "zh-CN");
             it.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
             it.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1);
+            asrListening = true;
             asr.startListening(it);
         } catch (Throwable t) {
+            asrListening = false;
             Log.w(TAG, "asr start fail", t);
             jsCallback("window.__asrError && window.__asrError('startfail')");
         }
