@@ -1931,7 +1931,7 @@ onShow(() => {
 .rec-day-n { font: 400 max(20rpx, 10px)/1 var(--mono); color: var(--faint); }
 
 .rec-row { display: flex; align-items: baseline; gap: 12rpx; padding: 16rpx 4rpx; border-bottom: 2rpx solid rgba(33,30,26,.05); }
-.rec-time { flex: none; width: 72rpx; font: 400 max(21rpx, 10px)/1.3 var(--mono); color: var(--faint); }
+.rec-time { flex: none; min-width: 72rpx; white-space: nowrap; font: 400 max(21rpx, 10px)/1.3 var(--mono); color: var(--faint); }
 .rec-t { flex: 1; min-width: 0; font: 500 max(24rpx, 11px)/1.3 var(--sans); color: var(--ink); }
 .rec-s { flex: none; font: 400 max(21rpx, 10px)/1.3 var(--sans); color: var(--muted); max-width: 260rpx; }
 
@@ -1973,7 +1973,7 @@ onShow(() => {
 .rec-day-n { font: 400 max(20rpx, 10px)/1 var(--mono); color: var(--faint); }
 
 .rec-row { display: flex; align-items: baseline; gap: 12rpx; padding: 16rpx 4rpx; border-bottom: 2rpx solid rgba(33,30,26,.05); }
-.rec-time { flex: none; width: 72rpx; font: 400 max(21rpx, 10px)/1.3 var(--mono); color: var(--faint); }
+.rec-time { flex: none; min-width: 72rpx; white-space: nowrap; font: 400 max(21rpx, 10px)/1.3 var(--mono); color: var(--faint); }
 .rec-t { flex: 1; min-width: 0; font: 500 max(24rpx, 11px)/1.3 var(--sans); color: var(--ink); }
 .rec-s { flex: none; font: 400 max(21rpx, 10px)/1.3 var(--sans); color: var(--muted); max-width: 260rpx; }
 

@@ -139,11 +139,16 @@ function pickWatchItems(line: string): string[] {
     .filter(w => !WATCH_WORDS.some(o => o !== w && o.length > w.length && o.includes(w) && line.includes(o)))
   const m = /(?:观察|觀察|留意|注意看|注意|监测|監測)([^\n，,。；;]+)/.exec(line)
   if (m) {
-    const parts = m[1].split(/[、／/和及]/).map(s => s.trim()).filter(Boolean)
+    /* 「观察期 3 天」：观察后面紧跟「期」是"观察期"不是观察项，先剥掉；
+       原来剥出来剩一个「期」当观察项 → 生成「观察 · 期」「观察期结束 · 期（3 天）」残词待办（第 19 轮 major）。 */
+    const rest = m[1].replace(/^期\s*/, '')
+    const parts = rest.split(/[、／/和及]/).map(s => s.trim()).filter(Boolean)
     for (const p of parts) {
       const clean = p.replace(/(情况|状态|有无|是否|\d+\s*天).*$/, '').trim()
       // 「观察到周五」里的「到周五」是时间不是观察项，别塞进 watchItems
       if (/^(?:到|至|从|從)?\s*(?:周|週|星期)?[一二三四五六日天]$/.test(clean)) continue
+      // 单字残片（期/中/内…）不当观察项
+      if (clean.length < 2) continue
       if (clean && clean.length <= 6 && !hit.some(w => clean.includes(w) || w.includes(clean))) hit.push(clean)
     }
   }
@@ -433,6 +438,11 @@ export function extractPrescriptionText(text: string, now = new Date()): RxExtra
     const dueAt = (kind === 'recheck' || kind === 'watch') ? pickDueAt(line, now) : { value: undefined, confidence: 'low' as const }
 
     const blockedReason = [dose, freq, days].map(f => (f as any).blockedReason).filter(Boolean).join('；') || undefined
+    const watchItems = kind === 'watch' ? pickWatchItems(line) : undefined
+
+    /* 纯「观察期 3 天」是时长说明不是独立条目：拆出来只会变成「观察 · 期」残词，
+       还会和同段带观察项的句子各生成一条「观察期结束」。整句跳过（第 19 轮 iOS major）。 */
+    if (kind === 'watch' && /^\s*(?:观察期|觀察期|观察|觀察)\s*[0-9一二两兩三四五六七八九十]+\s*天?\s*$/.test(line)) continue
 
     out.push({
       kind,
@@ -453,7 +463,7 @@ export function extractPrescriptionText(text: string, now = new Date()): RxExtra
       dueAt,
       note: { value: note.confidence === 'high' ? note.value : undefined, confidence: note.confidence, raw: note.raw, blockedReason: note.blockedReason },
       // 「观察精神、食欲、伤口，连续10天」→ 三个可跟进的观察项 + days=10
-      watchItems: kind === 'watch' ? pickWatchItems(line) : undefined,
+      watchItems,
       blockedReason
     })
    }

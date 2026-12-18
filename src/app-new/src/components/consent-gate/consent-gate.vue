@@ -192,12 +192,20 @@ function openDoc(type: 'privacy' | 'terms') {
 /* 吸底操作区：flex:none 固定在两段布局底部，不随正文滚动。
    顶部描边 + 不透明纸底，滚到内容末尾时按钮区始终清晰可见、点得到。 */
 .gate-acts {
+  position: relative;
   flex: 0 0 auto;
   width: 100%;
   box-sizing: border-box;
   padding: 20rpx 44rpx calc(20rpx + env(safe-area-inset-bottom));
   background: var(--paper);
   border-top: 2rpx solid var(--line);
+}
+/* 按钮栏上方的渐隐：200% 字号时正文第一屏只露到第 2 条，底行被容器边缘切一半，
+   看着像"被按钮栏盖住"。加一条纸色渐隐提示"下面还有内容，可上滑"。 */
+.gate-acts::before {
+  content: ''; position: absolute; left: 0; right: 0; top: -36px; height: 36px;
+  background: linear-gradient(to bottom, rgba(243, 238, 228, 0), var(--paper));
+  pointer-events: none;
 }
 .acts {
   display: flex;
