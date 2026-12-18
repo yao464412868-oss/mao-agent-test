@@ -10,9 +10,6 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
-import android.speech.RecognitionListener;
-import android.speech.RecognizerIntent;
-import android.speech.SpeechRecognizer;
 import android.util.Log;
 import android.view.KeyEvent;
 import android.view.View;
@@ -58,7 +55,6 @@ public class MainActivity extends Activity {
     private static final String VIDEO_PREFIX = "__vid/";
     private static final int REQ_SELFIE = 4002;
     private static final int REQ_CAMERA = 1002;
-    private static final int REQ_MIC = 1003;
     /** H5 里 <input type="file"> 打开的选择器 */
     private static final int REQ_FILE = 4003;
     private static final int REQ_VIDEO_CAPTURE = 4004;
@@ -80,12 +76,6 @@ public class MainActivity extends Activity {
     private BackupStore backup;
     private VoiceBridge voiceBridge;
     private ReminderBridge reminderBridge;
-    /** 语音识别：H5 按住说话时用，见 AsrBridge */
-    private SpeechRecognizer asr;
-    /** 本次听写是否还在进行（stop 前判断，别对空闲会话乱 stop） */
-    private boolean asrListening = false;
-    /** busy 时已用新实例重试过一次（防死循环） */
-    private boolean asrBusyRetried = false;
     /**
      * H5 的 <input type="file"> 回调。
      *
@@ -98,8 +88,6 @@ public class MainActivity extends Activity {
     private android.net.Uri pendingCapture;
     /** 系统相机录视频的输出目标：有些 ROM 录完不回 data Uri，只能靠它 */
     private android.net.Uri pendingVideoCapture;
-    /** 权限还没授完时，等结果回来要不要接着开麦 */
-    private boolean asrWanted;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -337,7 +325,6 @@ public class MainActivity extends Activity {
         backup = new BackupStore(this, web);
         web.addJavascriptInterface(backup, "NativeBackup");
         web.addJavascriptInterface(new CamBridge(), "NativeCam");
-        web.addJavascriptInterface(new AsrBridge(), "NativeAsr");
         // 存图到相册：H5 的 <a download> 在 WebView 里不生效，医嘱周报只能走原生落盘
         web.addJavascriptInterface(new SaveBridge(this), "NativeSave");
         // 分享给医生：WebView 里没有 navigator.share，必须调系统分享面板
@@ -485,154 +472,6 @@ public class MainActivity extends Activity {
             Log.w(TAG, "video start fail", e);
             jsCallback("window.__onVideoCancel && window.__onVideoCancel()");
         }
-    }
-
-    /**
-     * 语音识别桥。
-     *
-     * 为什么不在 H5 里用 Web Speech API：页面跑在 http://app.local，不是安全上下文，
-     * WebView 里没有 getUserMedia，也没有 webkitSpeechRecognition（实测都是 undefined）。
-     * 所以「按住说话」只能走原生 SpeechRecognizer，识别完把纯文本丢回页面，
-     * 后面的记忆 / 待办 / 模型链路和打字发送完全同一条。
-     *
-     * 失败不装死：没有识别服务、没听清、没网都会回一个 error，
-     * 页面据此提示"再说一次 / 先打字"，绝不发一条假装录到了的语音条。
-     */
-    public class AsrBridge {
-        @android.webkit.JavascriptInterface
-        public boolean available() {
-            try {
-                return SpeechRecognizer.isRecognitionAvailable(MainActivity.this);
-            } catch (Throwable t) {
-                return false;
-            }
-        }
-
-        @android.webkit.JavascriptInterface
-        public void start() {
-            runOnUiThread(new Runnable() {
-                @Override public void run() {
-                    if (!available()) {
-                        jsCallback("window.__asrError && window.__asrError('noservice')");
-                        return;
-                    }
-                    if (Build.VERSION.SDK_INT >= 23
-                            && checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-                        asrWanted = true;
-                        requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, REQ_MIC);
-                        return;
-                    }
-                    asrBusyRetried = false;
-                    // 上一次会话若没收干净（服务方还认为在听），先 cancel 掉再开新的
-                    if (asr != null) { try { asr.cancel(); } catch (Throwable ignored) { } }
-                    asrListening = false;
-                    beginListen();
-                }
-            });
-        }
-
-        @android.webkit.JavascriptInterface
-        public void stop() {
-            runOnUiThread(new Runnable() {
-                @Override public void run() {
-                    if (asr != null && asrListening) { try { asr.stopListening(); } catch (Throwable ignored) { } }
-                }
-            });
-        }
-
-        @android.webkit.JavascriptInterface
-        public void cancel() {
-            runOnUiThread(new Runnable() {
-                @Override public void run() {
-                    if (asr != null) { try { asr.cancel(); } catch (Throwable ignored) {} }
-                    asrListening = false;
-                }
-            });
-        }
-    }
-
-    /** 丢弃旧识别器，下次 createSpeechRecognizer 拿新实例（会话卡死时用） */
-    private void resetAsr() {
-        asrListening = false;
-        if (asr == null) return;
-        try { asr.cancel(); } catch (Throwable ignored) { }
-        try { asr.destroy(); } catch (Throwable ignored) { }
-        asr = null;
-    }
-
-    private void beginListen() {
-        try {
-            if (asr == null) {
-                asr = SpeechRecognizer.createSpeechRecognizer(this);
-                asr.setRecognitionListener(new RecognitionListener() {
-                    @Override public void onReadyForSpeech(Bundle p) {
-                        asrListening = true;
-                        jsCallback("window.__asrReady && window.__asrReady()");
-                    }
-                    @Override public void onBeginningOfSpeech() { }
-                    @Override public void onRmsChanged(float v) { }
-                    @Override public void onBufferReceived(byte[] b) { }
-                    @Override public void onEndOfSpeech() { }
-                    @Override public void onEvent(int type, Bundle p) { }
-                    @Override public void onError(int code) {
-                        asrListening = false;
-                        // 服务方会话卡住时会一直报 busy：换一个新识别器再试一次，仍失败才上报页面
-                        if (code == SpeechRecognizer.ERROR_RECOGNIZER_BUSY && !asrBusyRetried) {
-                            asrBusyRetried = true;
-                            resetAsr();
-                            beginListen();
-                            return;
-                        }
-                        jsCallback("window.__asrError && window.__asrError('" + asrErrorName(code) + "')");
-                    }
-                    @Override public void onResults(Bundle b) {
-                        asrListening = false;
-                        jsCallback("window.__asrFinal && window.__asrFinal(\"" + escJs(firstResult(b)) + "\")");
-                    }
-                    @Override public void onPartialResults(Bundle b) {
-                        jsCallback("window.__asrPartial && window.__asrPartial(\"" + escJs(firstResult(b)) + "\")");
-                    }
-                });
-            }
-            Intent it = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
-            it.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
-            it.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "zh-CN");
-            it.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
-            it.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1);
-            asrListening = true;
-            asr.startListening(it);
-        } catch (Throwable t) {
-            asrListening = false;
-            Log.w(TAG, "asr start fail", t);
-            jsCallback("window.__asrError && window.__asrError('startfail')");
-        }
-    }
-
-    private String firstResult(Bundle b) {
-        if (b == null) return "";
-        java.util.ArrayList<String> list = b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
-        return (list != null && !list.isEmpty() && list.get(0) != null) ? list.get(0) : "";
-    }
-
-    /** 识别器错误码翻成页面认得的几个词 */
-    private String asrErrorName(int code) {
-        switch (code) {
-            case SpeechRecognizer.ERROR_NO_MATCH: return "nomatch";
-            case SpeechRecognizer.ERROR_SPEECH_TIMEOUT: return "timeout";
-            case SpeechRecognizer.ERROR_NETWORK:
-            case SpeechRecognizer.ERROR_NETWORK_TIMEOUT: return "network";
-            case SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS: return "perm";
-            case SpeechRecognizer.ERROR_RECOGNIZER_BUSY: return "busy";
-            case SpeechRecognizer.ERROR_CLIENT: return "client";
-            default: return "e" + code;
-        }
-    }
-
-    /** 拼给 evaluateJavascript 的字符串：引号、反斜杠、换行不转义会直接把整段 JS 弄成语法错 */
-    private static String escJs(String s) {
-        if (s == null) return "";
-        return s.replace("\\", "\\\\").replace("\"", "\\\"")
-                .replace("\n", " ").replace("\r", " ").replace("\t", " ");
     }
 
     /** 在 UI 线程把结果丢回页面（WebView.evaluateJavascript 只能在 UI 线程调） */
@@ -807,13 +646,6 @@ public class MainActivity extends Activity {
             else jsCallback("window.__onVideoCancel && window.__onVideoCancel()");
             return;
         }
-        if (code == REQ_MIC) {
-            boolean ok = results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED;
-            if (asrWanted && ok) beginListen();
-            else if (asrWanted) jsCallback("window.__asrError && window.__asrError('perm')");
-            asrWanted = false;
-            return;
-        }
         if (code == 1001) {
             boolean allOk = true;
             for (int i = 0; i < results.length; i++) {
@@ -927,10 +759,6 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
-        if (asr != null) {
-            try { asr.cancel(); asr.destroy(); } catch (Throwable ignored) { }
-            asr = null;
-        }
         if (web != null) {
             web.destroy();
             web = null;

@@ -160,8 +160,7 @@
                 :class="bubbleClasses(m)"
                 @tap="onBubbleTap(m)"
               >
-                <!-- 语音识别接上之后，说出去的话就是文字气泡，和打字没有区别。
-                     旧版本留下的语音条没有音频，只如实标一下，不再画会动的波形骗人。 -->
+                <!-- 旧版本留下的语音条（「按住说话」已移除）没有音频，只如实标一下，不再画会动的波形骗人。 -->
                 <text v-if="m.text">{{ m.text }}</text>
                 <text v-else-if="m.voice" class="voice-note">{{ $t('chatIn.t103', [m.dur || 0]) }}</text>
               </view>
@@ -225,11 +224,9 @@
     <view class="hismode glass" :class="{ on: historyMode }" aria-live="polite"><text>{{$t('chat.t15')}}</text></view>
     <view class="jump glass" :class="{ on: historyMode }" @tap="scrollToBottom"><text>{{$t('chat.t16')}}</text></view>
 
-    <!-- ============ 输入区：三形态 ============ -->
+    <!-- ============ 输入区（「按住说话」已整体移除：系统识别在华为/国产安卓上只有空壳，统一走打字） ============ -->
     <view class="composer">
-      <!-- 默认形态 -->
-      <view v-if="mode === 'default'" class="inputrow">
-        <view class="iconbtn" @tap="setMode('voice')" role="button" :aria-label="$t('a11y.voiceToggle')"><text aria-hidden="true">🎤</text></view>
+      <view class="inputrow">
         <view class="field-wrap">
           <input
             v-model="inputText"
@@ -258,21 +255,6 @@
           <view class="iconbtn" @tap="takePhoto" role="button" :aria-label="$t('a11y.photoTake')"><text aria-hidden="true">📷</text></view>
           <view class="iconbtn" :class="{ hot: activePanel === 'tools', spin: activePanel === 'tools' }" @tap="togglePanel('tools')" role="button" :aria-label="$t('a11y.moreTools')" :aria-expanded="activePanel === 'tools'"><text aria-hidden="true">＋</text></view>
         </block>
-      </view>
-
-      <!-- 语音形态 -->
-      <view v-else class="holdrow">
-        <view class="iconbtn" @tap="setMode('default')" role="button" :aria-label="$t('a11y.backToKeyboard')"><text aria-hidden="true">⌨</text></view>
-        <view
-          class="holdtalk"
-          :class="{ press: holdPressing }"
-          role="button" :aria-label="$t('a11y.holdToTalk')"
-          @touchstart.prevent="startHold"
-          @touchend.prevent="endHold"
-          @touchcancel.prevent="cancelHold"
-        >
-          <text>{{ holdPressing ? (asrText || $t('chatIn.t04')) : $t('chatIn.t05') }}</text>
-        </view>
       </view>
 
       <!-- ＋号面板：6 个工具，横向滚动（窄屏放不下 6 个时滑动查看） -->
@@ -374,7 +356,6 @@ import { ref, computed, watch, nextTick, getCurrentInstance, onMounted, onUnmoun
 import { onLoad, onReady, onShow, onHide } from '@dcloudio/uni-app'
 import { loadPersonaId, type HiddenPersonaId } from '../../domain/persona'
 import { speakOnDemand, stopSpeak } from '../../services/voice'
-import { asrAvailable, startAsr, stopAsr, cancelAsr, asrErrorText, asrIsDead, asrMarkDead } from '../../services/asr'
 import { unlockAudio } from '../../services/tts'
 import {
   prepareBundledModel, hasNativeRuntime, findInstalledModel, isDeviceWoken, BUNDLED_MODEL_FLAG
@@ -1112,9 +1093,7 @@ function markRoundDone() {
 }
 const inputText = ref('')
 const scrollTop = ref(0)
-const mode = ref<'default' | 'voice'>('default')
 const activePanel = ref<'tools' | null>(null)
-const holdPressing = ref(false)
 const historyMode = ref(false)
 const phaseText = ref('')
 
@@ -1461,18 +1440,7 @@ function focusInput() {
   // 归位交给 onFieldBlur。
 }
 
-/* ---- 输入栏三形态 ---- */
-function setMode(m: 'default' | 'voice') {
-  // 系统没有识别服务、或上次实测是空壳（华为 FakeRecognitionService）：别切进一个按了没反应的界面
-  if (m === 'voice' && (!asrAvailable() || asrIsDead())) {
-    showToast(say('toast.t092'))
-    return
-  }
-  mode.value = m
-  if (m === 'voice') activePanel.value = null
-}
 function togglePanel(w: 'tools') {
-  if (mode.value === 'voice') mode.value = 'default'
   activePanel.value = activePanel.value === w ? null : w
 }
 
@@ -1725,7 +1693,6 @@ function sendText() {
     if (inputText.value.trim() === t) inputText.value = ''
   }, 160)
   activePanel.value = null
-  mode.value = 'default'
   // 强制记忆优先：用户明确说「你记住X」，就别等 AI 从对话里猜
   const forced = extractForceMemory(t)
   if (forced) saveForcedMemory(forced)
@@ -1770,138 +1737,6 @@ function saveForcedMemory(body: string) {
     writeMemories(pid, list)
     showToast(say('memory.saved'))
   } catch { /* 忽略 */ }
-}
-
-/* ---- 按住说话：原生识别 → 文字 → 与打字完全同一条链路 ----
-   改之前这里只计时长，然后不带任何文字就要回复 —— 用户说什么它都答非所问。
-   现在识别成文字再走 respond()：待办、记忆、模型一个都不少。
-   识别不出来就明说，绝不发一条假装"录到了"的语音条。 */
-let holdStart = 0
-const asrText = ref('')
-/** 正在等结果的那次识别（松手后 await 它）。闭包里的 resolve/reject 不靠模块变量中转 ——
- *  原来 endHold 在 await 前把模块级 asrResolve/asrReject 置 null，之后才到的 onResults
- *  调 asrResolve?.(t) 静默落空 → 永远等到 4 秒超时（真机+本地实测：识别成功也必超时）。
- *  这条 bug 让「按住说话」在任何手机上都不可能出字。 */
-let asrPending: Promise<string> | null = null
-/** 起听后识别器有没有真的连上（onReadyForSpeech / 任何回调）。空壳服务永远不会有 */
-let holdReady = false
-/** 起听后等 ready 的上限：超了就当这台手机听不了 */
-const ASR_READY_WAIT = 2500
-let holdTimer: ReturnType<typeof setTimeout> | null = null
-
-function clearHoldTimer() {
-  if (holdTimer) { clearTimeout(holdTimer); holdTimer = null }
-}
-
-/** 按住期间识别失败/无响应：立刻退出按住态并给原因。
- *  华为实测：系统只有 FakeRecognitionService 空壳 —— 第一次按永远不回调（2.5s 后走这里），
- *  之后再按全是 busy。空壳设备记 7 天，之后点🎤/按住都直接说明并回键盘，不再让用户空等。 */
-function failHold(code: string) {
-  holdPressing.value = false
-  asrText.value = ''
-  asrPending = null
-  clearHoldTimer()
-  cancelAsr()
-  if (code === 'nocallback' || code === 'noservice' || code === 'startfail') {
-    asrMarkDead()
-    showToast(say('toast.t092'))
-    setMode('default')
-    setTimeout(() => focusInput(), 160)
-    return
-  }
-  showToast(asrErrorText(code))
-}
-
-function startHold() {
-  if (holdPressing.value) return
-  holdStart = Date.now()
-  holdPressing.value = true
-  holdReady = false
-  asrText.value = ''
-
-  if (!asrAvailable() || asrIsDead()) {
-    holdPressing.value = false
-    showToast(say('toast.t092'))
-    setMode('default')
-    setTimeout(() => focusInput(), 120)
-    return
-  }
-
-  let settled = false
-  let done!: (t: string) => void
-  let fail!: (e: string) => void
-  asrPending = new Promise<string>((resolve, reject) => {
-    done = (t: string) => { if (!settled) { settled = true; resolve(t) } }
-    fail = (e: string) => { if (!settled) { settled = true; reject(e) } }
-  })
-  // 起听 2.5 秒连 ready 都没有 → 这台手机的识别服务是空壳（华为 FakeRecognitionService），
-  // 原来这里一直显示「听着呢」直到松手 + 4 秒超时（还错弹成"已记下"），用户只看到"没反应"
-  clearHoldTimer()
-  holdTimer = setTimeout(() => {
-    holdTimer = null
-    if (holdPressing.value && !holdReady) failHold('nocallback')
-  }, ASR_READY_WAIT)
-  startAsr({
-    ready: () => { holdReady = true; clearHoldTimer() },
-    partial: t => { holdReady = true; clearHoldTimer(); asrText.value = t.slice(-18) },
-    // final / error 直接调本次闭包的 done/fail：不读会被 endHold 清空的模块变量
-    final: t => { clearHoldTimer(); done(t) },
-    error: e => {
-      clearHoldTimer()
-      // 按住中途就失败（busy / perm / startfail）：立即收掉"听着呢"，别等松手才说
-      if (holdPressing.value) failHold(e)
-      else fail(e)
-    }
-  })
-}
-
-function cancelHold() {
-  clearHoldTimer()
-  if (!holdPressing.value) return
-  holdPressing.value = false
-  asrText.value = ''
-  asrPending = null
-  cancelAsr()
-}
-
-async function endHold() {
-  clearHoldTimer()
-  if (!holdPressing.value) return
-  holdPressing.value = false
-  const d = Date.now() - holdStart
-  const p = asrPending
-  asrPending = null
-  if (!p) return
-
-  // 按一下就松：不收这次，免得把半句"嗯"当成一句话发出去
-  if (d < 500) {
-    cancelAsr()
-    asrText.value = ''
-    showToast(say('toast.t030'))
-    return
-  }
-
-  stopAsr()
-  try {
-    const text = (await withTimeout(p, 4000)).trim()
-    asrText.value = ''
-    if (text) respond(text)
-    else showToast(say('toast.t065'))
-  } catch (e: any) {
-    asrText.value = ''
-    showToast(asrErrorText(String(e || '')))
-  }
-}
-
-/** 识别器偶尔不回调：给个上限，别让"听着呢"一直挂着 */
-function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
-  return new Promise<T>((resolve, reject) => {
-    const t = setTimeout(() => reject('timeout'), ms)
-    p.then(
-      v => { clearTimeout(t); resolve(v) },
-      e => { clearTimeout(t); reject(e) }
-    )
-  })
 }
 
 /* 隐私模式（localStorage 被禁）：所有存储写入都会静默失败，用户以为聊过就有记录 —— 明说一次 */
@@ -3262,14 +3097,6 @@ onHide(() => {
   if (wakeTimerRef) { clearInterval(wakeTimerRef); wakeTimerRef = null }
   thinking.value = false
   firstWake.value = false
-  // 切走时若还按着「按住说话」：收掉定时器并取消识别，别让"听着呢"留在后台
-  clearHoldTimer()
-  if (holdPressing.value) {
-    holdPressing.value = false
-    asrText.value = ''
-    asrPending = null
-    cancelAsr()
-  }
   // #ifdef H5
   // 离开页面时键盘已经收起：把键盘跟随态复位，别让 tabBar 留在隐藏状态
   kbPx.value = 0
@@ -4435,21 +4262,6 @@ onUnmounted(() => {
   from { opacity: 0; transform: scale(.86); }
   to { opacity: 1; transform: scale(1); }
 }
-.holdrow { display: flex; gap: 14rpx; align-items: center; }
-.holdtalk {
-  flex: 1;
-  height: 96rpx;
-  border-radius: var(--r-input);
-  display: flex; align-items: center; justify-content: center;
-  font: 600 var(--fs-body)/1 var(--sans);
-  letter-spacing: 4rpx;
-  color: var(--paper);
-  background: linear-gradient(180deg, #34302a, var(--ink));
-  border: 2rpx solid rgba(255, 255, 255, .16);
-  box-shadow: 0 20rpx 48rpx rgba(60, 45, 30, .24), inset 0 2rpx 0 rgba(255, 255, 255, .2);
-  transition: transform .12s, background .16s;
-}
-.holdtalk.press { background: linear-gradient(180deg, var(--rust), #8f4126); transform: scale(.99); }
 .panel { padding: 16rpx 4rpx 4rpx; animation: slide .22s ease both; }
 /* 破坏性操作：单独一行、小字、低对比，和上面三个工具拉开层级 */
 .panel-danger {

@@ -13,7 +13,7 @@
  *   android-shell/java/com/maoyan/maoyu/VoiceBridge.java    → NativeVoice
  *   android-shell/java/com/maoyan/maoyu/SaveBridge.java     → NativeSave
  *   android-shell/java/com/maoyan/maoyu/BackupStore.java    → NativeBackup
- *   android-shell/java/com/maoyan/maoyu/MainActivity.java   → NativeAsr / NativeCam
+ *   android-shell/java/com/maoyan/maoyu/MainActivity.java   → NativeCam
  *   android-shell/java/com/maoyan/maoyu/LlamaBridge.java    → NativeLLM
  */
 
@@ -43,15 +43,6 @@ interface NativeBackupApi {
   list(): string
 }
 
-/** 原生语音识别（SpeechRecognizer） */
-interface NativeAsrApi {
-  start(langTag?: string): string
-  stop(): string
-  /** 最近的识别结果或错误码 */
-  result(): string
-  state(): string
-}
-
 /** 端侧推理（llama.cpp）。没有 libmaollm.so 时不注入。 */
 interface NativeLLMApi {
   ready(): string
@@ -69,7 +60,6 @@ interface NativeCamApi {
 declare var NativeVoice: NativeVoiceApi | undefined
 declare var NativeSave: NativeSaveApi | undefined
 declare var NativeBackup: NativeBackupApi | undefined
-declare var NativeAsr: NativeAsrApi | undefined
 declare var NativeLLM: NativeLLMApi | undefined
 declare var NativeCam: NativeCamApi | undefined
 

@@ -1757,7 +1757,7 @@ type SheetDef = { en: string; tk: string; bk: string; lks?: string[]; pk: string
 const SHEETS: Record<SheetKind, SheetDef> = {
   compliance: {
     en: t('eyebrow.notice'), tk: 'settings.t123', bk: 'settings.t124',
-    lks: ['settings.t125', 'settings.t126', 'settings.t127', 'settings.t128'],
+    lks: ['settings.t125', 'settings.t126', 'settings.t127'],
     pk: 'settings.t129'
   },
   clear: {

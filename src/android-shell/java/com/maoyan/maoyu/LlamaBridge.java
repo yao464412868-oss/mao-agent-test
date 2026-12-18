@@ -15,7 +15,7 @@ import java.io.InputStream;
  *
  * 为什么不是 uni 的 UTS 插件？因为这个 App 是 WebView 壳（不是 5+ App 运行时），
  * uni.requireNativePlugin 在壳里根本不存在，永远返回 null。
- * 所以照 NativeCam / NativeAsr 的做法，直接 addJavascriptInterface。
+ * 所以照 NativeCam 的做法，直接 addJavascriptInterface。
  *
  * 线程模型：加载和生成都跑在独立线程，绝不占 UI 线程；
  * 结果用 evaluateJavascript 回推 window.__onLLM({...})，H5 侧用 Promise 等。
