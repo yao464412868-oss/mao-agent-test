@@ -798,6 +798,7 @@ export default {
     hintNeedContent: '還差內容：拍一張處方，或把單子上的字打進來',
     hintNeedMore: '還差一點內容',
     savedPending: '存好了 · 核對後才進行程',
+    savedStay: '已存好 · 還有 {0} 條待核對，點「全部對上了」或逐條確認就會排提醒',
     anotherCat: '另一隻貓',
     photoNote: '醫囑原圖',
     savedDropped: '存好了 · {0} 條改過，需重新核對',

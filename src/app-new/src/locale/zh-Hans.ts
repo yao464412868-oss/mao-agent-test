@@ -789,6 +789,7 @@ export default {
     hintNeedContent: '还差内容：拍一张处方，或把单子上的字打进来',
     hintNeedMore: '还差一点内容',
     savedPending: '存好了 · 核对后才进日程',
+    savedStay: '已存好 · 还有 {0} 条待核对，点「全部对上了」或逐条确认就会排提醒',
     anotherCat: '另一只猫',
     photoNote: '医嘱原图',
     savedDropped: '存好了 · {0} 条改过，需重新核对',

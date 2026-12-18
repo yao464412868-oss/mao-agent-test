@@ -241,7 +241,7 @@
 import { say, t as tt } from '../../locale'
 import { ref, reactive, computed, watch, onMounted, onUnmounted, nextTick } from 'vue'
 import WheelPicker from '../../components/wheel-picker/wheel-picker.vue'
-import { onLoad } from '@dcloudio/uni-app'
+import { onLoad, onUnload } from '@dcloudio/uni-app'
 import { capturePhoto, addMoment, listMoments, resolveThumb, openSystemGallery } from '../../services/moments'
 import {
   RX_KIND_META, createPrescription, getPrescription, updatePrescription,
@@ -405,6 +405,19 @@ let draftTimer: ReturnType<typeof setTimeout> | null = null
     否则保存后还点「全部对上了」改了 items → 又排一次 saveDraft →
     下次进记医嘱恢复成新草稿 → 重复保存出第二张一样的医嘱卡（iOS 复验实测）。 */
 let draftLocked = false
+/** 存好后回日程的定时器（可被交互取消/改期） */
+let leaveTimer: ReturnType<typeof setTimeout> | null = null
+function leaveToGallery(ms: number) {
+  if (leaveTimer) clearTimeout(leaveTimer)
+  leaveTimer = setTimeout(() => {
+    leaveTimer = null
+    uni.switchTab({
+      url: '/pages/gallery/gallery',
+      fail: () => { uni.navigateBack() }
+    })
+  }, ms)
+}
+onUnload(() => { if (leaveTimer) { clearTimeout(leaveTimer); leaveTimer = null } })
 /** 本页刚保存出的单 id：保存后用户还能在残留界面上点「全部对上了」/逐条确认，
     这时必须立刻落盘（replaceItems + 重建提醒），不能只改本地状态。 */
 const savedRxIds = ref<string[]>([])   // 拆频次可能一存多张卡，逐张落确认
@@ -526,6 +539,10 @@ function toggleConfirm(it: FormItem) {
      只留「药名是猜的」这一条：它核对完仍然成立，改两个字就准确了。 */
   if (it.confirmed) it.low = (it.low || []).filter(x => x === 'drug')
   void persistConfirmIfSaved()
+  if (savedRxIds.value.length && pendingCount.value === 0) {
+    try { uni.setStorageSync(RX_FOCUS_KEY, savedRxIds.value[0]) } catch { /* 忽略 */ }
+    leaveToGallery(1000)
+  }
 }
 
 /* ===== 改动留痕 =====
@@ -699,6 +716,11 @@ function confirmAll() {
   items.value.forEach(i => { if (isItemFilled(i)) i.confirmed = true })
   uni.showToast({ title: say('toast.t101'), icon: 'none' })
   void persistConfirmIfSaved()
+  // 已存好的单：全部核对完 → 马上回日程看卡片（待办/提醒已随持久化重建）
+  if (savedRxIds.value.length && pendingCount.value === 0) {
+    try { uni.setStorageSync(RX_FOCUS_KEY, savedRxIds.value[0]) } catch { /* 忽略 */ }
+    leaveToGallery(1000)
+  }
 }
 
 /**
@@ -1046,12 +1068,14 @@ async function save() {
   const un = pendingCount.value
   // 有多少条是被「内容改动」打回待核对的 —— 必须告诉用户，不能悄悄改状态
   const dropped = filledItems.value.filter(it => it.confirmed && wasEdited(it)).length
-  const title = dropped
-    ? tt('rxIn.savedDropped', [dropped])
-    : n
-      ? (autoConfirmed ? tt('rxIn.savedAuto', [n]) : tt('rxIn.savedN', [n]))
-      : (un ? tt('rxIn.savedPending') : tt('rxIn.savedInSchedule'))
-  uni.showToast({ title, icon: 'none' })
+  const title = un
+    ? tt('rxIn.savedStay', [un])
+    : dropped
+      ? tt('rxIn.savedDropped', [dropped])
+      : n
+        ? (autoConfirmed ? tt('rxIn.savedAuto', [n]) : tt('rxIn.savedN', [n]))
+        : tt('rxIn.savedInSchedule')
+  uni.showToast({ title, icon: 'none', duration: un ? 2600 : 1500 })
 
   /**
    * 存完必须把用户送到那张卡面前。
@@ -1061,21 +1085,15 @@ async function save() {
    * 改成固定回日程（tab 页用 switchTab），并让日程页把那一行滚出来、闪一下。
    */
   try { uni.setStorageSync(RX_FOCUS_KEY, rxId) } catch { /* 隐私模式 */ }
+  /* 还有待核对条目：不自动跳走！
+     实测（iOS 繁體第9轮 / iPad 第11轮）：存好后面板 1.2–1.9 秒就跳回日程，
+     用户看到「还有 3 条没核对」点「全部对上了」时页面已经没了 —— 点完正好跳走，
+     卡片仍是待你核对。现在留在本页让它核对；confirmAll / 逐条勾完会自动回日程。 */
+  if (un > 0) return
   /**
-   * 一般情况 1.2 秒再跳：switchTab 会把 toast 一起清掉，700ms 时用户
-   * 只够看见"存好"两个字，后面"几件已进日程"完全读不到。
-   * 「有 N 条要重新核对」这种需要动手的信息再多停一会儿。
+   * 全部核对好：1.2 秒再跳（switchTab 会把 toast 清掉，太短读不到"几件已进日程"）。
    */
-  const wait = (dropped > 0 || un > 0) ? 1900 : 1200
-  setTimeout(() => {
-    uni.switchTab({
-      url: '/pages/gallery/gallery',
-      fail: () => {
-        // switchTab 失败（比如页面栈异常）→ 退回老行为，至少别卡在录入页
-        uni.navigateBack()
-      }
-    })
-  }, wait)
+  leaveToGallery(1200)
 }
 
 /** 编辑模式：把已有卡片回填到表单 */
