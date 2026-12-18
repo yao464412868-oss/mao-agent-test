@@ -771,6 +771,7 @@ export default {
     badgeText: '自录',
     medTake: '吃药',
     needDrugName: '有用药条目还没填药名，先补上再保存',
+    recordedAt: '录入于 {0}',
     lastTime: '最后一次',
     doseNotYet: '今天还没喂 · 一天 {0} 次',
     doseGiven: '今天已喂 {0} 次 · 一天 {1} 次',

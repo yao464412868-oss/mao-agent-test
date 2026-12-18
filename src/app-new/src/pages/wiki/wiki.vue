@@ -573,7 +573,7 @@ const _unused: Kind[] = []
   /* 底部留白 = 搜索条高度（88rpx）+ 上下内边距 + 安全区，再按字号余量加大：
      200% 字号下搜索条本身和末尾文字都变高，140rpx 不够，滚到底时页脚会被压住。
      180rpx + 24px 在 360dp 上约 113px，覆盖搜索条（约 56px）并留出余量。 */
-  padding: 16rpx 32rpx calc(260rpx + 40px + env(safe-area-inset-bottom));
+  padding: 16rpx 32rpx calc(320rpx + 72px + env(safe-area-inset-bottom));
   box-sizing: border-box;
 }
 

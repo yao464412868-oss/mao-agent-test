@@ -733,7 +733,7 @@ export function rxTitle(p: Prescription): string {
   // 只到日不够：同一天存两张（一张只有照片、一张只有原文）会重名，带上分钟。
   if (date) return date + ' 就诊'
   const d = new Date(p.createdAt)
-  return '录入于 ' + pad2(d.getMonth() + 1) + '/' + pad2(d.getDate()) + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes())
+  return t('rxIn.recordedAt', [pad2(d.getMonth() + 1) + '/' + pad2(d.getDate()) + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes())])
 }
 
 /** 来源徽章：一个词，不参与"核没核"的讨论 */
