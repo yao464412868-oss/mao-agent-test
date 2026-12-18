@@ -10,15 +10,25 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Environment;
 import android.provider.DocumentsContract;
+import android.util.Base64;
 import android.util.Log;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
 
 import org.json.JSONObject;
 
+import java.io.BufferedInputStream;
+import java.io.BufferedOutputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
+import java.util.zip.ZipOutputStream;
+import org.json.JSONArray;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
@@ -62,8 +72,13 @@ public class BackupStore {
 
     /** 子目录名。故意保留旧名，改目录名 = 老用户的备份全部失联 */
     private static final String FOLDER = Brand.dir();
-    /** 主备份固定文件名：一份就够，多了用户不知道选哪个 */
+    /** 主备份固定文件名：一份就够，多了用户不知道选哪个（文字版，自动备份/老版本兼容） */
     private static final String MAIN_NAME = Brand.dir() + "备份.json";
+    /** 完整备份：zip = backup.json + media/（照片视频）。手动导出/存到手机写这份；恢复优先读它 */
+    private static final String MAIN_ZIP = Brand.dir() + "备份.zip";
+    /** zip 解出来的媒体放私有目录，H5 调 photoChunk 分块取回写 IndexedDB */
+    private static final String RESTORE_DIR = "backup_restore_media";
+    private static final int PHOTO_CHUNK = 384 * 1024;
     /** 多版本子目录 */
     private static final String VER_DIR = "版本";
     private static final String WEEK_PREFIX = "周备份-";
@@ -89,6 +104,13 @@ public class BackupStore {
     private final WebView web;
     private final Context ctx;
     private Uri treeUri;
+
+    /* 完整备份（zip）打包状态：zipBegin → zipEntryBegin/zipEntryChunk* → zipFinish */
+    private ZipOutputStream zipOut;
+    private File zipTmp;
+    private String zipErr;
+    /** 最近一次解 zip 出来的媒体条目名（media/<id>__full.jpg 等） */
+    private final List<String> extractedMedia = new ArrayList<String>();
 
     public BackupStore(Activity a, WebView w) {
         this.activity = a;
@@ -159,17 +181,32 @@ public class BackupStore {
         }
     }
 
-    /** 读主备份。返回内容 / "" / "NEED_TREE" */
+    /** 读主备份的文字（优先完整 zip 里的 backup.json，没有再用老的文字 json）。返回内容 / "" / "NEED_TREE" */
     @JavascriptInterface
     public String load() {
         if (!treeReady()) return "NEED_TREE";
         try {
             Uri folder = folderUri(false);
             if (folder == null) return "";
+            Uri z = findChild(folder, MAIN_ZIP);
+            if (z != null) {
+                InputStream in = null;
+                try {
+                    in = ctx.getContentResolver().openInputStream(z);
+                    if (in != null) {
+                        String t = extractZip(in, MAIN_ZIP);
+                        if (t != null && !t.isEmpty()) return t;
+                    }
+                } catch (Exception e) {
+                    Log.w(TAG, "load zip failed, fallback json", e);
+                } finally {
+                    if (in != null) try { in.close(); } catch (Exception ignored) { }
+                }
+            }
             Uri f = findChild(folder, MAIN_NAME);
             if (f == null) return "";
             String s = readFile(f);
-            Log.i(TAG, "load " + s.length() + " chars");
+            Log.i(TAG, "load json " + s.length() + " chars");
             return s;
         } catch (Exception e) {
             Log.w(TAG, "load failed", e);
@@ -177,10 +214,202 @@ public class BackupStore {
         }
     }
 
+    /**
+     * 读主备份的完整包（zip 里含文字+媒体；没有 zip 退回文字 json）。
+     * 返回信封 JSON：{kind:"zip"|"json", name, text, photos:[条目名]}；没有备份返回 ""；没授权返回 "NEED_TREE"。
+     * H5 拿到 photos 列表后调 photoChunk 分块取回写 IndexedDB。
+     */
+    @JavascriptInterface
+    public String loadPackage() {
+        if (!treeReady()) return "NEED_TREE";
+        try {
+            Uri folder = folderUri(false);
+            if (folder == null) return "";
+            Uri z = findChild(folder, MAIN_ZIP);
+            if (z != null) {
+                InputStream in = null;
+                String text = null;
+                try {
+                    in = ctx.getContentResolver().openInputStream(z);
+                    if (in != null) text = extractZip(in, MAIN_ZIP);
+                } finally {
+                    if (in != null) try { in.close(); } catch (Exception ignored) { }
+                }
+                if (text == null) text = "";
+                JSONObject o = new JSONObject();
+                o.put("kind", "zip");
+                o.put("name", MAIN_ZIP);
+                o.put("text", text);
+                o.put("photos", new JSONArray(extractedMedia));
+                Log.i(TAG, "loadPackage zip " + text.length() + " chars, media=" + extractedMedia.size());
+                return o.toString();
+            }
+            Uri f = findChild(folder, MAIN_NAME);
+            if (f == null) return "";
+            JSONObject o = new JSONObject();
+            o.put("kind", "json");
+            o.put("name", MAIN_NAME);
+            o.put("text", readFile(f));
+            o.put("photos", new JSONArray());
+            return o.toString();
+        } catch (Exception e) {
+            Log.w(TAG, "loadPackage failed", e);
+            return "";
+        }
+    }
+
+    /* ==================== 完整备份（zip：文字 + 照片/视频） ==================== */
+
+    private static boolean validMediaName(String name) {
+        return name != null && name.matches("media/[A-Za-z0-9_\\-]+__(full|thumb)\\.[a-z0-9]{2,5}");
+    }
+
+    private static String mediaFileOf(String name) {
+        return name.substring("media/".length());
+    }
+
+    /** 开始写一份完整备份（先写文字 backup.json 这个 entry） */
+    @JavascriptInterface
+    public void zipBegin(String json) {
+        zipErr = null;
+        try {
+            closeZipQuiet();
+            File dir = new File(ctx.getCacheDir(), "backup_tmp");
+            if (!dir.exists()) dir.mkdirs();
+            zipTmp = new File(dir, "full.zip");
+            zipOut = new ZipOutputStream(new BufferedOutputStream(new FileOutputStream(zipTmp)));
+            ZipEntry e = new ZipEntry("backup.json");
+            zipOut.putNextEntry(e);
+            zipOut.write((json == null ? "" : json).getBytes(StandardCharsets.UTF_8));
+            zipOut.closeEntry();
+        } catch (Throwable t) {
+            zipErr = shortMsg(t);
+            closeZipQuiet();
+            Log.w(TAG, "zipBegin failed", t);
+        }
+    }
+
+    /** 开启一个媒体条目（如 media/mxt__full.jpg），随后用 zipEntryChunk 分块写 */
+    @JavascriptInterface
+    public String zipEntryBegin(String name) {
+        if (zipOut == null) return zipErr != null ? ("打包失败：" + zipErr) : "未开始打包";
+        if (!validMediaName(name)) return "文件名不合法";
+        try {
+            zipOut.putNextEntry(new ZipEntry(name));
+            return "ok";
+        } catch (Throwable t) {
+            zipErr = shortMsg(t);
+            Log.w(TAG, "zipEntryBegin failed", t);
+            return zipErr;
+        }
+    }
+
+    /** 追加 base64 分块（每块长度是 4 的倍数，可独立解码）；last=true 关掉当前条目 */
+    @JavascriptInterface
+    public String zipEntryChunk(String b64, boolean last) {
+        if (zipOut == null) return "打包已中断";
+        try {
+            if (b64 != null && b64.length() > 0) {
+                byte[] d = Base64.decode(b64, Base64.DEFAULT);
+                zipOut.write(d);
+            }
+            if (last) zipOut.closeEntry();
+            return "ok";
+        } catch (Throwable t) {
+            zipErr = shortMsg(t);
+            Log.w(TAG, "zipEntryChunk failed", t);
+            return zipErr;
+        }
+    }
+
+    /** 收尾：把临时 zip 写到 文档/AI猫记/AI猫记备份.zip（没有授权返回 NEED_TREE） */
+    @JavascriptInterface
+    public String zipFinish() {
+        try {
+            if (zipOut != null) {
+                zipOut.finish();
+                zipOut.close();
+                zipOut = null;
+            }
+            if (zipTmp == null || !zipTmp.isFile()) return "打包失败：" + (zipErr != null ? zipErr : "没有内容");
+            if (!treeReady()) return "NEED_TREE";
+            Uri folder = folderUri(true);
+            if (folder == null) return "NEED_TREE";
+            String r = writeFileFrom(folder, MAIN_ZIP, zipTmp, "application/zip");
+            long sz = zipTmp.length();
+            Log.i(TAG, "zipFinish " + sz + " bytes -> " + r);
+            return r;
+        } catch (Throwable t) {
+            Log.w(TAG, "zipFinish failed", t);
+            return "写入失败：" + shortMsg(t);
+        } finally {
+            closeZipQuiet();
+            if (zipTmp != null) { try { zipTmp.delete(); } catch (Throwable ignored) { } zipTmp = null; }
+        }
+    }
+
+    @JavascriptInterface
+    public void zipAbort() {
+        closeZipQuiet();
+        if (zipTmp != null) { try { zipTmp.delete(); } catch (Throwable ignored) { } zipTmp = null; }
+    }
+
+    private void closeZipQuiet() {
+        if (zipOut != null) {
+            try { zipOut.close(); } catch (Throwable ignored) { }
+            zipOut = null;
+        }
+    }
+
+    /* ==================== 恢复时取回 zip 里的媒体 ==================== */
+
+    /** 最近一次解 zip 出来的媒体条目名（JSON 数组） */
+    @JavascriptInterface
+    public String photoNames() {
+        return new JSONArray(extractedMedia).toString();
+    }
+
+    /** 分块读一个媒体文件：返回 base64（NO_WRAP）；offset 超出返回 "" 表示读完 */
+    @JavascriptInterface
+    public String photoChunk(String name, int offset, int len) {
+        try {
+            if (!validMediaName(name) || offset < 0) return "";
+            int want = len > 0 && len <= PHOTO_CHUNK ? len : PHOTO_CHUNK;
+            File f = new File(new File(ctx.getFilesDir(), RESTORE_DIR), mediaFileOf(name));
+            if (!f.isFile()) return "";
+            long size = f.length();
+            if (offset >= size) return "";
+            int n = (int) Math.min(want, size - offset);
+            byte[] buf = new byte[n];
+            FileInputStream in = new FileInputStream(f);
+            try {
+                long skipped = 0;
+                while (skipped < offset) {
+                    long s = in.skip(offset - skipped);
+                    if (s <= 0) break;
+                    skipped += s;
+                }
+                int got = 0;
+                while (got < n) {
+                    int r = in.read(buf, got, n - got);
+                    if (r <= 0) break;
+                    got += r;
+                }
+                if (got <= 0) return "";
+                return Base64.encodeToString(got == n ? buf : java.util.Arrays.copyOf(buf, got), Base64.NO_WRAP);
+            } finally {
+                try { in.close(); } catch (Exception ignored) { }
+            }
+        } catch (Throwable t) {
+            Log.w(TAG, "photoChunk failed", t);
+            return "";
+        }
+    }
+
     @JavascriptInterface
     public String info() {
         if (treeUri == null) return "尚未选择备份位置";
-        return "文档/" + FOLDER + "/" + MAIN_NAME;
+        return "文档/" + FOLDER + "/" + MAIN_ZIP;
     }
 
     /**
@@ -231,6 +460,8 @@ public class BackupStore {
             n += deleteJsonIn(folder);
             Uri ver = childDir(folder, VER_DIR, false);
             if (ver != null) n += deleteJsonIn(ver);
+            // 私有目录里解出来的媒体也清掉
+            try { deleteRecursive(new File(ctx.getFilesDir(), RESTORE_DIR)); extractedMedia.clear(); } catch (Exception ignored) { }
         } catch (Exception e) {
             Log.w(TAG, "clearAll failed", e);
         }
@@ -273,16 +504,79 @@ public class BackupStore {
             reply("");
             return;
         }
-        String text = "";
+        Uri uri = data.getData();
         try {
-            InputStream in = ctx.getContentResolver().openInputStream(data.getData());
-            if (in != null) {
-                try { text = readAll(in); } finally { in.close(); }
+            String name = displayNameOf(uri);
+            byte[] head = readHead(uri, 4);
+            boolean isZip = head.length >= 4 && head[0] == 'P' && head[1] == 'K'
+                    && (head[2] == 3 || head[2] == 5 || head[2] == 7)
+                    && (head[3] == 4 || head[3] == 6 || head[3] == 8);
+            if (isZip) {
+                String text = null;
+                InputStream in = ctx.getContentResolver().openInputStream(uri);
+                if (in != null) {
+                    try { text = extractZip(in, name); } finally { try { in.close(); } catch (Exception ignored) { } }
+                }
+                JSONObject meta = new JSONObject();
+                meta.put("kind", "zip");
+                meta.put("name", name == null ? MAIN_ZIP : name);
+                if (text == null) {
+                    meta.put("err", "zipbad");
+                    meta.put("photos", new JSONArray());
+                    replyPicked("", meta.toString());
+                    return;
+                }
+                meta.put("photos", new JSONArray(extractedMedia));
+                replyPicked(text, meta.toString());
+                return;
             }
+            String text = "";
+            InputStream in = ctx.getContentResolver().openInputStream(uri);
+            if (in != null) {
+                try { text = readAll(in); } finally { try { in.close(); } catch (Exception ignored) { } }
+            }
+            JSONObject meta = new JSONObject();
+            meta.put("kind", "json");
+            meta.put("name", name == null ? MAIN_NAME : name);
+            meta.put("photos", new JSONArray());
+            replyPicked(text, meta.toString());
         } catch (Exception e) {
             Log.w(TAG, "read picked failed", e);
+            replyPicked("", null);
         }
-        reply(text);
+    }
+
+    /** 文件选择器回来的文件名（显示用，不确定时返回 null） */
+    private String displayNameOf(Uri uri) {
+        Cursor c = null;
+        try {
+            c = ctx.getContentResolver().query(uri, new String[]{android.provider.OpenableColumns.DISPLAY_NAME}, null, null, null);
+            if (c != null && c.moveToFirst()) return c.getString(0);
+        } catch (Exception ignored) {
+        } finally {
+            if (c != null) try { c.close(); } catch (Exception ignored) { }
+        }
+        return null;
+    }
+
+    private byte[] readHead(Uri uri, int n) {
+        InputStream in = null;
+        try {
+            in = ctx.getContentResolver().openInputStream(uri);
+            if (in == null) return new byte[0];
+            byte[] buf = new byte[n];
+            int got = 0;
+            while (got < n) {
+                int r = in.read(buf, got, n - got);
+                if (r <= 0) break;
+                got += r;
+            }
+            return got == n ? buf : java.util.Arrays.copyOf(buf, got);
+        } catch (Exception e) {
+            return new byte[0];
+        } finally {
+            if (in != null) try { in.close(); } catch (Exception ignored) { }
+        }
     }
 
     private void onTreePicked(int res, Intent data) {
@@ -317,9 +611,15 @@ public class BackupStore {
     }
 
     private void reply(String text) {
+        replyPicked(text, null);
+    }
+
+    /** 文件选择结果：text + metaJson（{kind,name,photos,err?}）。meta 为 null 视为取消 */
+    private void replyPicked(String text, String metaJson) {
         if (web == null) return;
         final String js = "window.__maoBackupPicked&&window.__maoBackupPicked("
-                + JSONObject.quote(text == null ? "" : text) + ")";
+                + JSONObject.quote(text == null ? "" : text)
+                + "," + (metaJson == null ? "null" : JSONObject.quote(metaJson)) + ")";
         activity.runOnUiThread(new Runnable() {
             @Override public void run() {
                 try { web.evaluateJavascript(js, null); } catch (Exception ignored) { }
@@ -445,7 +745,8 @@ public class BackupStore {
         for (Child c : listChildren(dir)) {
             if (c.name == null) continue;
             if (DocumentsContract.Document.MIME_TYPE_DIR.equals(c.mime)) continue;
-            if (!c.name.toLowerCase(java.util.Locale.US).endsWith(".json")) continue;
+            String lower = c.name.toLowerCase(java.util.Locale.US);
+            if (!lower.endsWith(".json") && !lower.endsWith(".zip")) continue;
             try {
                 Uri u = DocumentsContract.buildDocumentUriUsingTree(treeUri, c.id);
                 if (DocumentsContract.deleteDocument(ctx.getContentResolver(), u)) n++;
@@ -489,6 +790,93 @@ public class BackupStore {
         }
     }
 
+    /* ==================== 完整备份工具（zip 读写） ==================== */
+
+    /** 把 zip 解到私有目录，返回 backup.json 文本（没有则 null）；媒体条目名记进 extractedMedia */
+    private String extractZip(InputStream in, String displayName) throws Exception {
+        File dir = new File(ctx.getFilesDir(), RESTORE_DIR);
+        deleteRecursive(dir);
+        if (!dir.exists()) dir.mkdirs();
+        extractedMedia.clear();
+        String json = null;
+        ZipInputStream zis = new ZipInputStream(new BufferedInputStream(in));
+        byte[] buf = new byte[16384];
+        int count = 0;
+        long total = 0;
+        try {
+            ZipEntry e;
+            while ((e = zis.getNextEntry()) != null) {
+                String name = e.getName();
+                if (name == null) continue;
+                count++;
+                if (count > 800) throw new Exception("zip 条目过多");
+                if ("backup.json".equals(name)) {
+                    ByteArrayOutputStream bos = new ByteArrayOutputStream();
+                    int n; int sz = 0;
+                    while ((n = zis.read(buf)) > 0) {
+                        sz += n; total += n;
+                        if (sz > MAX_BYTES) throw new Exception("backup.json 过大");
+                        bos.write(buf, 0, n);
+                    }
+                    json = new String(bos.toByteArray(), StandardCharsets.UTF_8);
+                } else if (name.startsWith("media/") && validMediaName(name)) {
+                    File out = new File(dir, mediaFileOf(name));
+                    FileOutputStream fo = new FileOutputStream(out);
+                    long sz = 0;
+                    try {
+                        int n;
+                        while ((n = zis.read(buf)) > 0) {
+                            sz += n; total += n;
+                            if (sz > 300L * 1024 * 1024 || total > 1024L * 1024 * 1024) throw new Exception("媒体过大");
+                            fo.write(buf, 0, n);
+                        }
+                    } finally {
+                        try { fo.close(); } catch (Exception ignored) { }
+                    }
+                    extractedMedia.add(name);
+                }
+                zis.closeEntry();
+            }
+        } finally {
+            try { zis.close(); } catch (Exception ignored) { }
+        }
+        Log.i(TAG, "extractZip " + displayName + " json=" + (json == null ? 0 : json.length()) + " media=" + extractedMedia.size() + " total=" + total);
+        return json;
+    }
+
+    /** 写二进制文件（有则覆盖，无则新建）：用于 zip */
+    private String writeFileFrom(Uri parent, String name, File src, String mime) throws Exception {
+        Uri target = findChild(parent, name);
+        if (target == null) {
+            target = DocumentsContract.createDocument(ctx.getContentResolver(), parent, mime, name);
+        }
+        if (target == null) return "写入失败：系统没给文件位置";
+        OutputStream os = null;
+        FileInputStream fis = null;
+        try {
+            os = ctx.getContentResolver().openOutputStream(target, "wt");
+            if (os == null) return "写入失败：文件打不开";
+            fis = new FileInputStream(src);
+            byte[] buf = new byte[65536];
+            int n;
+            while ((n = fis.read(buf)) > 0) os.write(buf, 0, n);
+            os.flush();
+        } finally {
+            if (fis != null) try { fis.close(); } catch (Exception ignored) { }
+            if (os != null) try { os.close(); } catch (Exception ignored) { }
+        }
+        return "ok";
+    }
+
+    private static void deleteRecursive(File f) {
+        if (f == null || !f.exists()) return;
+        if (f.isDirectory()) {
+            File[] kids = f.listFiles();
+            if (kids != null) for (File k : kids) deleteRecursive(k);
+        }
+        try { f.delete(); } catch (Throwable ignored) { }
+    }
+
     /* ==================== 工具 ==================== */
 
     private static String readAll(InputStream in) throws Exception {
@@ -504,7 +892,7 @@ public class BackupStore {
         return new String(bos.toByteArray(), StandardCharsets.UTF_8);
     }
 
-    private static String shortMsg(Exception e) {
+    private static String shortMsg(Throwable e) {
         String m = e.getMessage();
         if (m == null || m.isEmpty()) m = e.getClass().getSimpleName();
         return m.length() > 60 ? m.substring(0, 60) : m;

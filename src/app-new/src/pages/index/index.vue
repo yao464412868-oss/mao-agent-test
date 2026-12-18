@@ -381,7 +381,7 @@ import {
   type Pet, type PetPersonaId
 } from '../../services/store'
 import {
-  nativeReady, readFromPhone, pickFromPhone, restoreFromText,
+  nativeReady, pickFromPhone, restoreFromText, readMainPackage, hydrateMedia, pruneRestoredMedia,
   backupNag, markNagShown, treeReady, requestTree
 } from '../../services/backup'
 import {
@@ -921,14 +921,24 @@ async function restoreFromPhoneBackup(): Promise<void> {
     const ok = await requestTree()
     if (!ok) { showToast(say('toast.t128')); return }
   }
-  // 第二步：读主备份（固定文件名，只有一份，不用挑）
-  let raw = ''
-  try { raw = readFromPhone() } catch { /* 忽略 */ }
+  // 第二步：读主备份完整包（优先 zip：文字 + 照片视频；没有 zip 退回文字 json）
+  let text = ''
+  let photos: string[] = []
+  try {
+    const pkg = readMainPackage()
+    if (pkg && pkg.text) { text = pkg.text; photos = pkg.photos }
+  } catch { /* 忽略 */ }
   // 兜底：目录里没有主备份，再让用户手动挑一个（比如从微信存过来的）
-  if (!raw) raw = await pickFromPhone()
-  if (!raw) { showToast(say('toast.t069')); return }
-  const r = restoreFromText(raw)
+  if (!text) {
+    const pk = await pickFromPhone()
+    if (pk && !pk.err) { text = pk.text; photos = pk.photos || [] }
+  }
+  if (!text) { showToast(say('toast.t069')); return }
+  const r = restoreFromText(text)
   if (!r.ok) { showToast(r.msg); return }
+  // 媒体：先清旧照片，再把完整包里的写回 IndexedDB（失败不影响文字恢复）
+  try { await pruneRestoredMedia() } catch { /* 忽略 */ }
+  if (photos.length) { try { await hydrateMedia(photos) } catch { /* 忽略 */ } }
   showToast(say('toast.t108', [r.count]))
   // 1.6 秒：原来的 0.9 秒刚够 toast 淡入就被 reload 冲掉，用户会以为"点了没反应"
   setTimeout(() => { try { (globalThis as any).location?.reload() } catch { /* 忽略 */ } }, 1600)

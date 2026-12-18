@@ -1,4 +1,5 @@
 import { t } from '../locale'
+import { listMoments, getMomentMedia, putMomentMedia, pruneMomentMedia } from './moments'
 
 /**
  * backup.ts —— 本机备份 / 恢复
@@ -159,6 +160,19 @@ export function restoreFromText(text: string): RestoreResult {
   // 动手覆盖之前，先把眼前这份拍下来。选错文件、文件其实是空的，
   // 都还有地方退回去——微信和 Obsidian 恢复前都是这么做的。
   snapshotBeforeRestore()
+  // 先清掉「本机有、备份里没有」的 cat_ 键（上一台/上一次数据多出来的猫、头像、
+  // 草稿、分域数据等）。原来只覆盖同名键，旧的按猫键会残留在存储里 ——
+  // 真机上从模拟器导入后实测残留过 old pet 的 profile/avatar 键。
+  try {
+    const stale: string[] = []
+    for (let i = 0; i < s.length; i++) {
+      const k = s.key(i)
+      if (!k || !k.startsWith(PREFIX)) continue
+      if (k === AT_KEY || k === NAG_KEY || k === MANUAL_KEY || k === ARCHIVE_KEY) continue
+      if (!Object.prototype.hasOwnProperty.call(keys, k)) stale.push(k)
+    }
+    for (const k of stale) { try { s.removeItem(k) } catch { /* 忽略 */ } }
+  } catch { /* 忽略 */ }
   let n = 0
   for (const k of Object.keys(keys)) {
     // 备份自己的记账不参与恢复：把旧的 MANUAL_KEY 搬回来，
@@ -275,33 +289,270 @@ export function readFromPhone(): string {
   } catch { return '' }
 }
 
-let pickResolve: ((v: string) => void) | null = null
+/* ==================== 完整备份（zip：文字 + 照片/视频） ==================== */
+
+export type PickedBackup = {
+  text: string
+  kind: 'zip' | 'json'
+  name: string
+  photos: string[]
+  err?: string
+}
+
+/** 备份内容摘要：从快照文本算出来，给界面显示「包含什么 / 备份于何时」 */
+export type BackupPreview = {
+  at: number
+  keys: number
+  pets: string[]
+  health: number
+  reminders: number
+  rx: number
+  expenses: number
+  moments: number
+  memories: number
+  chat: number
+}
+
+export function previewText(text: string): BackupPreview | null {
+  try {
+    const obj = JSON.parse(String(text || ''))
+    const keys = obj && obj.keys
+    if (!keys || typeof keys !== 'object') return null
+    const J = (k: string, d: any) => { try { const v = keys[k]; return v == null ? d : JSON.parse(v) } catch { return d } }
+    const sum = (o: any) => { let n = 0; try { for (const k of Object.keys(o || {})) n += Array.isArray(o[k]) ? o[k].length : 0 } catch { /* 忽略 */ } return n }
+    const pets = (J('cat_pets_v1', { pets: [] }).pets || []).map((p: any) => String(p && p.name || '')).filter(Boolean)
+    const he = J('cat_health_v1', [])
+    const rx = J('cat_rx_v1', [])
+    const mo = J('cat_moments_v1', [])
+    const ch = J('cat_chat_v1', [])
+    return {
+      at: Number(obj.at) || 0,
+      keys: Object.keys(keys).length,
+      pets,
+      health: Array.isArray(he) ? he.length : 0,
+      reminders: sum(J('cat_reminders_v2', { byPet: {} }).byPet),
+      rx: Array.isArray(rx) ? rx.length : 0,
+      expenses: sum(J('cat_expenses_v2', { byPet: {} }).byPet),
+      moments: Array.isArray(mo) ? mo.length : 0,
+      memories: sum(J('cat_memories_v2', { byPet: {} }).byPet) + (Array.isArray(J('cat_owner_memories_v1', [])) ? J('cat_owner_memories_v1', []).length : 0),
+      chat: Array.isArray(ch) ? ch.length : 0
+    }
+  } catch { return null }
+}
+
+export type BackupPackage = { kind: 'zip' | 'json'; name: string; text: string; photos: string[] }
+
+/** 读 文档/AI猫记 里的主备份完整包（优先 zip；没有则文字 json）。没授权/没有返回 null */
+export function readMainPackage(): BackupPackage | null {
+  const b = bridge()
+  if (!b) return null
+  try {
+    if (typeof b.loadPackage === 'function') {
+      const raw = String(b.loadPackage() || '')
+      if (!raw || raw === 'NEED_TREE') return null
+      const o = JSON.parse(raw)
+      return {
+        kind: o && o.kind === 'zip' ? 'zip' : 'json',
+        name: String((o && o.name) || ''),
+        text: String((o && o.text) || ''),
+        photos: o && Array.isArray(o.photos) ? o.photos.map(String) : []
+      }
+    }
+    const txt = readFromPhone()
+    if (!txt) return null
+    return { kind: 'json', name: '', text: txt, photos: [] }
+  } catch { return null }
+}
+
+/** Java 最近一次解 zip 出来的媒体条目名（bootBackup 用来异步补写 IndexedDB） */
+export function readPendingMediaNames(): string[] {
+  const b = bridge()
+  if (!b || typeof b.photoNames !== 'function') return []
+  try {
+    const a = JSON.parse(String(b.photoNames() || '[]'))
+    return Array.isArray(a) ? a.map(String) : []
+  } catch { return [] }
+}
+
+const MIME_OF_EXT: Record<string, string> = {
+  jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif', heic: 'image/heic',
+  mp4: 'video/mp4', webm: 'video/webm', mov: 'video/quicktime', m4v: 'video/mp4'
+}
+const EXT_OF_MIME: Record<string, string> = {
+  'image/jpeg': 'jpg', 'image/jpg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif', 'image/heic': 'heic',
+  'video/mp4': 'mp4', 'video/webm': 'webm', 'video/quicktime': 'mov', 'video/mp4; codecs=avc1': 'mp4'
+}
+function extOfBlob(blob: Blob): string {
+  const ty = String(blob.type || '').toLowerCase().split(';')[0].trim()
+  return EXT_OF_MIME[ty] || 'bin'
+}
+
+/** 把一条备份文本 + 媒体名组装成返回值（手动文本没有媒体） */
+function mkPicked(text: string, meta: any): PickedBackup {
+  return {
+    text: String(text || ''),
+    kind: meta && meta.kind === 'zip' ? 'zip' : 'json',
+    name: meta && meta.name ? String(meta.name) : '',
+    photos: meta && Array.isArray(meta.photos) ? meta.photos.map(String) : [],
+    err: meta && meta.err ? String(meta.err) : ''
+  }
+}
+
+let pickResolve: ((v: PickedBackup) => void) | null = null
 
 /**
- * 打开系统文件选择器，让用户自己挑那份备份。
- *
- * 为什么重装后非得点这一下：Android 11 起 App 只能读自己写进 MediaStore 的文件，
- * 卸载后文件的主人变成"无主"，新装的进程查不到、也打不开。系统没给任何
- * 免权限的口子，所以这里只能借用户这一下点击，把文件以 content:// 的方式交给我们。
+ * 打开系统文件选择器，让用户自己挑那份备份（.zip 完整包 或 .json 文字备份）。
+ * 系统选择器只给本次点击的 content:// 权限，所以从别的设备/微信存来的包也能读。
  */
-export function pickFromPhone(): Promise<string> {
+export function pickFromPhone(): Promise<PickedBackup> {
   return new Promise(resolve => {
     const b = bridge()
-    if (!b || typeof b.pickAndLoad !== 'function') { resolve(''); return }
+    if (!b || typeof b.pickAndLoad !== 'function') { resolve(mkPicked('', null)); return }
     pickResolve = resolve
-    ;(globalThis as any).__maoBackupPicked = (text: string) => {
+    ;(globalThis as any).__maoBackupPicked = (text: string, metaJson?: string | null) => {
       const fn = pickResolve
       pickResolve = null
       try { delete (globalThis as any).__maoBackupPicked } catch { /* 忽略 */ }
-      if (fn) fn(String(text || ''))
+      let meta: any = null
+      try { meta = metaJson ? JSON.parse(String(metaJson)) : null } catch { meta = null }
+      if (fn) fn(mkPicked(text, meta))
     }
     try { b.pickAndLoad() } catch {
       const fn = pickResolve
       pickResolve = null
-      if (fn) fn('')
+      if (fn) fn(mkPicked('', null))
     }
   })
 }
+
+/** 收集要打进 zip 的媒体：media/<momentId>__full.<ext> / __thumb.<ext> */
+async function collectMediaForBackup(): Promise<{ name: string; blob: Blob }[]> {
+  const out: { name: string; blob: Blob }[] = []
+  try {
+    for (const m of listMoments(true)) {
+      if (!m || !m.id) continue
+      const media = await getMomentMedia(m.id)
+      if (!media) continue
+      if (media.full && media.full.size > 0) out.push({ name: 'media/' + m.id + '__full.' + extOfBlob(media.full), blob: media.full })
+      if (media.thumb && media.thumb.size > 0) out.push({ name: 'media/' + m.id + '__thumb.' + extOfBlob(media.thumb), blob: media.thumb })
+    }
+  } catch { /* 单张失败不影响整体 */ }
+  return out
+}
+
+function blobToBase64(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    try {
+      const fr = new FileReader()
+      fr.onload = () => {
+        const s = String(fr.result || '')
+        const i = s.indexOf(',')
+        resolve(i >= 0 ? s.slice(i + 1) : '')
+      }
+      fr.onerror = () => reject(new Error('read blob failed'))
+      fr.readAsDataURL(blob)
+    } catch (e) { reject(e) }
+  })
+}
+
+const ZIP_CHUNK_B64 = 384 * 1024 // 必须是 4 的倍数，每块可独立 base64 解码
+
+/**
+ * 把完整备份（文字 + 照片/视频）打包成 zip 写到 文档/AI猫记/AI猫记备份.zip。
+ * 文字 json 由调用方先经 saveToPhone() 写好；这里只负责 zip。
+ */
+export async function saveFullZip(onProgress?: (done: number, total: number) => void): Promise<{ ok: boolean; msg: string; media: number; moments: number; needTree?: boolean }> {
+  const b = bridge()
+  if (!b || typeof b.zipBegin !== 'function' || typeof b.zipFinish !== 'function') return { ok: false, msg: 'NO_ZIP', media: 0, moments: 0 }
+  if (!treeReady()) return { ok: false, msg: 'NEED_TREE', media: 0, moments: 0, needTree: true }
+  let media = 0
+  try {
+    const files = await collectMediaForBackup()
+    const ids = new Set<string>()
+    for (const f of files) { const m = /^media\/([A-Za-z0-9_\-]+)__/.exec(f.name); if (m) ids.add(m[1]) }
+    b.zipBegin(exportText())
+    for (let i = 0; i < files.length; i++) {
+      try { onProgress?.(i, files.length) } catch { /* 忽略 */ }
+      const b64 = await blobToBase64(files[i].blob)
+      const r0 = String(b.zipEntryBegin(files[i].name) || '')
+      if (r0 !== 'ok') { try { b.zipAbort && b.zipAbort() } catch { /* 忽略 */ } ; return { ok: false, msg: r0 || '打包失败', media, moments: ids.size } }
+      for (let off = 0; off < b64.length; off += ZIP_CHUNK_B64) {
+        const chunk = b64.slice(off, off + ZIP_CHUNK_B64)
+        const last = off + ZIP_CHUNK_B64 >= b64.length
+        const r1 = String(b.zipEntryChunk(chunk, last) || '')
+        if (r1 !== 'ok') { try { b.zipAbort && b.zipAbort() } catch { /* 忽略 */ } ; return { ok: false, msg: r1 || '打包失败', media, moments: ids.size } }
+      }
+      media++
+    }
+    try { onProgress?.(files.length, files.length) } catch { /* 忽略 */ }
+    const rf = String(b.zipFinish() || '')
+    if (rf === 'NEED_TREE') return { ok: false, msg: 'NEED_TREE', media, moments: ids.size, needTree: true }
+    if (rf !== 'ok') return { ok: false, msg: rf || '写入失败', media, moments: ids.size }
+    return { ok: true, msg: 'ok', media, moments: ids.size }
+  } catch (e: any) {
+    try { b.zipAbort && b.zipAbort() } catch { /* 忽略 */ }
+    return { ok: false, msg: String((e && e.message) || e), media, moments: 0 }
+  }
+}
+
+function b64ToBytes(b64: string): Uint8Array {
+  const bin = atob(b64)
+  const n = bin.length
+  const u = new Uint8Array(n)
+  for (let i = 0; i < n; i++) u[i] = bin.charCodeAt(i)
+  return u
+}
+
+/**
+ * 把 Java 解出来的媒体写回 IndexedDB。
+ * names 来自 zip 的条目名（media/<id>__full.jpg 等）；分块向原生取 base64，再拼 Blob 入库。
+ */
+export async function hydrateMedia(names: string[]): Promise<{ files: number; ids: number }> {
+  const b = bridge()
+  if (!b || typeof b.photoChunk !== 'function' || !Array.isArray(names) || !names.length) return { files: 0, ids: 0 }
+  const CHUNK = 384 * 1024
+  const grouped: Record<string, { full?: Blob; thumb?: Blob }> = {}
+  let files = 0
+  for (const nm of names) {
+    const m = /^media\/([A-Za-z0-9_\-]+)__(full|thumb)\.([a-z0-9]{2,5})$/.exec(String(nm))
+    if (!m) continue
+    const id = m[1]
+    const which = m[2] as 'full' | 'thumb'
+    const ext = m[3]
+    const parts: string[] = []
+    let off = 0
+    for (let guard = 0; guard < 3000; guard++) {
+      const c = String(b.photoChunk(nm, off, CHUNK) || '')
+      if (!c) break
+      parts.push(c)
+      off += CHUNK
+    }
+    if (!parts.length) continue
+    try {
+      const u8 = b64ToBytes(parts.join(''))
+      const blob = new Blob([u8], { type: MIME_OF_EXT[ext] || 'application/octet-stream' })
+      if (blob.size <= 0) continue
+      grouped[id] = grouped[id] || {}
+      grouped[id][which] = blob
+      files++
+    } catch { /* 单张失败跳过 */ }
+  }
+  let ids = 0
+  for (const id of Object.keys(grouped)) {
+    const ok = await putMomentMedia(id, grouped[id].full || null, grouped[id].thumb || null)
+    if (ok) ids++
+  }
+  return { files, ids }
+}
+
+/** 恢复文字后：把 IndexedDB 里「新数据里没有的」旧媒体清掉（只留 cat_moments_v1 里还在的 id） */
+export async function pruneRestoredMedia(): Promise<number> {
+  try {
+    const ids = listMoments(true).map(m => m.id)
+    return await pruneMomentMedia(ids)
+  } catch { return 0 }
+}
+
 
 /* ==================== 自动备份 ==================== */
 
@@ -434,5 +685,18 @@ export function bootBackup(): { restored: boolean } {
   suspended = false
   if (!r.ok) return { restored: false }
   try { s.setItem('cat_restored_v1', '1') } catch { /* 忽略 */ }
+  // 完整备份 zip：原生侧已把媒体解到私有目录（load() 里做的），这里异步取回写 IndexedDB；
+  // 写完重载一次，让页面直接带上照片（重载后本地已有 cat_pets_v1，不会再进这段，不会循环）。
+  try {
+    const names = readPendingMediaNames()
+    if (names.length) {
+      void hydrateMedia(names).then(async res => {
+        try { await pruneRestoredMedia() } catch { /* 忽略 */ }
+        if (res.ids > 0) setTimeout(() => { try { (globalThis as any).location?.reload() } catch { /* 忽略 */ } }, 120)
+      }).catch(() => { /* 忽略 */ })
+    } else {
+      void pruneRestoredMedia()
+    }
+  } catch { /* 忽略 */ }
   return { restored: true }
 }

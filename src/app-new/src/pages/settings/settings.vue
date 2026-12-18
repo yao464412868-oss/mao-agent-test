@@ -424,7 +424,7 @@
         <view class="bk-note">{{ $t('settings.t102', [bkAutoText]) }}</view>
         <view class="bk-note">{{ $t('settings.t103', [bkArchiveText]) }}</view>
 
-        <view class="set-row link" @tap="doBackupNow">
+        <view class="set-row link" @tap="doBackupNow()">
           <view class="set-info">
             <text class="set-name">{{$t('settings.t55')}}</text>
             <text class="set-sub">{{ bkNative ? bkWhere : $t('settings.t104') }}</text>
@@ -580,43 +580,73 @@
       </view>
     </view>
 
-    <!-- ============ 备份弹层：导出成一段文本 / 粘一段回来 ============ -->
-    <view v-if="bkOpen" class="sheet-mask" @tap="bkOpen = false" role="dialog" aria-modal="true">
+    <!-- ============ 备份弹层：完整备份（含照片视频）/ 从文件找回 / 恢复完成 ============ -->
+    <view v-if="bkOpen" class="sheet-mask" @tap="closeBackup" role="dialog" aria-modal="true">
       <view class="sheet glass bk-sheet" :class="{ dragging: bkDrag.dragging }" :style="bkDrag.style" @tap.stop>
         <view class="drag-handle" @touchstart="bkDrag.start" @touchmove.stop="bkDrag.move" @touchend="bkDrag.end" @touchcancel="bkDrag.end"></view>
-        <text class="sheet-en">{{ $t('eyebrow.backup') }}</text>
-        <text class="sheet-title">{{$t('settings.t73')}}</text>
-        <text class="sheet-body">{{$t('settings.t74')}}</text>
-        <!-- 照片在私有目录 / IndexedDB，不在纯文本备份里。
-             不写这一句，用户照着"换手机也能带走"操作完才发现照片全裂 —— 是最伤信任的那种落差。 -->
-        <text class="sheet-note warn">{{$t('settings.backupPhotoNote')}}</text>
 
-        <!-- 存一份：三种出口并排。术语统一成"存 / 复制 / 分享"，
-             不再出现"导出/导入/备份/恢复"四套说法混着用 -->
-        <view class="bk-actions bk-actions-3">
-          <view class="sheet-btn ghost" @tap="saveBackupFile">{{ $t('settings.t154') }}</view>
-          <view class="sheet-btn ghost" @tap="copyBackup">{{ $t('settings.t111') }}</view>
-          <view class="sheet-btn ghost" @tap="shareBackup">{{ $t('settings.t156') }}</view>
+        <!-- 恢复完成：停在这里等用户点「确定并重开」，不再 0.9 秒 reload 把提示冲掉 -->
+        <view v-if="bkDone" class="bk-done">
+          <text class="bk-done-ico" aria-hidden="true">✓</text>
+          <text class="bk-done-t">{{ $t('bk2.doneTitle') }}</text>
+          <text class="bk-done-s">{{ $t('bk2.doneSummary', [String(bkDone.count)]) }}</text>
+          <text v-if="bkDone.ids > 0" class="bk-done-s">{{ $t('bk2.doneMedia', [String(bkDone.ids)]) }}</text>
+          <text v-else-if="bkDone.hadPhotos" class="bk-done-s warn">{{ $t('bk2.doneMediaFail') }}</text>
+          <text v-else class="bk-done-s">{{ $t('bk2.doneNoMedia') }}</text>
+          <text v-if="bkDoneSummary" class="bk-done-sum">{{ bkDoneSummary }}</text>
+          <view class="sheet-btn primary" @tap="finishRestore">{{ $t('bk2.doneReload') }}</view>
         </view>
 
-        <textarea
-          v-model="bkText"
-          class="bk-input"
-          :maxlength="-1"
-          :placeholder="$t('settings.t152')"
-          placeholder-style="color:rgba(33,30,26,.32)"
-        />
+        <template v-else>
+          <text class="sheet-en">{{ $t('eyebrow.backup') }}</text>
+          <text class="sheet-title">{{$t('settings.t73')}}</text>
+          <text class="sheet-body">{{$t('bk2.sheetBody')}}</text>
+          <text class="sheet-note warn">{{$t('settings.backupPhotoNote')}}</text>
 
-        <text v-if="bkTip" class="bk-tip">{{ bkTip }}</text>
+          <!-- 选了文件 / 粘了文本：先给人看的摘要（几只猫、多少条记录、是否有照片），
+               不把 80KB 原始 JSON 灌满输入框 -->
+          <view v-if="bkPreview" class="bk-prev">
+            <view class="bk-prev-head">
+              <text class="bk-prev-name">{{ bkPickedName }}</text>
+              <text class="bk-prev-at">{{ $t('bk2.backupAt', [bkPrevTime]) }}</text>
+            </view>
+            <text class="bk-prev-sum">{{ bkSummary }}</text>
+            <text v-if="bkMediaCount > 0" class="bk-prev-ok">{{ $t('bk2.withMedia', [String(bkMediaCount)]) }}</text>
+            <text v-else class="bk-prev-warn">{{ $t('bk2.noMedia') }}</text>
+          </view>
 
-        <!-- 找回：粘一段，或选一个文件 -->
-        <view class="bk-actions">
-          <view class="sheet-btn ghost" @tap="pullFromPhone">{{ $t('settings.t112') }}</view>
-          <view class="sheet-btn primary" @tap="restoreBackup">{{ $t('settings.t114') }}</view>
-        </view>
-        <view class="sheet-actions">
-          <view class="sheet-btn ghost" @tap="bkOpen = false">{{ $t('settings.t113') }}</view>
-        </view>
+          <!-- 存一份：存到手机=完整 zip（文字+照片视频）；复制/分享=文字版 -->
+          <view class="bk-actions bk-actions-3">
+            <view class="sheet-btn ghost" :class="{ dis: bkBusy }" @tap="saveBackupFile">{{ bkBusy ? $t('bk2.working') : $t('settings.t154') }}</view>
+            <view class="sheet-btn ghost" @tap="copyBackup">{{ $t('settings.t111') }}</view>
+            <view class="sheet-btn ghost" @tap="shareBackup">{{ $t('settings.t156') }}</view>
+          </view>
+
+          <!-- 手动粘贴文本折叠起来，平时不占屏 -->
+          <view class="bk-manual-row">
+            <text class="bk-manual-link" @tap="toggleBkManual" role="button">{{ bkManualOpen ? $t('bk2.hideText') : $t('bk2.pasteManual') }}</text>
+          </view>
+          <textarea
+            v-if="bkManualOpen || !bkText"
+            v-model="bkText"
+            class="bk-input"
+            :maxlength="-1"
+            :placeholder="$t('settings.t152')"
+            placeholder-style="color:rgba(33,30,26,.32)"
+            @input="onBkManualInput"
+          />
+
+          <text v-if="bkTip" class="bk-tip">{{ bkTip }}</text>
+
+          <!-- 找回：选一个文件（zip 完整包或 json 文字备份），或手动粘贴 -->
+          <view class="bk-actions">
+            <view class="sheet-btn ghost" @tap="pullFromPhone">{{ $t('settings.t112') }}</view>
+            <view class="sheet-btn primary" :class="{ dis: bkBusy }" @tap="restoreBackup">{{ bkBusy ? $t('bk2.working') : $t('settings.t114') }}</view>
+          </view>
+          <view class="sheet-actions">
+            <view class="sheet-btn ghost" @tap="closeBackup">{{ $t('settings.t113') }}</view>
+          </view>
+        </template>
       </view>
     </view>
 
@@ -883,7 +913,8 @@ import {
 import { rawGet as readStore, rawSet as writeStore } from '../../services/store'
 import { SUPPORT_EMAIL, APP_VERSION, APP_ICP } from '../../config/support'
 import {
-  backupStat, exportText, restoreFromText, saveToPhone, readFromPhone, pickFromPhone,
+  backupStat, exportText, restoreFromText, saveToPhone, pickFromPhone, previewText, readMainPackage,
+  saveFullZip, hydrateMedia, pruneRestoredMedia,
   markManualBackup, requestTree, treeReady
 } from '../../services/backup'
 
@@ -926,6 +957,14 @@ const petsDrag = useSheetDrag({ onDismiss: () => { petsOpen.value = false } })
 
 const bkText = ref('')
 const bkTip = ref('')
+/** 正在打包 / 恢复：按钮置灰防连点，同时显示进度文案 */
+const bkBusy = ref(false)
+/** 手动粘贴框默认折叠（选文件读到的文本不再灌满屏） */
+const bkManualOpen = ref(false)
+/** 当前 bkText 来自哪份文件（选的文件带媒体清单）；手动改字后清掉 */
+const bkLoaded = ref<{ name: string; kind: string; photos: string[] } | null>(null)
+/** 恢复完成结果面板 */
+const bkDone = ref<{ count: number; ids: number; hadPhotos: boolean; preview: any; name: string } | null>(null)
 const bkCount = ref(0)
 const bkAt = ref(0)
 const bkManualAt = ref(0)
@@ -979,42 +1018,156 @@ const bkArchiveText = computed(() => {
   return `${d.getMonth() + 1}月${d.getDate()}日`
 })
 
-async function doBackupNow(): Promise<void> {
-  let r = saveToPhone()
-  // 第一次用、或重装后授权被收回：先让用户选一次备份位置，再写
-  if (!r.ok && r.needTree) {
-    const ok = await requestTree()
-    if (!ok) { showToast(say('toast.t127')); return }
-    r = saveToPhone()
+/** 备份预览：选文件 / 粘文本后显示的摘要（null = 不是合法备份文本） */
+const bkPreview = computed(() => previewText(bkText.value))
+const bkPickedName = computed(() => (bkLoaded.value && bkLoaded.value.name) || t('bk2.pastedName'))
+const bkMediaCount = computed(() => {
+  const set = new Set<string>()
+  const ph = bkLoaded.value && bkLoaded.value.photos
+  if (ph) for (const n of ph) { const m = /^media\/([A-Za-z0-9_\-]+)__/.exec(String(n)); if (m) set.add(m[1]) }
+  return set.size
+})
+const bkPrevTime = computed(() => {
+  const pv = bkPreview.value
+  return pv && pv.at ? fmtBkTime(pv.at) : ''
+})
+function fmtBkTime(ts: number): string {
+  const d = new Date(ts)
+  const p = (n: number) => (n < 10 ? '0' + n : String(n))
+  return `${d.getMonth() + 1}月${d.getDate()}日 ${p(d.getHours())}:${p(d.getMinutes())}`
+}
+function fmtHm(d: Date): string {
+  const p = (n: number) => (n < 10 ? '0' + n : String(n))
+  return `${p(d.getHours())}:${p(d.getMinutes())}`
+}
+function summaryLine(p: any): string {
+  if (!p) return ''
+  return t('bk2.summary', [
+    String(p.pets.length), p.pets.join('、') || '—',
+    String(p.health), String(p.reminders), String(p.rx), String(p.expenses),
+    String(p.memories), String(p.moments), String(p.chat)
+  ])
+}
+const bkSummary = computed(() => summaryLine(bkPreview.value))
+const bkDoneSummary = computed(() => {
+  const d = bkDone.value
+  return d && d.preview ? summaryLine(d.preview) : ''
+})
+/** 本机是不是全新空数据（刚装/刚清空）：用来避免一授权就把文档里的旧备份覆盖成空壳 */
+function freshLocal(): boolean {
+  const p = previewText(exportText())
+  if (!p) return false
+  return p.pets.length <= 1 && p.health === 0 && p.reminders === 0 && p.rx === 0 && p.expenses === 0 && p.moments === 0 && p.chat <= 4
+}
+function richBackup(p: any): boolean {
+  return !!p && (p.pets.length > 1 || (p.health + p.reminders + p.rx + p.expenses + p.moments) >= 3)
+}
+
+function setPickedBackup(text: string, kind: string, name: string, photos: string[]): void {
+  bkText.value = text || ''
+  bkLoaded.value = { name: name || '', kind, photos: photos || [] }
+  bkManualOpen.value = false
+  bkDone.value = null
+}
+
+function toggleBkManual(): void {
+  bkManualOpen.value = !bkManualOpen.value
+}
+function onBkManualInput(): void {
+  bkDone.value = null
+  // 手动改过字就当作纯文本备份：不能再拿之前选的文件里的照片来还原
+  if (bkLoaded.value) bkLoaded.value = null
+}
+
+async function doBackupNow(fromSheet = false): Promise<void> {
+  if (bkBusy.value) return
+  if (!fromSheet) { bkTip.value = ''; bkDone.value = null; bkOpen.value = true; refreshBackup() }
+  bkBusy.value = true
+  try {
+    let r = saveToPhone()
+    // 第一次用、或重装后授权被收回：先让用户选一次备份位置，再写
+    if (!r.ok && r.needTree) {
+      const ok = await requestTree()
+      if (!ok) { showToast(say('toast.t127')); bkTip.value = t('bk2.cancelled'); return }
+      // 刚授权的目录里如果已有一份旧备份，而本机还是全新空数据：
+      // 直接写会把旧备份覆盖成一只默认猫 —— 先问要不要找回（重装后最容易踩的顺序坑）
+      try {
+        const old = readMainPackage()
+        if (old && old.text && freshLocal()) {
+          const op = previewText(old.text)
+          if (richBackup(op) && op) {
+            const take = await dlg.value?.ask({
+              en: t('eyebrow.fromBackup'),
+              title: t('bk2.foundTitle'),
+              content: t('bk2.foundBody', [summaryLine(op), fmtBkTime(op.at)]),
+              confirmText: t('bk2.foundTake'),
+              cancelText: t('bk2.foundOverwrite')
+            })
+            if (take) {
+              bkBusy.value = false
+              setPickedBackup(old.text, old.kind, old.name, old.photos || [])
+              await doRestore(old.text, old.photos || [])
+              return
+            }
+          }
+        }
+      } catch { /* 检查失败就按正常备份继续 */ }
+      r = saveToPhone()
+    }
+    if (!r.ok) {
+      bkTip.value = r.msg
+      bkOpen.value = true
+      showToast(r.msg)
+      return
+    }
+    // 文字 json（自动备份同款）已写好；接着把照片/视频 + 文字打成完整备份 zip
+    bkTip.value = t('bk2.packing')
+    const zr = await saveFullZip((done, total) => {
+      if (total > 0 && done < total) bkTip.value = t('bk2.packingN', [String(done + 1), String(total)])
+    })
+    refreshBackup()
+    if (zr.ok) {
+      bkTip.value = t('bk2.savedOk', [fmtHm(new Date()), String(bkCount.value), String(zr.moments)])
+      showToast(say('toast.t114', [bkCount.value]))
+    } else if (zr.msg === 'NO_ZIP') {
+      bkTip.value = t('bk2.savedTextOnly', [String(bkCount.value)])
+      showToast(say('toast.t114', [bkCount.value]))
+    } else {
+      bkTip.value = t('bk2.zipFail', [zr.msg || ''])
+      showToast(say('toast.t114', [bkCount.value]))
+    }
+  } finally {
+    bkBusy.value = false
   }
-  if (!r.ok) {
-    bkTip.value = r.msg
-    bkOpen.value = true
-    showToast(r.msg)
-    return
-  }
-  refreshBackup()
-  showToast(say('toast.t114', [bkCount.value]))
 }
 
 function openBackup(): void {
   bkTip.value = ''
+  bkDone.value = null
+  bkManualOpen.value = false
+  bkLoaded.value = null
+  bkText.value = ''
   refreshBackup()
   bkOpen.value = true
+}
+function closeBackup(): void {
+  if (bkBusy.value) return
+  bkOpen.value = false
 }
 
 /** 弹层里的「存到手机」：和设置页那个按钮同一个动作，只是不关弹层 */
 async function saveBackupFile(): Promise<void> {
   bkTip.value = ''
-  await doBackupNow()
+  bkDone.value = null
+  await doBackupNow(true)
 }
 
 /**
- * 分享备份文本。
+ * 分享备份文本（文字版，不含照片视频）。
  *
  * 走 text/plain：微信、QQ、备忘录、邮件都接得住。
- * 不发 .json 文件是因为这套壳没有 FileProvider（无 gradle 依赖），
- * SAF 的 content:// 交给微信不一定认；文本虽然长，但一定送得到。
+ * 不发 .zip 文件是因为这套壳没有 FileProvider（无 gradle 依赖）；
+ * 要带照片视频请用「存到手机」再传那份 zip 文件。
  */
 function shareBackup(): void {
   const text = exportText()
@@ -1030,7 +1183,10 @@ function shareBackup(): void {
 }
 
 async function copyBackup(): Promise<void> {
+  bkDone.value = null
+  bkLoaded.value = null
   bkText.value = exportText()
+  bkManualOpen.value = false
   const ok = await copyText(bkText.value)
   if (ok) {
     // 复制出去=用户手上真有一份了，七天提醒的计时从这里重新开始
@@ -1043,36 +1199,73 @@ async function copyBackup(): Promise<void> {
 }
 
 async function pullFromPhone(): Promise<void> {
+  if (bkBusy.value) return
   // 这个按钮的语义就是"去文件里挑一份"，所以先开选择器：
   // 直接读 MediaStore 只会读到当前这次安装自己写的那份（重装后往往还是空的），
   // 真正要找回的是上一次安装留下的、只有用户点得开的那份。
   bkTip.value = t('engineFix.bkOpening')
-  let raw = await pickFromPhone()
-  if (!raw) raw = readFromPhone()
-  if (!raw) {
-    bkTip.value = t('engineFix.bkNotFound')
+  bkDone.value = null
+  const pk = await pickFromPhone()
+  if (pk && pk.err) { bkTip.value = t('bk2.zipBad'); return }
+  if (pk && pk.text) {
+    setPickedBackup(pk.text, pk.kind, pk.name || t('bk2.pastedName'), pk.photos || [])
+    bkTip.value = t('bk2.loaded', [bkPickedName.value, String((bkPreview.value && bkPreview.value.keys) || 0)])
     return
   }
-  bkText.value = raw
-  bkTip.value = t('engineFix.bkReadChars', [raw.length])
+  // 取消选择 / 空文件：如果能读到文档里的主备份就带回摘要，读不到就直说没找到
+  const pkg = readMainPackage()
+  if (pkg && pkg.text) {
+    setPickedBackup(pkg.text, pkg.kind, pkg.name || t('l10nFix.bkWhereReady'), pkg.photos || [])
+    bkTip.value = t('bk2.loaded', [bkPickedName.value, String((bkPreview.value && bkPreview.value.keys) || 0)])
+    return
+  }
+  bkTip.value = t('engineFix.bkNotFound')
 }
 
 async function restoreBackup(): Promise<void> {
+  if (bkBusy.value) return
   const text = String(bkText.value || '').trim()
   if (!text) { bkTip.value = t('engineFix.bkPasteFirst'); return }
+  const pv = bkPreview.value
+  if (!pv) { bkTip.value = t('backup.b01'); return }
   const ok = await dlg.value?.ask({
     en: t('eyebrow.fromBackup'),
-    title: t('engineFix.bkRestoreTitle'),
-    content: t('engineFix.bkRestoreBody'),
+    title: t('bk2.confirmTitle'),
+    content: t('bk2.confirmBody', [summaryLine(pv)]),
     confirmText: t('engineFix.bkRestoreOk'),
     cancelText: t('common.cancel')
   })
   if (!ok) return
-  const r = restoreFromText(text)
-  if (!r.ok) { bkTip.value = r.msg; return }
-  saveToPhone(true)
-  bkTip.value = t('toast.t108', [String(r.count)])
-  setTimeout(() => { try { (globalThis as any).location?.reload() } catch { /* 忽略 */ } }, 900)
+  await doRestore(text, (bkLoaded.value && bkLoaded.value.photos) || [])
+}
+
+/** 真正执行恢复：文字写回 → 清旧媒体 → 还原 zip 里的照片视频 → 显示完成面板等用户点重开 */
+async function doRestore(text: string, photos: string[]): Promise<void> {
+  if (bkBusy.value) return
+  bkBusy.value = true
+  bkDone.value = null
+  bkTip.value = t('bk2.restoring')
+  try {
+    const pv = previewText(text)
+    const r = restoreFromText(text)
+    if (!r.ok) { bkTip.value = r.msg; return }
+    let ids = 0
+    try { await pruneRestoredMedia() } catch { /* 忽略 */ }
+    if (photos && photos.length) {
+      try { const res = await hydrateMedia(photos); ids = res.ids } catch { /* 单张失败不影响文字恢复 */ }
+    }
+    try { saveToPhone(true) } catch { /* 忽略 */ }
+    bkDone.value = { count: r.count, ids, hadPhotos: !!(photos && photos.length), preview: pv, name: (bkLoaded.value && bkLoaded.value.name) || '' }
+    bkTip.value = ''
+    refreshBackup()
+  } finally {
+    bkBusy.value = false
+  }
+}
+
+/** 完成面板：用户点「确定并重开」再重载（页面本身是旧数据渲染的，必须重开才对得上） */
+function finishRestore(): void {
+  try { (globalThis as any).location?.reload() } catch { /* 忽略 */ }
 }
 
 /* ===== 群成员：多猫共用一个聊天室，每只猫有自己的名字和性格 ===== */
@@ -1718,7 +1911,8 @@ function openLeave() { leaveOpen.value = true }
 /** 留一份备份：立刻写一份到授权目录（没授权会先弹选择器） */
 async function leaveKeepBackup() {
   leaveOpen.value = false
-  await doBackupNow()
+  // 卸载前留一份：静默写，不弹备份弹层
+  await doBackupNow(true)
 }
 
 /** 彻底清除：二次确认后走 clearLocalData —— 它已经包含"删文档目录备份"这一步 */
@@ -2974,8 +3168,28 @@ onShow(() => {
 .bk-actions .sheet-btn { flex: 1; }
 .bk-actions .sheet-btn + .sheet-btn { margin-left: 0; }
 /* 三个按钮一行：间距收紧一点，中文两字也不至于挤成竖排 */
-.bk-actions-3 { gap: 12rpx; }
+ .bk-actions-3 { gap: 12rpx; }
 .bk-actions-3 .sheet-btn { padding-left: 8rpx; padding-right: 8rpx; font-size: var(--fs-caption); }
+/* 已选备份摘要卡 */
+.bk-prev { margin: 14rpx 0 0; padding: 16rpx 20rpx; border-radius: 16rpx; background: rgba(169, 80, 47, .06); border: 2rpx solid rgba(169, 80, 47, .18); display: flex; flex-direction: column; }
+.bk-prev-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12rpx; }
+.bk-prev-name { font: 600 var(--fs-caption)/1.4 var(--sans); color: var(--ink); word-break: break-all; }
+.bk-prev-at { flex: none; font: 400 max(21rpx, 11px)/1.4 var(--sans); color: var(--muted); }
+.bk-prev-sum { margin-top: 6rpx; font: 400 max(22rpx, 11.5px)/1.6 var(--sans); color: var(--ink); }
+.bk-prev-ok { margin-top: 6rpx; font: 500 max(22rpx, 11.5px)/1.5 var(--sans); color: var(--rust-deep); }
+.bk-prev-warn { margin-top: 6rpx; font: 400 max(22rpx, 11.5px)/1.5 var(--sans); color: var(--muted); }
+.bk-manual-row { margin-top: 14rpx; display: flex; justify-content: flex-end; }
+.bk-manual-link { font: 500 max(22rpx, 12px)/1.4 var(--sans); color: var(--rust-deep); text-decoration: underline; text-underline-offset: 3px; padding: 8rpx 4rpx; }
+.bk-manual-link:active { opacity: .7; }
+.bk-actions .sheet-btn.dis { opacity: .55; }
+/* 恢复完成面板 */
+.bk-done { padding: 26rpx 8rpx 8rpx; display: flex; flex-direction: column; align-items: center; }
+.bk-done-ico { width: 84rpx; height: 84rpx; line-height: 84rpx; text-align: center; border-radius: 50%; background: var(--rust); color: var(--paper); font-size: 44rpx; font-weight: 700; }
+.bk-done-t { margin-top: 18rpx; font: 600 var(--fs-title)/1.3 var(--serif); color: var(--ink); }
+.bk-done-s { margin-top: 10rpx; text-align: center; font: 400 var(--fs-caption)/1.6 var(--sans); color: var(--muted); }
+.bk-done-s.warn { color: var(--rust-deep); }
+.bk-done-sum { margin: 18rpx 0 8rpx; text-align: center; font: 400 max(22rpx, 11.5px)/1.6 var(--sans); color: var(--faint); }
+.bk-done .sheet-btn { margin-top: 18rpx; width: 100%; }
 
 @keyframes sheet-in {
   from { opacity: 0; transform: translateY(32rpx) scale(.97); }

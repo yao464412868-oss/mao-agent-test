@@ -841,3 +841,71 @@ export function momentDate(ts: number): string {
   if (d.toDateString() === yest.toDateString()) return '昨天 ' + hh + ':' + mi
   return mm + '/' + dd + ' ' + hh + ':' + mi
 }
+
+
+/* ============ 备份用：原始媒体 Blob 的读写（IndexedDB） ============
+ * 备份/恢复不走页面 URL，直接操作 files 表里的 {id, full, thumb} 原始 Blob。
+ * 只有 IndexedDB 存的（isH5 恒真的壳都算）才能打包；原生文件路径版返回 null 跳过。
+ */
+export async function getMomentMedia(id: string): Promise<{ full?: Blob; thumb?: Blob } | null> {
+  if (!isH5()) return null
+  try {
+    const rec = await idbGet(id)
+    if (!rec) return null
+    return { full: rec.full, thumb: rec.thumb }
+  } catch { return null }
+}
+
+/** 恢复时把备份里的媒体写回 IndexedDB（已存在的 full/thumb 做兜底保留） */
+export async function putMomentMedia(id: string, full?: Blob | null, thumb?: Blob | null): Promise<boolean> {
+  if (!isH5()) return false
+  try {
+    const old = await idbGet(id)
+    const f = full || (old && old.full)
+    if (!f || f.size <= 0) return false
+    const t = thumb || (old && old.thumb) || undefined
+    await idbPut({ id, full: f, thumb: t })
+    return true
+  } catch { return false }
+}
+
+/** 恢复后清掉备份里没有的旧媒体（上一台设备/上一次数据的照片不残留） */
+export async function pruneMomentMedia(keepIds: string[]): Promise<number> {
+  if (!isH5()) return 0
+  try {
+    const keep = new Set(keepIds)
+    const db = await idb()
+    const ids: string[] = await new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE, 'readonly')
+      const st = tx.objectStore(STORE)
+      const req: any = st.openCursor ? st.openCursor() : st.getAllKeys()
+      const out: string[] = []
+      if (st.openCursor) {
+        req.onsuccess = () => {
+          const cur = req.result
+          if (!cur) { resolve(out); return }
+          out.push(String(cur.key))
+          cur.continue()
+        }
+      } else {
+        req.onsuccess = () => { const ks = req.result || []; for (const k of ks) out.push(String(k)); resolve(out) }
+      }
+      req.onerror = () => reject(req.error)
+    })
+    let removed = 0
+    await new Promise<void>((resolve) => {
+      const tx = db.transaction(STORE, 'readwrite')
+      const st = tx.objectStore(STORE)
+      for (const id of ids) {
+        if (keep.has(id)) continue
+        st.delete(id)
+        removed++
+      }
+      tx.oncomplete = () => resolve()
+      tx.onerror = () => resolve()
+      tx.onabort = () => resolve()
+    })
+    db.close()
+    return removed
+  } catch { return 0 }
+}
