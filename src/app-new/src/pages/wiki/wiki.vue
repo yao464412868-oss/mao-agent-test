@@ -552,10 +552,10 @@ const _unused: Kind[] = []
   font: 400 var(--fs-body)/1.3 var(--sans);
   color: var(--ink);
 }
-.s-ph {
+.s-ph{
   color: rgba(33, 30, 26, .55);
   /* 200% 字号下长占位文案右侧被切半个字 → 单行省略号收尾 */
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  white-space: normal; overflow-wrap: anywhere;  
 }
 .s-clear {
   width: 88rpx;

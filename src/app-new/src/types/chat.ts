@@ -27,4 +27,5 @@ export type Msg = {
   fromCard?: boolean       // 医嘱卡片引用：气泡标注来源
   pending?: boolean        // 应声阶段：先出一句短的，模型回来替换掉
   degraded?: boolean       // 模型失败后由规则台词兜底的降级气泡（要可见标识）
+  justUpdated?: boolean    // 应声气泡刚被真话替换：给一个淡入过渡，别硬切
 }

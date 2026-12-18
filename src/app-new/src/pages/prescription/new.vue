@@ -1272,10 +1272,10 @@ onLoad(async (q: any) => {
 .card-fold { display: flex; align-items: center; gap: 12rpx; min-height: 46.5px; margin: -6rpx 0; }
 .card-fold:active { opacity: .7; }
 .cf-l { flex: 1; min-width: 0; }
-.cf-s {
+.cf-s{
   display: block; margin-top: 4rpx;
   font: 400 max(22rpx, 11px)/1.4 var(--sans); color: var(--muted);
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    white-space: normal; overflow-wrap: anywhere;
 }
 .cf-s.empty { color: var(--faint); }
 .cf-caret { flex: none; margin-left: 4rpx; }

@@ -515,9 +515,11 @@
 
         <view v-if="editingId" class="del-line" @tap="deleteEditing">{{ $t('gallery.t31') }}</view>
         </view><!-- /.sheet-scroll -->
+        <!-- 禁用时说出为什么不可点，不只靠变淡 -->
+        <text v-if="!canSave" class="sheet-off-hint" role="status">{{ $t('gallery.needTitle') }}</text>
         <view class="sheet-actions">
           <view class="sheet-btn ghost" @tap="closeRemForm">{{ $t('common.cancel') }}</view>
-          <view class="sheet-btn primary" :class="{ off: !canSave }" @tap="saveReminder">{{ editingId ? $t('galleryIn.t12') : $t('galleryIn.t13') }}</view>
+          <view class="sheet-btn primary" :class="{ off: !canSave }" :aria-disabled="!canSave" @tap="saveReminder">{{ editingId ? $t('galleryIn.t12') : $t('galleryIn.t13') }}</view>
         </view>
       </view>
     </view>
@@ -580,6 +582,7 @@
 <script setup lang="ts">
 import { useToast } from '../../composables/useToast'
 import { useSheetDrag } from '../../composables/useSheetDrag'
+import { useUndo } from '../../composables/useUndo'
 import { syncNative, formatAt, nextRepeatAt } from '../../services/reminder-scheduler'
 import WheelPicker from '../../components/wheel-picker/wheel-picker.vue'
 import AppDialog from '../../components/app-dialog/app-dialog.vue'
@@ -947,8 +950,8 @@ const rxTodayText = computed(() => {
 const rxDue = computed(() => !!(rxState.value && rxState.value.overdue))
 
 /** 刚打完卡的那 5 秒：底部一条撤销，避免手抖变成一份假的服药记录 */
-const givenUndo = ref<{ rxId: string; at?: number } | null>(null)
-let givenUndoTimer: ReturnType<typeof setTimeout> | null = null
+/* 打卡撤销条：统一走 useUndo（8 秒、同一种状态机） */
+const { item: givenUndo, offer: offerGivenUndo, take: takeGivenUndo } = useUndo<{ rxId: string; at?: number }>()
 
 /** 列表行上的同款判断：不点进去也能看到今天喂了几次、疗程第几天 */
 function rxLineOf(p: Prescription) {
@@ -976,10 +979,7 @@ function commitGiven(p: Prescription, at?: number) {
   }
   refreshRx()
   // 带上时刻：补记的那条在数组里不是末尾，撤销要按值撤
-  givenUndo.value = { rxId: next.id, at }
-  if (givenUndoTimer) clearTimeout(givenUndoTimer)
-  /* 5 秒太短：在抽屉里点完还要反应一下「我点错了」，常常来不及。放到 8 秒。 */
-  givenUndoTimer = setTimeout(() => { givenUndo.value = null }, 8000)
+  offerGivenUndo({ rxId: next.id, at })
   // 没有"会提醒的条目"就别承诺提醒：只存原文的卡根本不会响，
   // 这时说"下次到点还会提醒"是假话（用户要是等到点没响，信任就没了）
   const willRemind = (p.items || []).some(i => i.confirmed && (i.kind === 'medicine' || i.kind === 'recheck'))
@@ -990,10 +990,8 @@ function commitGiven(p: Prescription, at?: number) {
 
 /** 撤销刚才那一次打卡：只撤最近一条，用户点的就是"刚刚那次" */
 function undoGiven() {
-  const u = givenUndo.value
+  const u = takeGivenUndo()
   if (!u) return
-  if (givenUndoTimer) { clearTimeout(givenUndoTimer); givenUndoTimer = null }
-  givenUndo.value = null
   const next = unmarkGiven(u.rxId, u.at)
   if (!next) return
   if (curRx.value && curRx.value.id === next.id) {
@@ -1010,7 +1008,6 @@ function markGivenRow(p: Prescription) {
 onUnmounted(() => {
   const vv: any = (typeof window !== 'undefined') ? (window as any).visualViewport : null
   if (vv) { vv.removeEventListener('resize', syncRemKb); vv.removeEventListener('scroll', syncRemKb) }
-  if (givenUndoTimer) { clearTimeout(givenUndoTimer); givenUndoTimer = null }
 })
 
 const rxHist = computed(() => {
@@ -1699,9 +1696,7 @@ function doneReminder(r: Reminder) {
               curRx.value = { ...nextRx, givenLog: (nextRx.givenLog || []).slice() }
             }
             refreshRx()
-            givenUndo.value = { rxId: nextRx.id, at }
-            if (givenUndoTimer) clearTimeout(givenUndoTimer)
-            givenUndoTimer = setTimeout(() => { givenUndo.value = null }, 8000)
+            offerGivenUndo({ rxId: nextRx.id, at })
           }
         }
       }
@@ -2060,10 +2055,10 @@ onShow(() => {
 .hc-title { flex: none; font: 600 max(26rpx, 11px)/1.2 var(--serif); color: #35706a; }
 /* 条数承担「时间窗」：标题已经叫「观察摘要」，别在这里再写一遍"近 3 天"。
    flex:1 + min-width:0 让它先被压缩而不是把右边药丸挤出去 */
-.hc-count {
+.hc-count{
   flex: 1; min-width: 0;
   font: 400 max(20rpx, 11px)/1 var(--mono); color: var(--faint);
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    white-space: normal; overflow-wrap: anywhere;
 }
 .hc-body { display: block; }
 .hc-go { flex: none; font: 400 var(--caret-size)/1 var(--sans); color: var(--caret); }
@@ -2645,12 +2640,12 @@ onShow(() => {
 .thumb-play { font-size: var(--fs-sub); color: var(--paper); }
 .video-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8rpx; }
 .video-date { font: 600 var(--fs-micro)/1 var(--mono); letter-spacing: 2rpx; color: var(--rust); }
-.video-quote {
+.video-quote{
   font: 500 var(--fs-caption)/1.4 var(--serif);
   color: var(--ink);
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  
+  white-space: normal; overflow-wrap: anywhere;
+  
 }
 .video-dur {
   flex: none;
@@ -2889,6 +2884,7 @@ onShow(() => {
 .sheet-btn.ghost { color: var(--muted); background: rgba(255, 255, 255, .6); border: 2rpx solid var(--line); }
 .sheet-btn.primary { color: var(--paper); background: var(--rust); }
 .sheet-btn.primary.off { opacity: .4; }
+.sheet-off-hint { display: block; flex: 0 0 auto; text-align: center; padding: 6rpx 24rpx 0; font: 500 max(22rpx, 11px)/1.4 var(--sans); color: var(--muted); }
 .sheet-btn:active { transform: scale(.97); }
 .del-line {
   margin-top: 22rpx; padding: 0 6rpx; min-height: 44px; display: flex; align-items: center; justify-content: flex-end;
@@ -2928,7 +2924,7 @@ onShow(() => {
 }
 .fld-pick .fld-k { margin-bottom: 0; }
 .fld-vrow { display: flex; align-items: baseline; justify-content: space-between; gap: 8rpx; }
-.fld-v { font: 600 var(--fs-body)/1.2 var(--serif); color: var(--rust); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fld-v{ font: 600 var(--fs-body)/1.2 var(--serif); color: var(--rust); white-space: normal; overflow-wrap: anywhere;   }
 .fld-caret { flex: none; margin-left: 4rpx; }
 .pill-row { display: flex; flex-wrap: wrap; gap: 10rpx; }
 .fld-pill {

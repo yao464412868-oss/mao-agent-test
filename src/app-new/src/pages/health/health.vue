@@ -3503,13 +3503,29 @@ function profileBriefOf(): string {
   return [p.breed, v.text].filter(Boolean).join( ' · ')
 }
 
+/** 网页版降级：没有原生 PDF 桥时，生成摘要图并在新窗口唤起浏览器打印（可选「另存为 PDF」） */
+async function webExportPdfFallback() {
+  try {
+    uni.showToast({ title: say('health.pdfWebPrinting'), icon: 'none' })
+    const dataURL = renderHealthReport(await buildReportInput())
+    if (!dataURL) { uni.showToast({ title: say(pdfUnsupportedTip), icon: 'none', duration: 2600 }); return }
+    const w: any = (typeof window !== 'undefined') ? window.open('', '_blank') : null
+    if (!w || !w.document) { uni.showToast({ title: say(pdfUnsupportedTip), icon: 'none', duration: 2600 }); return }
+    w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>' + t('health.report') + '</title><style>@page{size:A4;margin:12mm}body{margin:0;text-align:center;background:#f3eee4}img{width:100%;max-width:760px}</style></head><body><img src="' + dataURL + '"></body></html>')
+    w.document.close()
+    setTimeout(() => { try { w.focus(); w.print() } catch { /* 用户可手动打印 */ } }, 400)
+  } catch {
+    uni.showToast({ title: say(pdfUnsupportedTip), icon: 'none', duration: 2600 })
+  }
+}
+
 async function exportPdf() {
   if (!events.value.length || pdfBusy.value) {
     if (!events.value.length) uni.showToast({ title: say('health.noData'), icon: 'none' })
     return
   }
   if (pdfUnsupported) {
-    uni.showToast({ title: say(pdfUnsupportedTip), icon: 'none', duration: 2600 })
+    void webExportPdfFallback()
     return
   }
   pdfBusy.value = true
@@ -3588,9 +3604,9 @@ function exportShare() {
     uni.showToast({ title: say('health.noData'), icon: 'none' })
     return
   }
-  // 网页版没有本地 PDF 桥：直接说清楚，别让面板点完静默消失
+  // 网页版没有本地 PDF 桥：降级为「摘要图 + 浏览器打印/另存为 PDF」
   if (pdfUnsupported) {
-    uni.showToast({ title: say(pdfUnsupportedTip), icon: 'none', duration: 2600 })
+    void webExportPdfFallback()
     return
   }
   shareSheet.value = true
@@ -3605,7 +3621,7 @@ function pickShare(share: boolean) {
 async function runExport(share: boolean) {
   if (pdfBusy.value) return
   if (pdfUnsupported) {
-    uni.showToast({ title: say(pdfUnsupportedTip), icon: 'none', duration: 2600 })
+    void webExportPdfFallback()
     return
   }
   pdfBusy.value = true
@@ -3787,7 +3803,7 @@ function openDanger(d: DangerSignal) {
    用户点猫名右边的空白（视觉上仍属头部）会没反应。 */
 .hd-name-row { display: flex; align-items: center; gap: 10rpx; min-height: 46.5px; }
 .hd-name-row.multi:active { opacity: .65; }
-.hd-name { font: 500 48rpx/1.2 var(--serif); color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hd-name{ font: 500 48rpx/1.2 var(--serif); color: var(--ink); white-space: normal; overflow-wrap: anywhere;   }
 .hd-caret { flex: none; margin-left: 4rpx; }
 .hd-sub { display: block; margin-top: 6rpx; font: 400 max(22rpx, 11px)/1.4 var(--sans); color: var(--faint); }
 /* 看医生摘要：原来热区只有 33rpx(≈18dp)，伪元素扩完也才 33dp。
@@ -4168,9 +4184,9 @@ function openDanger(d: DangerSignal) {
   flex: none; font: 500 max(23rpx, 11px)/1.3 var(--sans); color: var(--ink);
   font-variant-numeric: tabular-nums;
 }
-.lab-hvals {
+.lab-hvals{
   flex: 1; min-width: 0; font: 400 max(22rpx, 11px)/1.4 var(--sans); color: var(--muted);
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  white-space: normal; overflow-wrap: anywhere;  
 }
 .lab-hgo { flex: none; font: 400 var(--caret-size)/1 var(--sans); color: var(--caret); }
 
@@ -4337,7 +4353,7 @@ function openDanger(d: DangerSignal) {
 .rc-l { display: flex; flex-direction: column; gap: 4rpx; min-width: 0; }
 .rc-num { font: 600 max(28rpx, 12px)/1.2 var(--serif); color: var(--ink); }
 .recheck.soon .rc-num { color: var(--rust-deep); }
-.rc-sub { font: 400 max(22rpx, 11px)/1.3 var(--sans); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rc-sub{ font: 400 max(22rpx, 11px)/1.3 var(--sans); color: var(--muted);   white-space: normal; overflow-wrap: anywhere; }
 .rc-r { display: flex; flex-direction: column; align-items: flex-end; gap: 6rpx; flex: none; }
 .rc-date { font: 500 max(22rpx, 11px)/1 var(--mono); color: var(--faint); }
 .rc-call {
@@ -4493,9 +4509,9 @@ function openDanger(d: DangerSignal) {
   background: rgba(126,200,184,.10); border: 2rpx solid rgba(126,200,184,.30);
 }
 .med-rx-l { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8rpx; }
-.med-rx-name {
+.med-rx-name{
   font: 600 max(24rpx, 11px)/1.3 var(--sans); color: var(--ink);
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    white-space: normal; overflow-wrap: anywhere;
 }
 .med-rx-slots { display: flex; align-items: center; gap: 14rpx; }
 .med-rx-slot { display: flex; align-items: baseline; gap: 5rpx; }
@@ -4585,8 +4601,8 @@ function openDanger(d: DangerSignal) {
   background: rgba(126,200,184,.10); border: 2rpx solid rgba(126,200,184,.28);
 }
 .day-brief-k { font: 500 max(20rpx, 11px)/1 var(--mono); color: #35706a; flex: none; letter-spacing: 1rpx; }
-.day-brief-v { flex: 1; min-width: 0; font: 400 max(24rpx, 11px)/1.3 var(--sans); color: var(--ink);
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.day-brief-v{ flex: 1; min-width: 0; font: 400 max(24rpx, 11px)/1.3 var(--sans); color: var(--ink);
+    white-space: normal; overflow-wrap: anywhere; }
 .day-brief-go { font: 400 var(--caret-size)/1 var(--sans); color: var(--caret); flex: none; }
 
 /* 折叠组：一行标题 + 展开内容。
@@ -4604,9 +4620,9 @@ function openDanger(d: DangerSignal) {
 .sub-fold:active { background: rgba(169, 80, 47, .05); }
 .sub-l { flex: 1; display: flex; flex-direction: column; gap: 4rpx; min-width: 0; }
 .sub-t { font: 500 max(26rpx, 13px)/1.2 var(--serif); color: var(--ink); }
-.sub-s {
+.sub-s{
   font: 400 max(22rpx, 11px)/1.3 var(--sans); color: var(--faint);
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  white-space: normal; overflow-wrap: anywhere;  
 }
 .sub-go { flex: none; margin-left: 4rpx; }
 .sub-fold.open .sub-go::before { border-color: var(--rust-deep); }
@@ -4778,9 +4794,9 @@ function openDanger(d: DangerSignal) {
 .pet-row:active { background: rgba(169, 80, 47, .06); }
 .pet-row.on { background: rgba(169, 80, 47, .08); }
 .pet-row-l { flex: 1; min-width: 0; }
-.pet-n {
+.pet-n{
   display: block; font: 500 max(30rpx, 13px)/1.3 var(--serif); color: var(--ink);
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  white-space: normal; overflow-wrap: anywhere;  
 }
 .pet-s { display: block; margin-top: 2rpx; font: 400 max(21rpx, 11px)/1.3 var(--sans); color: var(--faint); }
 .pet-ck { flex: none; font: 600 max(26rpx, 12px)/1 var(--sans); color: var(--rust); }

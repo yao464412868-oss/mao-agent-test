@@ -116,7 +116,7 @@
             </view>
             <view
               class="bubble cat"
-              :class="[bubbleClasses(m), { 'is-pressing': pressingId === m.id }]"
+              :class="[bubbleClasses(m), { 'is-pressing': pressingId === m.id, 'just-updated': m.justUpdated }]"
               @tap="onBubbleTap(m)"
               @touchstart="onBubbleTouchStart(m, $event)"
               @touchmove="onBubbleTouchMove($event)"
@@ -1833,6 +1833,19 @@ function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
   })
 }
 
+/* 隐私模式（localStorage 被禁）：所有存储写入都会静默失败，用户以为聊过就有记录 —— 明说一次 */
+let privacyWarned = false
+function warnIfStorageBlocked() {
+  if (privacyWarned) return
+  try {
+    localStorage.setItem('__cat_priv_test', '1')
+    localStorage.removeItem('__cat_priv_test')
+  } catch {
+    privacyWarned = true
+    showToast(say('chat.privacyNoSave'))
+  }
+}
+
 /* ---- 消息生成：全部 append 到同一条连续聊天流 ---- */
 function respond(userText: string) {
   const id = ++seq
@@ -1842,17 +1855,15 @@ function respond(userText: string) {
   // 情绪要在待办识别之前算好：detectTodo 要靠它跳过"倾诉被当待办"的误判
   turnOwnerMood = detectOwnerMood(userText)
   markMsgAt()   // 主动层靠它判断"多久没说话了"
-  rxGuideLine = ''
-  detectTodo(userText)
-  triggerReply(userText)
+  const turn = detectTodo(userText)
+  triggerReply(userText, turn)
 }
 
 /* ============ P0：待办识别 → 本地调度 → 到点主动气泡 ============ */
 
-let todoConfirmLine = ''               // 识别到有时间：猫回复末尾自然带一句确认
-let todoAskTime = false                // 识别到待办但没时间：本轮猫反问补全
 let awaitingTimeFor: string | null = null  // 反问后等待用户补时间的待办标题
-let rxGuideLine = ''                   // 本轮这句像医嘱：跳过待办，改回引导去「记医嘱」
+/** 每轮 detectTodo 的返回值：不再用模块级变量（连发两条时会被下一轮覆盖，评审 P1-4） */
+type TodoTurn = { rxGuide?: string; confirmLine?: string; askTime?: boolean }
 
 function createReminder(title: string, originalText: string, timeText: string, remindAt: number) {
   const clean = (title || originalText || '').trim().slice(0, 12)
@@ -1948,27 +1959,25 @@ function rxGuideText(): string {
 }
 
 /** 发消息后调用：规则识别 → 有时间就入库调度，没时间就反问补全 */
-function detectTodo(userText: string) {
+function detectTodo(userText: string): TodoTurn {
   // 客户实测踩到的坑：问「你还记得我家猫怕打雷吗」被当成待办，
   // 猫回「啥时候啊？给个准话。」——完全答非所问。
   // 回忆类问句一律不进待办识别，先让对话正常走。
   const q = String(userText || '')
-  if (/记得|说过|之前|刚才|上次/.test(q) && /吗[？?]?$|呢[？?]?$|[？?]$/.test(q)) return
+  if (/记得|说过|之前|刚才|上次/.test(q) && /吗[？?]?$|呢[？?]?$|[？?]$/.test(q)) return {}
   // 情绪倾诉不是待办：「被老板骂了心里堵得慌」被当成"记住这事"→ 尾巴冒出"行我记着了"，
   // 打断共情。这类句子交给共情链路，不进提醒识别。
-  if (turnOwnerMood === 'down') return
+  if (turnOwnerMood === 'down') return {}
   // 已经发生的事不是待办：「我昨天带它去打疫苗了」被当成待办→ 反问"啥时候"，
   // 完全答非所问。带明确过去时间 + 句尾"了"的，是陈述不是安排。
-  if (/(昨天|上周|前几天|今天).*了$/.test(q)) return
+  if (/(昨天|上周|前几天|今天).*了$/.test(q)) return {}
 
   // 医嘱类指令：不建普通待办，改为引导去「记医嘱」（避免与医嘱提醒重复/矛盾）
   if (looksLikeRxInstruction(q)) {
     awaitingTimeFor = null
-    todoAskTime = false
-    rxGuideLine = rxGuideText()
     // 原句存一下：医嘱页 onLoad 时预填到原文框，用户不用重新敲一遍
     try { uni.setStorageSync('cat_rx_prefill_v1', q) } catch { /* 忽略 */ }
-    return
+    return { rxGuide: rxGuideText() }
   }
 
   // 上一轮反问补全：用户这句只给了时间 → 直接补齐，不重复走识别
@@ -1977,22 +1986,20 @@ function detectTodo(userText: string) {
     if (t) {
       createReminder(awaitingTimeFor, userText, t.text, t.date.getTime())
       awaitingTimeFor = null
-      todoConfirmLine = '行，我记着了。'
-      return
+      return { confirmLine: '行，我记着了。' }
     }
     awaitingTimeFor = null
   }
 
   const ex = extractTodoByRules(userText)
-  if (!ex || !ex.is_todo) return
+  if (!ex || !ex.is_todo) return {}
 
   if (ex.remind_at == null || ex.remind_at <= 0) {
     awaitingTimeFor = ex.title
-    todoAskTime = true
-    return
+    return { askTime: true }
   }
   createReminder(ex.title, userText, ex.time_text, ex.remind_at)
-  todoConfirmLine = '行，我记着了。'
+  return { confirmLine: '行，我记着了。' }
 }
 
 /** 猫味提醒台词：按隐藏人格选一句，复用猫的语气，不做系统冷通知 */
@@ -2503,20 +2510,23 @@ function updateCatLine(id: number, text: string, engine: 'ai' | 'local', degrade
   m.engine = engine
   m.pending = false
   m.degraded = degraded
+  // 应声 → 真话的替换给个淡入过渡，别硬切（评审 WARN：会闪一下）
+  m.justUpdated = true
+  setTimeout(() => {
+    const mm = messages.value.find(x => x.id === id)
+    if (mm) mm.justUpdated = false
+  }, 520)
 }
 
-async function triggerReply(userText = '') {
+async function triggerReply(userText = '', turn: TodoTurn = {}) {
   const t0 = Date.now()
   const mySeq = ++genSeq
   settlePending()
-  /* 本轮待办信号收进局部变量：连发两条时模块级变量会被下一轮覆盖（UX 评审 P1-4） */
-  const turnConfirmLine = todoConfirmLine
-  const turnAskTime = todoAskTime
-  todoConfirmLine = ''
-  todoAskTime = false
-  // 本轮是不是医嘱指令（detectTodo 刚判的）：同步取走，读完即清，避免串到下一轮
-  const rxGuide = rxGuideLine
-  rxGuideLine = ''
+  /* 本轮待办信号来自 detectTodo 的返回值（每轮独立对象，连发不串，评审 P1-4） */
+  const turnConfirmLine = turn.confirmLine || ''
+  const turnAskTime = !!turn.askTime
+  // 本轮是不是医嘱指令（detectTodo 刚判的）
+  const rxGuide = turn.rxGuide || ''
   // 本轮主人情绪定一次，群聊接话全程沿用（不让第二只猫把倾诉当玩笑）
   turnOwnerMood = detectOwnerMood(userText)
   // 首唤醒判断要在模型加载之前问：一旦 generateOnDevice 跑了 load，原生就 ready 了
@@ -3168,6 +3178,7 @@ onHide(() => {
 onShow(() => {
   // 导航栏标题 / tabBar 文字来自静态配置，按当前语言重设一遍
   applyChrome()
+  warnIfStorageBlocked()
   // 未同意时连"上次打开时间"都不记：那也是数据
   if (needConsent.value) return
   // 记录「上次打开」：超过 20 小时没来，猫会主动说一句「还知道回来」。
@@ -3978,6 +3989,8 @@ onUnmounted(() => {
   backface-visibility: hidden;
   transition: background .28s, backdrop-filter .28s, -webkit-backdrop-filter .28s, color .28s, border-color .28s;
 }
+.bubble.just-updated { animation: bubbleUpdate .45s ease both; }
+@keyframes bubbleUpdate { from { opacity: .35; transform: translateY(2px); } to { opacity: 1; transform: none; } }
 .bubble.cat {
   max-width: 396rpx;
   /* 玻璃的三件事：透、糊、有色。

@@ -460,6 +460,7 @@ export default {
     delRemBody: '刪了就不會再提醒你，也找不回來。',
     delRemOk: '刪掉',
     delRemCancel: '再想想',
+    needTitle: '先給這件事起個標題，才能儲存提醒',
   },
 
   profile: {
@@ -647,6 +648,7 @@ export default {
     errRate: '有點太頻繁了，稍後自動重試',
     errTimeout: '等太久了，先用台詞回你',
     errNet: '網路連不上，先用台詞回你',
+    privacyNoSave: '目前瀏覽器不允許本地儲存：這段對話不會被儲存',
   },
 
   rx: {
@@ -1639,7 +1641,8 @@ needVet: '僅為數值變化，不構成判斷。需獸醫結合臨床症狀評�
     /* 兩個匯出入口合成一條：點開再選「發出去」還是「存下來」 */
     exportShare: '完整病歷 · PDF',
     pdfWebUnsupported: '網頁版無法產生 PDF，請在 App 內匯出',
-    pdfWebSub: '網頁版暫不支援，請到 App 內匯出',
+    pdfWebPrinting: '正在產生摘要圖…',
+    pdfWebSub: '網頁版降級：產生摘要圖後調起列印，可選另存為 PDF',
     actSendVet: '分享',
     actSendSub: '分享給親友、郵件或存到別處',
     actSaveSub: '存到手機文件，可列印',

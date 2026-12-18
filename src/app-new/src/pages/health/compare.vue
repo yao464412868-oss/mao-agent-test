@@ -387,10 +387,10 @@ function goProfile() {
 .cmp-h-l { display: block; font: 600 max(28rpx, 12px)/1.2 var(--serif); color: var(--rust); }
 .cmp-h-r { display: block; font: 600 max(28rpx, 12px)/1.2 var(--serif); color: #35706a; }
 /* 品种 · 年龄：档案里有的信息，对比页也该认得这两只猫 */
-.cmp-h-m2 {
+.cmp-h-m2{
   display: block; margin-top: 2rpx;
   font: 400 max(19rpx, 11px)/1.2 var(--sans); color: var(--faint);
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    white-space: normal; overflow-wrap: anywhere;
 }
 .cmp-h-mid { width: 150rpx; flex: none; }
 .cmp-row { display: flex; align-items: center; padding: 18rpx 0; border-bottom: 1rpx solid rgba(217,209,194,.5); }

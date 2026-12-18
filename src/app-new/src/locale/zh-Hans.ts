@@ -450,6 +450,7 @@ export default {
     delRemBody: '删了就不会再提醒你，也找不回来。',
     delRemOk: '删掉',
     delRemCancel: '再想想',
+    needTitle: '先给这件事起个标题，才能保存提醒',
   },
 
   profile: {
@@ -637,6 +638,7 @@ export default {
     errRate: '有点太频繁了，稍后再自动重试',
     errTimeout: '等太久了，先用台词回你',
     errNet: '网络连不上，先用台词回你',
+    privacyNoSave: '当前浏览器不允许本地存储：这段对话不会被保存',
   },
 
   rx: {
@@ -1639,7 +1641,8 @@ needVet: '仅为数值变化，不构成判断。需兽医结合临床症状评�
     /* 两个导出入口合成一条：点开再选"发出去"还是"存下来" */
     exportShare: '完整病历 · PDF',
     pdfWebUnsupported: '网页版无法生成 PDF，请在 App 内导出',
-    pdfWebSub: '网页版暂不支持，请到 App 内导出',
+    pdfWebPrinting: '正在生成摘要图…',
+    pdfWebSub: '网页版降级：生成摘要图后调起打印，可选另存为 PDF',
     actSendVet: '分享',
     actSendSub: '分享给好友、邮件或存到别处',
     actSaveSub: '存到手机文档，可打印',

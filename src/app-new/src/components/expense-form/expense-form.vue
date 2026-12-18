@@ -477,11 +477,11 @@ function deleteThis() {
   border-bottom: 2rpx solid rgba(33, 30, 26, .16);
 }
 .exp-cur { font: 600 var(--fs-sub)/1 var(--mono); color: var(--rust); }
-.exp-num {
+.exp-num{
   flex: 1;
   font: 700 68rpx/1 var(--mono);
   letter-spacing: 2rpx; color: var(--ink);
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    white-space: normal; overflow-wrap: anywhere;
 }
 .exp-num.zero { color: var(--faint); }
 

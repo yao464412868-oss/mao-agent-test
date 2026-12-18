@@ -1164,6 +1164,7 @@
 <script setup lang="ts">
 import { useToast } from '../../composables/useToast'
 import { useSheetDrag } from '../../composables/useSheetDrag'
+import { useUndo } from '../../composables/useUndo'
 import { syncCheckupFor, planOf } from '../../services/checkup-plan'
 import { CARE_KINDS, logCare, lastCareAt, listCareOf, undoCare, updateCareAt, type CareKind, type CareLog } from '../../services/care-log'
 import { activeEpisodes } from '../../services/care-episode'
@@ -1543,22 +1544,17 @@ const expDate = ref<string>('')
 /* 删除撤销：删完给 4 秒后悔期。
  * 记账场景误删一笔会让人烦躁，而 restoreExpense 本来就有，
  * 只是之前 UI 没接 —— 确认框挡不住手滑，撤销才是真兜底。 */
-const undoItem = ref<Expense | null>(null)
-let undoTimer: any = null
+/* 记账撤销条也走统一的 useUndo（与打卡撤销同一种时长/状态机） */
+const { item: undoItem, offer: offerUndo, take: takeUndo } = useUndo<Expense>()
 function doDeleteExpense(e: Expense) {
   const ok = removeExpense(e.id)
   if (!ok) { showToast(say('expense.storageFail')); return }
   expRev.value++
-  undoItem.value = e
-  clearTimeout(undoTimer)
-  // 6 秒：老年用户看清文字再反应需要更久，4 秒常常来不及
-  undoTimer = setTimeout(() => { undoItem.value = null }, 6000)
+  offerUndo(e)
 }
 function undoDeleteExpense() {
-  const it = undoItem.value
+  const it = takeUndo()
   if (!it) return
-  undoItem.value = null
-  clearTimeout(undoTimer)
   if (restoreExpense(it)) { expRev.value++; showToast(say('expense.undo')) }
 }
 
@@ -3477,13 +3473,13 @@ onShow(() => {
 .cat-card.on .cat-avatar { border-color: var(--rust); }
 .cat-avatar text { font-size: 46rpx; line-height: 1; }
 .cat-meta { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8rpx; }
-.cat-name {
+.cat-name{
   font: 600 max(28rpx, 12px)/1.25 var(--serif); color: var(--ink);
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    white-space: normal; overflow-wrap: anywhere;
 }
-.cat-flag {
+.cat-flag{
   font: 400 max(22rpx, 11px)/1.3 var(--sans); color: var(--faint);
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    white-space: normal; overflow-wrap: anywhere;
 }
 .cat-card.on .cat-flag { color: var(--rust-deep); }
 .add-cat-bar { flex: none; display: flex; align-items: center; gap: 12rpx; padding: 0 28rpx 10rpx; }
@@ -4017,9 +4013,9 @@ onShow(() => {
 .cost-row:last-child { border-bottom: none; }
 .cost-row:active { opacity: .65; }
 .cost-row-cat { font: 500 max(26rpx,11px)/1 var(--sans); color: var(--ink); flex: none; }
-.cost-row-note {
+.cost-row-note{
   flex: 1; font: 400 max(24rpx,11px)/1.4 var(--sans); color: var(--faint);
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    white-space: normal; overflow-wrap: anywhere;
 }
 .cost-row-amt { font: 600 max(28rpx,12px)/1 var(--mono); color: var(--rust-deep); flex: none; }
 
@@ -4097,11 +4093,11 @@ onShow(() => {
 .cost-cal-day { font: 500 max(22rpx,11px)/1 var(--mono); color: var(--ink); }
 .cost-cal-cell.has .cost-cal-day { color: var(--rust-deep); font-weight: 600; }
 .cost-cal-cell.today .cost-cal-day { font-weight: 700; }
-.cost-cal-amt {
+.cost-cal-amt{
   font: 600 max(20rpx,11px)/1 var(--mono);
   color: var(--rust-deep);
   max-width: 100%;
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    white-space: normal; overflow-wrap: anywhere;
 }
 
 /* ---------- 当天明细弹层 ---------- */
@@ -4157,9 +4153,9 @@ onShow(() => {
 }
 .day-row:active { opacity: .65; }
 .day-cat { font: 500 max(26rpx,11px)/1 var(--sans); color: var(--ink); flex: none; }
-.day-note {
+.day-note{
   flex: 1; font: 400 max(24rpx,11px)/1.4 var(--sans); color: var(--faint);
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    white-space: normal; overflow-wrap: anywhere;
 }
 .day-amt { font: 600 max(28rpx,12px)/1 var(--mono); color: var(--rust-deep); flex: none; }
 .day-tip {
@@ -4277,11 +4273,11 @@ onShow(() => {
 .rem-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4rpx; }
 .rem-title-row { display: flex; align-items: center; gap: 8rpx; }
 .rem-star { flex: none; font-size: var(--fs-micro); color: var(--rust); line-height: 1; }
-.rem-title {
+.rem-title{
   flex: 1; min-width: 0;
   font: 600 var(--fs-body)/1.3 var(--serif);
   color: var(--ink);
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  white-space: normal; overflow-wrap: anywhere;  
 }
 .rem-meta { display: flex; flex-wrap: nowrap; gap: 8rpx; overflow: hidden; }
 .rem-tag {
@@ -4356,9 +4352,9 @@ onShow(() => {
   margin-top: 18rpx; padding: 18rpx 20rpx; min-height: 46px;
   border-radius: var(--r-card-in); background: rgba(140,74,52,.06);
 }
-.basic-sum-t {
+.basic-sum-t{
   flex: 1; min-width: 0; font: 500 max(23rpx, 11px)/1.4 var(--sans); color: var(--ink);
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  white-space: normal; overflow-wrap: anywhere;  
 }
 .basic-sum-go { flex: none; font: 500 max(21rpx, 11px)/1.3 var(--sans); color: var(--rust-deep); }
 .pref-wrap { animation: prefIn .18s ease-out; }
@@ -4596,9 +4592,9 @@ onShow(() => {
 .rx-med-line:active { background: rgba(126, 200, 184, .18); }
 .rx-med-l { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4rpx; }
 .rx-med-k { font: 500 max(20rpx, 11px)/1.3 var(--sans); color: var(--muted); letter-spacing: 1rpx; }
-.rx-med-v {
+.rx-med-v{
   font: 600 max(25rpx, 12px)/1.3 var(--sans); color: var(--ink);
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    white-space: normal; overflow-wrap: anywhere;
 }
 .rx-med-m { font: 400 max(20rpx, 11px)/1.3 var(--mono); color: var(--faint); }
 .rx-med-go { flex: none; font: 400 var(--caret-size)/1 var(--sans); color: var(--caret); }
@@ -4652,8 +4648,8 @@ onShow(() => {
 /* 刚记/刚补的那条闪一下：确认"记上了" */
 .care-hist-row.fresh { background: rgba(140,74,52,.10); }
 .care-hist-at { flex: none; font: 500 max(21rpx,11px)/1 var(--mono); color: var(--ink); }
-.care-hist-note { flex: 1; min-width: 0; font: 400 max(20rpx,11px)/1.3 var(--sans); color: var(--muted);
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.care-hist-note{ flex: 1; min-width: 0; font: 400 max(20rpx,11px)/1.3 var(--sans); color: var(--muted);
+  white-space: normal; overflow-wrap: anywhere;   }
 /* 次要操作：48px 高、文字按钮，不用图标 —— 图标在这个尺寸下认不出来 */
 .care-hist-act {
   flex: none; display: flex; align-items: center; justify-content: center;
@@ -4728,9 +4724,9 @@ onShow(() => {
 .care-name { font: 500 max(24rpx, 11px)/1.2 var(--sans); color: var(--ink); flex: none; }
 /* 上次时间单独一行：状态是"还有几天"，上次是"什么时候做的"，两件事别挤一起 */
 .care-last { font: 400 max(20rpx, 11px)/1.2 var(--sans); color: var(--faint); }
-.care-state {
+.care-state{
   font: 400 max(22rpx, 11px)/1.2 var(--sans); color: var(--faint);
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  white-space: normal; overflow-wrap: anywhere;  
 }
 .care-state.due { color: var(--rust); font-weight: 600; }
 /* 「记一次」：和日程卡片那颗同一规格 —— 视觉 36px、细描边、同字号。
@@ -4917,12 +4913,12 @@ onShow(() => {
   color: var(--faint);
   text-align: center;
 }
-.mw-name {
+.mw-name{
   font: 500 max(24rpx, 11px)/1.25 var(--sans);
   color: var(--ink);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  
+  
+  white-space: normal; overflow-wrap: anywhere;
 }
 .mw-cell {
   height: 44rpx;
@@ -5312,12 +5308,12 @@ onShow(() => {
   justify-content: space-between;
   gap: 8rpx;
 }
-.fld-v {
+.fld-v{
   font: 600 var(--fs-body)/1.2 var(--serif);
   color: var(--rust);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: normal; overflow-wrap: anywhere;
+  
+  
 }
 .fld-caret {
   flex: none;
@@ -5456,11 +5452,11 @@ onShow(() => {
 .mo-cap-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8rpx; }
 .mo-date { font: 600 var(--fs-micro)/1 var(--mono); letter-spacing: 1rpx; color: rgba(255, 252, 246, .92); }
 .mo-dur { font: 500 var(--fs-micro)/1 var(--mono); color: rgba(255, 252, 246, .72); }
-.mo-line {
+.mo-line{
   display: block; margin-top: 8rpx;
   font: 400 var(--fs-caption)/1.4 var(--serif);
   color: rgba(255, 252, 246, .9);
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    white-space: normal; overflow-wrap: anywhere;
 }
 
 .mo-empty {
