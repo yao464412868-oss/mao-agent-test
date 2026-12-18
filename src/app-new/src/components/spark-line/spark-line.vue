@@ -170,14 +170,14 @@ function shortDay(d?: string) {
 .spark { margin-top: 12rpx; }
 .spark-head { display: flex; align-items: baseline; justify-content: space-between; }
 .spark-title { font: 500 max(24rpx, 11px)/1.2 var(--sans); color: var(--muted); }
-.spark-hint { font: 400 max(20rpx, 10px)/1.2 var(--sans); color: var(--faint); }
+.spark-hint { font: 400 max(20rpx, 11px)/1.2 var(--sans); color: var(--faint); }
 .spark-last { font: 500 max(24rpx, 11px)/1 var(--mono); color: var(--ink); }
 .spark-body { margin-top: 8rpx; height: 144rpx; }
 .spark-svg { width: 100%; height: 100%; display: block; }
 .spark-empty {
   height: 100%; display: flex; align-items: center; justify-content: center;
-  font: 400 max(20rpx, 10px)/1.4 var(--sans); color: var(--faint); opacity: .7;
+  font: 400 max(20rpx, 11px)/1.4 var(--sans); color: var(--faint); opacity: .7;
 }
 .spark-foot { display: flex; justify-content: space-between; margin-top: 2rpx; }
-.spark-x { font: 400 max(18rpx, 10px)/1 var(--mono); color: var(--faint); }
+.spark-x { font: 400 max(18rpx, 11px)/1 var(--mono); color: var(--faint); }
 </style>

@@ -162,7 +162,7 @@ defineExpose({ ask, prompt })
 
 .dl-en {
   display: block;
-  font: 600 max(19rpx, 10px)/1 var(--mono);
+  font: 600 max(19rpx, 11px)/1 var(--mono);
   letter-spacing: 3rpx;
   color: var(--rust);
 }
@@ -204,7 +204,7 @@ defineExpose({ ask, prompt })
 .dl-hint {
   display: block;
   margin-top: 12rpx;
-  font: 400 max(22rpx, 10px)/1.5 var(--sans);
+  font: 400 max(22rpx, 11px)/1.5 var(--sans);
   color: var(--faint);
 }
 

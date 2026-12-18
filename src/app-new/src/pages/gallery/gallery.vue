@@ -1957,7 +1957,7 @@ onShow(() => {
 .rec-chip {
   display: flex; align-items: center; min-height: 44px; padding: 0 22rpx;
   border-radius: 999rpx; border: 2rpx solid var(--line);
-  font: 400 max(21rpx, 10px)/1 var(--sans); color: var(--muted);
+  font: 400 max(21rpx, 11px)/1 var(--sans); color: var(--muted);
 }
 .rec-chip.on { background: var(--rust-soft); border-color: rgba(169,80,47,.28); color: var(--rust-deep); }
 
@@ -1976,12 +1976,12 @@ onShow(() => {
   border-bottom: 2rpx solid var(--line);
 }
 .rec-day-t { font: 600 max(24rpx, 11px)/1 var(--sans); color: var(--ink); }
-.rec-day-n { font: 400 max(20rpx, 10px)/1 var(--mono); color: var(--faint); }
+.rec-day-n { font: 400 max(20rpx, 11px)/1 var(--mono); color: var(--faint); }
 
 .rec-row { display: flex; align-items: baseline; gap: 12rpx; padding: 16rpx 4rpx; border-bottom: 2rpx solid rgba(33,30,26,.05); }
-.rec-time { flex: none; min-width: 72rpx; white-space: nowrap; font: 400 max(21rpx, 10px)/1.3 var(--mono); color: var(--faint); }
+.rec-time { flex: none; min-width: 72rpx; white-space: nowrap; font: 400 max(21rpx, 11px)/1.3 var(--mono); color: var(--faint); }
 .rec-t { flex: 1; min-width: 0; font: 500 max(24rpx, 11px)/1.3 var(--sans); color: var(--ink); }
-.rec-s { flex: none; font: 400 max(21rpx, 10px)/1.3 var(--sans); color: var(--muted); max-width: 260rpx; }
+.rec-s { flex: none; font: 400 max(21rpx, 11px)/1.3 var(--sans); color: var(--muted); max-width: 260rpx; }
 
 
 .relation-bar {
@@ -2062,7 +2062,7 @@ onShow(() => {
    flex:1 + min-width:0 让它先被压缩而不是把右边药丸挤出去 */
 .hc-count {
   flex: 1; min-width: 0;
-  font: 400 max(20rpx, 10px)/1 var(--mono); color: var(--faint);
+  font: 400 max(20rpx, 11px)/1 var(--mono); color: var(--faint);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .hc-body { display: block; }
@@ -2079,7 +2079,7 @@ onShow(() => {
   background: rgba(255, 255, 255, .62);
   border: 1rpx solid rgba(53, 112, 106, .3);
 }
-.hc-log text { font: 500 max(20rpx, 10px)/1 var(--sans); color: #35706a; }
+.hc-log text { font: 500 max(20rpx, 11px)/1 var(--sans); color: #35706a; }
 .hc-log::after {
   content: ''; position: absolute; left: -4rpx; right: -4rpx;
   top: 50%; transform: translateY(-50%); height: 46.5px;
@@ -2092,11 +2092,11 @@ onShow(() => {
 .hc-danger { display: flex; align-items: center; gap: 10rpx; margin-top: 10rpx; }
 .hc-dot {
   width: 26rpx; height: 26rpx; border-radius: 50%; flex: none;
-  font: 700 max(18rpx, 10px)/26rpx var(--sans); text-align: center; color: #fff;
+  font: 700 max(18rpx, 11px)/26rpx var(--sans); text-align: center; color: #fff;
 }
-.hc-dtext { font: 400 max(21rpx, 10px)/1.4 var(--sans); }
+.hc-dtext { font: 400 max(21rpx, 11px)/1.4 var(--sans); }
 /* 危险信号发生在哪天：窗口外的信号已经不报了，但"3 天前那次"和"今天"分量不同 */
-.hc-don { flex: none; font: 500 max(20rpx, 10px)/1 var(--mono); color: var(--faint); }
+.hc-don { flex: none; font: 500 max(20rpx, 11px)/1 var(--mono); color: var(--faint); }
 .hc-danger.urgent .hc-dot { background: var(--rust-deep); }
 .hc-danger.urgent .hc-dtext { color: var(--rust-deep); }
 .hc-danger.soon .hc-dot { background: #c98a4b; }
@@ -2145,7 +2145,7 @@ onShow(() => {
    却是全页最小的字。抬到 22rpx=11px，至少和副标题同档。 */
 .rx-badge {
   flex: none;
-  font: 600 max(22rpx, 10px)/1 var(--mono);
+  font: 600 max(22rpx, 11px)/1 var(--mono);
   letter-spacing: 0.5rpx;
   padding: 4rpx 10rpx;
   border-radius: var(--r-pill);
@@ -2161,7 +2161,7 @@ onShow(() => {
 /* 今天还没喂：实底而不是描边——这是要动手的事，不是标签 */
 .rx-due {
   flex: none;
-  font: 700 max(21rpx, 10px)/1 var(--sans);
+  font: 700 max(21rpx, 11px)/1 var(--sans);
   padding: 6rpx 12rpx;
   border-radius: var(--r-pill);
   color: var(--paper);
@@ -2172,24 +2172,24 @@ onShow(() => {
 .rx-srow { display: flex; align-items: center; flex-wrap: wrap; gap: 8rpx 10rpx; min-width: 0; }
 /* 第三行：卡面元信息（吃药时间 · 条数 · 核对状态），小字压在状态行下面 */
 .rx-meta {
-  font: 400 max(20rpx, 10px)/1.45 var(--sans); color: var(--faint);
+  font: 400 max(20rpx, 11px)/1.45 var(--sans); color: var(--faint);
   white-space: normal; overflow-wrap: anywhere; word-break: break-word;
 }
 .rx-s {
-  font: 400 max(22rpx, 10px)/1.45 var(--sans); color: var(--faint);
+  font: 400 max(22rpx, 11px)/1.45 var(--sans); color: var(--faint);
   white-space: normal; overflow-wrap: anywhere; word-break: break-word;
 }
 /* 到点没喂：锈红。原来靠一枚实底徽章，现在状态本身变色——同一行里不必说两遍 */
 .rx-s.due { color: var(--rust); font-weight: 600; }
 .rx-s.rx-ended { color: rgba(33, 30, 26, .34); }
-.rx-course { flex: none; font: 500 max(21rpx, 10px)/1.35 var(--mono); color: var(--faint); white-space: nowrap; }
+.rx-course { flex: none; font: 500 max(21rpx, 11px)/1.35 var(--mono); color: var(--faint); white-space: nowrap; }
 
 /* 按顿的状态：每顿一个小组「早 09:12」。已喂=墨色，到点未记=琥珀，未到点=淡。
    小屏上三顿一行放不下时折到第二行，不互相挤压、不截字。 */
 .rx-slots { display: flex; align-items: center; flex-wrap: wrap; gap: 8rpx 14rpx; min-width: 0; }
 .rx-slot { display: flex; align-items: baseline; gap: 5rpx; flex: none; }
-.rx-slot-l { font: 500 max(21rpx, 10px)/1.35 var(--sans); color: var(--faint); white-space: nowrap; }
-.rx-slot-t { font: 500 max(21rpx, 10px)/1.35 var(--mono); color: var(--faint); white-space: nowrap; }
+.rx-slot-l { font: 500 max(21rpx, 11px)/1.35 var(--sans); color: var(--faint); white-space: nowrap; }
+.rx-slot-t { font: 500 max(21rpx, 11px)/1.35 var(--mono); color: var(--faint); white-space: nowrap; }
 .rx-slot.done .rx-slot-t { color: var(--ink); }
 .rx-slot.done .rx-slot-l { color: var(--muted); }
 .rx-slot.due .rx-slot-t { color: var(--rust); font-weight: 600; }
@@ -2210,7 +2210,7 @@ onShow(() => {
   background: rgba(169, 80, 47, .1);
   border: 2rpx solid rgba(169, 80, 47, .38);
 }
-.rx-given-row text { font: 600 max(21rpx, 10px)/1.3 var(--sans); color: var(--rust-deep); white-space: nowrap; }
+.rx-given-row text { font: 600 max(21rpx, 11px)/1.3 var(--sans); color: var(--rust-deep); white-space: nowrap; }
 .rx-given-row::after {
   content: ''; position: absolute; left: -2rpx; right: -2rpx;
   top: 50%; transform: translateY(-50%); height: 46.5px;
@@ -2249,7 +2249,7 @@ onShow(() => {
   padding: 0 4rpx 8rpx; margin-bottom: 26rpx;
   display: flex; flex-direction: column; align-items: flex-start; gap: 16rpx;
 }
-.rx-empty text { font: 400 max(22rpx, 10px)/1.5 var(--sans); color: var(--faint); }
+.rx-empty text { font: 400 max(22rpx, 11px)/1.5 var(--sans); color: var(--faint); }
 /* 空态不能只有一句话：这里本来就是个死胡同，给一个能点的出口 */
 .rx-empty-btn {
   display: inline-flex; align-items: center; justify-content: center;
@@ -2285,7 +2285,7 @@ onShow(() => {
   padding: 12rpx 0 calc(28rpx + env(safe-area-inset-bottom));
   background: var(--paper);
 }
-.rx-sheet-en { font: 600 max(22rpx, 10px)/1 var(--mono); letter-spacing: 3rpx; color: var(--rust); }
+.rx-sheet-en { font: 600 max(22rpx, 11px)/1 var(--mono); letter-spacing: 3rpx; color: var(--rust); }
 /* Material 3 的底部弹层顶部有一根把手；这里配了真实下拉手势，不是只画一根条。
    把手视觉 72rpx，热区同样用伪元素补到 88rpx —— 自己定的 44px 规矩自己也得守。 */
 .rx-grab {
@@ -2299,12 +2299,12 @@ onShow(() => {
 }
 .rx-grab-bar { width: 72rpx; height: 8rpx; border-radius: 999rpx; background: rgba(33, 30, 26, .18); }
 .rx-sheet-title { display: block; margin-top: 10rpx; font: 600 32rpx/1.3 var(--serif); color: var(--ink); }
-.rx-sheet-src { display: block; margin-top: 8rpx; font: 500 max(20rpx, 10px)/1.3 var(--mono); letter-spacing: 1rpx; color: var(--faint); }
+.rx-sheet-src { display: block; margin-top: 8rpx; font: 500 max(20rpx, 11px)/1.3 var(--mono); letter-spacing: 1rpx; color: var(--faint); }
 /* 「来自 X 的就诊」：文字小，但热区必须 ≥48dp —— 抽屉里的可点项点不着最气人 */
 .rx-from-visit {
   display: flex; align-items: center; gap: 8rpx;
   min-height: 48px;
-  font: 500 max(22rpx, 10px)/1.3 var(--sans); color: var(--rust);
+  font: 500 max(22rpx, 11px)/1.3 var(--sans); color: var(--rust);
   text-underline-offset: 3px;
 }
 .rx-from-visit:active { opacity: .6; }
@@ -2313,7 +2313,7 @@ onShow(() => {
   /* 原来是一整块淡红底 + 红字，和录入页顶部那条合规声明重复，
      抽屉里读起来像又弹了一次警告。改成一行小字：内容不删，音量降低。 */
   margin: 14rpx 0 6rpx; padding: 0 2rpx;
-  font: 400 max(21rpx, 10px)/1.55 var(--sans); color: var(--faint);
+  font: 400 max(21rpx, 11px)/1.55 var(--sans); color: var(--faint);
 }
 .rx-raw {
   display: block; padding: 18rpx; border-radius: 12rpx; background: rgba(255,255,255,.7);
@@ -2322,12 +2322,12 @@ onShow(() => {
   overflow-wrap: anywhere; word-break: break-word;
 }
 .rx-item { display: flex; align-items: flex-start; flex-wrap: wrap; gap: 8rpx 12rpx; padding: 18rpx 0; border-bottom: 2rpx solid var(--line-soft); }
-.rx-kind { flex: none; font: 600 max(22rpx, 10px)/1.45 var(--sans); color: var(--rust-deep); white-space: nowrap; }
+.rx-kind { flex: none; font: 600 max(22rpx, 11px)/1.45 var(--sans); color: var(--rust-deep); white-space: nowrap; }
 .rx-item-body { flex: 1 1 0; min-width: 120rpx; display: flex; flex-direction: column; gap: 6rpx; }
 .rx-detail { font: 400 max(24rpx, 11px)/1.5 var(--sans); color: var(--ink); overflow-wrap: anywhere; word-break: break-word; }
-.rx-raw-line { font: 400 max(21rpx, 10px)/1.4 var(--sans); color: var(--faint); overflow-wrap: anywhere; word-break: break-word; }
+.rx-raw-line { font: 400 max(21rpx, 11px)/1.4 var(--sans); color: var(--faint); overflow-wrap: anywhere; word-break: break-word; }
 /* 自动 · 来源「BID」 · 改：不写"系统自动"，写成可追溯的原文出处 */
-.rx-auto { font: 400 max(21rpx, 10px)/1.4 var(--sans); color: var(--muted); }
+.rx-auto { font: 400 max(21rpx, 11px)/1.4 var(--sans); color: var(--muted); }
 .rx-auto-go { margin-left: 10rpx; color: var(--rust-deep); border-bottom: 1rpx solid rgba(140,74,52,.4); }
 .rx-acts { display: flex; align-items: stretch; gap: 16rpx; margin-top: 26rpx; }
 .rx-act {
@@ -2349,7 +2349,7 @@ onShow(() => {
   color: var(--faint); font-weight: 500;
 }
 .rx-del-confirm { margin-top: 26rpx; display: flex; flex-direction: column; gap: 14rpx; }
-.rx-del-confirm > text { font: 500 max(22rpx, 10px)/1.5 var(--sans); color: var(--rust-deep); text-align: center; }
+.rx-del-confirm > text { font: 500 max(22rpx, 11px)/1.5 var(--sans); color: var(--rust-deep); text-align: center; }
 .rx-del-acts { display: flex; gap: 16rpx; }
 .rx-del-btn {
   flex: 1; min-height: 88rpx;
@@ -2360,7 +2360,7 @@ onShow(() => {
   color: var(--muted);
 }
 .rx-del-btn.danger { color: #b04a2a; border-color: rgba(176, 74, 42, .4); background: rgba(176, 74, 42, .07); }
-.rx-ck { flex: none; margin-left: auto; font: 400 max(21rpx, 10px)/1.45 var(--sans); color: var(--faint); white-space: nowrap; }
+.rx-ck { flex: none; margin-left: auto; font: 400 max(21rpx, 11px)/1.45 var(--sans); color: var(--faint); white-space: nowrap; }
 /* 待核对：可点，明显区别于已核对；热区撑到 48rpx 高 */
 .rx-ck.todo { color: var(--rust-deep); text-decoration: underline; text-underline-offset: 4rpx; padding: 0 0 0 16rpx; min-height: 44px; display: inline-flex; align-items: center; }
 .rx-origin { margin-top: 24rpx; text-align: center; font: 500 max(23rpx, 11px)/1.4 var(--sans); color: var(--rust-deep); }
@@ -2374,7 +2374,7 @@ onShow(() => {
 .rx-sheet-btn text { font: 600 max(27rpx, 12px)/1 var(--serif); color: var(--paper); }
 
 /* 打卡区第二行：时间和次数分开显示，热区不缩 */
-.rx-given-count { font: 500 max(22rpx, 10px)/1.3 var(--mono); color: var(--faint); }
+.rx-given-count { font: 500 max(22rpx, 11px)/1.3 var(--mono); color: var(--faint); }
 
 /* 「拆成条目」出口：只存原文的卡上唯一能到提醒的路 */
 .rx-split {
@@ -2386,7 +2386,7 @@ onShow(() => {
 }
 .rx-split:active { background: rgba(169, 80, 47, .16); }
 .rx-split-t { font: 600 max(25rpx, 12px)/1.2 var(--sans); color: var(--rust-deep); }
-.rx-split-s { font: 400 max(21rpx, 10px)/1.3 var(--sans); color: var(--muted); }
+.rx-split-s { font: 400 max(21rpx, 11px)/1.3 var(--sans); color: var(--muted); }
 
 /* 补记入口：文字小，但热区给满 48dp（抽屉里的可点项点不着最气人） */
 .rx-given-back {
@@ -2495,21 +2495,21 @@ onShow(() => {
   background: rgba(169, 80, 47, .07);
   border: 2rpx solid rgba(169, 80, 47, .22);
 }
-.rx-undo-t { display: block; font: 400 max(21rpx, 10px)/1.4 var(--sans); color: var(--rust-deep); }
+.rx-undo-t { display: block; font: 400 max(21rpx, 11px)/1.4 var(--sans); color: var(--rust-deep); }
 .rx-undo-btns { display: flex; gap: 12rpx; margin-top: 10rpx; }
 .rx-undo-btn {
   flex: 1; min-height: 42px; display: flex; align-items: center; justify-content: center;
   border-radius: var(--r-pill); background: rgba(255,255,255,.75);
   border: 2rpx solid var(--line);
-  font: 500 max(22rpx, 10px)/1 var(--sans); color: var(--muted);
+  font: 500 max(22rpx, 11px)/1 var(--sans); color: var(--muted);
 }
 .rx-undo-btn.danger { color: #fff; background: var(--rust); border-color: var(--rust); }
 .rx-undo-btn:active { transform: scale(.985); }
 .rx-sl-t.picked { color: var(--rust-deep); font-weight: 700; }
 
 .rx-given-sub { display: flex; align-items: center; gap: 16rpx; flex-wrap: wrap; }
-.rx-given-time { font: 400 max(22rpx, 10px)/1.3 var(--sans); color: rgba(33,30,26,.45); }
-.rx-hist-link { font: 500 max(22rpx, 10px)/1.3 var(--sans); color: var(--rust); }
+.rx-given-time { font: 400 max(22rpx, 11px)/1.3 var(--sans); color: rgba(33,30,26,.45); }
+.rx-hist-link { font: 500 max(22rpx, 11px)/1.3 var(--sans); color: var(--rust); }
 
 /* 按天回顾 */
 .rx-hist {
@@ -2523,11 +2523,11 @@ onShow(() => {
 .rx-hist-day:last-child { border-bottom: none; }
 .rx-hist-date { flex: none; width: 84rpx; font: 600 max(23rpx, 11px)/1.3 var(--serif); color: var(--ink); }
 .rx-hist-times { flex: 1; min-width: 0; font: 500 max(23rpx, 11px)/1.4 var(--mono); color: rgba(33,30,26,.66); }
-.rx-hist-flag { flex: none; font: 500 max(21rpx, 10px)/1 var(--sans); color: rgba(33,30,26,.28); }
+.rx-hist-flag { flex: none; font: 500 max(21rpx, 11px)/1 var(--sans); color: rgba(33,30,26,.28); }
 .rx-hist-flag.short { color: var(--rust); }
 .rx-hist-note {
   display: block; margin-top: 12rpx;
-  font: 400 max(21rpx, 10px)/1.55 var(--sans); color: rgba(33,30,26,.42);
+  font: 400 max(21rpx, 11px)/1.55 var(--sans); color: rgba(33,30,26,.42);
 }
 .rx-given-btn {
   /* 76rpx≈41.6px，差 2.4px 不到 44。这是每日动作，不给"差一点点"。 */
@@ -2556,9 +2556,9 @@ onShow(() => {
 .todo-main { flex: 1; display: flex; flex-direction: column; gap: 4rpx; }
 .todo-t { font: 500 max(27rpx, 12px)/1.35 var(--sans); color: var(--ink); }
 .todo-row.done .todo-t { color: var(--faint); text-decoration: line-through; }
-.todo-s { font: 400 max(22rpx, 10px)/1.3 var(--sans); color: var(--faint); }
-.todo-flag { flex: none; font: 600 max(22rpx, 10px)/1 var(--sans); color: var(--rust-deep); }
-.todo-done-line { padding: 14rpx 0; text-align: center; font: 400 max(22rpx, 10px)/1 var(--sans); color: var(--faint); }
+.todo-s { font: 400 max(22rpx, 11px)/1.3 var(--sans); color: var(--faint); }
+.todo-flag { flex: none; font: 600 max(22rpx, 11px)/1 var(--sans); color: var(--rust-deep); }
+.todo-done-line { padding: 14rpx 0; text-align: center; font: 400 max(22rpx, 11px)/1 var(--sans); color: var(--faint); }
 
 .block-head {
   display: flex;
@@ -2682,11 +2682,11 @@ onShow(() => {
   flex: 1 1 auto; min-width: 0;
   /* keep-all：中文只在空格/标点处换行，200% 下不再把「分钟」「晚到」拆开、不产生单字孤行 */
   word-break: keep-all; overflow-wrap: anywhere;
-  font: 400 max(22rpx, 10px)/1.5 var(--sans); color: var(--rust-deep);
+  font: 400 max(22rpx, 11px)/1.5 var(--sans); color: var(--rust-deep);
 }
 .rem-warn-go {
   flex: none; white-space: nowrap; margin-left: auto;
-  font: 600 max(22rpx, 10px)/1 var(--sans); color: var(--rust);
+  font: 600 max(22rpx, 11px)/1 var(--sans); color: var(--rust);
 }
 .rem-block {
   /* 头行和第一张卡之间留一口气；整块结束再和下面的 MOMENTS 拉开，
@@ -2703,7 +2703,7 @@ onShow(() => {
   border-top: 2rpx solid var(--line-soft);
 }
 .rem-later-t { font: 500 max(23rpx, 11px)/1.3 var(--sans); color: var(--muted); }
-.rem-later-d { flex: 1; min-width: 0; font: 400 max(21rpx, 10px)/1.3 var(--mono); color: var(--faint); }
+.rem-later-d { flex: 1; min-width: 0; font: 400 max(21rpx, 11px)/1.3 var(--mono); color: var(--faint); }
 .rem-later-chev { flex: none; }
 .rem-later-body { animation: histIn .2s ease-out; }
 @media (prefers-reduced-motion: reduce) { .rem-later-body { animation: none; } }
@@ -2712,7 +2712,7 @@ onShow(() => {
 .rem-row.is-later .rem-icon { opacity: .75; }
 .rem-soon-empty {
   padding: 18rpx 4rpx;
-  font: 400 max(22rpx, 10px)/1.4 var(--sans); color: var(--faint);
+  font: 400 max(22rpx, 11px)/1.4 var(--sans); color: var(--faint);
 }
 
 .rem-row {
@@ -2748,7 +2748,7 @@ onShow(() => {
 }
 .rem-meta { display: flex; flex-wrap: nowrap; gap: 8rpx; overflow: hidden; }
 .rem-tag {
-  font: 500 max(20rpx, 10px)/1 var(--mono);
+  font: 500 max(20rpx, 11px)/1 var(--mono);
   letter-spacing: 1rpx;
   color: var(--rust);
   padding: 4rpx 10rpx;

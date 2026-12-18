@@ -3789,7 +3789,7 @@ function openDanger(d: DangerSignal) {
 .hd-name-row.multi:active { opacity: .65; }
 .hd-name { font: 500 48rpx/1.2 var(--serif); color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .hd-caret { flex: none; margin-left: 4rpx; }
-.hd-sub { display: block; margin-top: 6rpx; font: 400 max(22rpx, 10px)/1.4 var(--sans); color: var(--faint); }
+.hd-sub { display: block; margin-top: 6rpx; font: 400 max(22rpx, 11px)/1.4 var(--sans); color: var(--faint); }
 /* 看医生摘要：原来热区只有 33rpx(≈18dp)，伪元素扩完也才 33dp。
    决策类入口不能低于 44dp，否则中老年用户会点空。 */
 /* 页面级工具位：多猫时并排「对比」+「报告」。
@@ -3816,7 +3816,7 @@ function openDanger(d: DangerSignal) {
   border-left: 6rpx solid var(--rust);
 }
 .start-t { font: 500 max(26rpx, 11px)/1.4 var(--serif); color: var(--rust-deep); display: block; }
-.start-s { font: 400 max(22rpx, 10px)/1.5 var(--sans); color: var(--faint); display: block; margin-top: 4rpx; }
+.start-s { font: 400 max(22rpx, 11px)/1.5 var(--sans); color: var(--faint); display: block; margin-top: 4rpx; }
 
 /* 急诊红线常驻卡：默认只露标题，点开才列细节 —— 不能因为常驻就把首屏淹没 */
 .er-card { margin: 12rpx 0; padding: 14rpx 20rpx; border-radius: var(--r-card-in); border: 2rpx solid var(--rust); }
@@ -3831,15 +3831,15 @@ function openDanger(d: DangerSignal) {
 }
 .er-head-txt { flex: 1 1 220px; min-width: 0; display: flex; flex-direction: column; gap: 2rpx; }
 .er-title { font: 600 max(23rpx, 11px)/1.4 var(--sans); color: var(--rust-deep); }
-.er-hint { font: 400 max(20rpx, 10px)/1.3 var(--sans); color: var(--muted); }
+.er-hint { font: 400 max(20rpx, 11px)/1.3 var(--sans); color: var(--muted); }
 /* 10px 的小字 + 文案内嵌 ›：真机上箭头几乎看不见，且"展开/收起"两个方向
    都用了同一个符号 —— 折叠状态完全靠读字判断。箭头独立成 chevron。 */
 .er-right { flex: none; display: flex; align-items: center; gap: 6rpx; }
 .er-toggle { font: 500 max(23rpx, 12px)/1.3 var(--sans); color: var(--rust-deep); }
 .er-chev { flex: none; }
 .er-list { display: flex; flex-direction: column; gap: 8rpx; margin-top: 14rpx; padding-top: 12rpx; border-top: 2rpx solid var(--border); }
-.er-line { font: 400 max(21rpx, 10px)/1.5 var(--sans); color: var(--ink); }
-.er-footer { margin-top: 6rpx; font: 500 max(20rpx, 10px)/1.5 var(--sans); color: var(--rust-deep); }
+.er-line { font: 400 max(21rpx, 11px)/1.5 var(--sans); color: var(--ink); }
+.er-footer { margin-top: 6rpx; font: 500 max(20rpx, 11px)/1.5 var(--sans); color: var(--rust-deep); }
 
 .danger { margin: 16rpx 0 8rpx; padding: 16rpx 20rpx; border-radius: var(--r-card-in); background: var(--rust-soft); }
 .danger-row { display: flex; align-items: center; gap: 12rpx; padding: 10rpx 0; }
@@ -3848,21 +3848,21 @@ function openDanger(d: DangerSignal) {
 .danger-row.soon .danger-t { color: var(--faint); }
 .danger-dot {
   width: 32rpx; height: 32rpx; border-radius: 50%; color: #fff;
-  font: 700 max(22rpx, 10px)/32rpx var(--sans); text-align: center; flex: none;
+  font: 700 max(22rpx, 11px)/32rpx var(--sans); text-align: center; flex: none;
 }
 .danger-dot.urgent { background: var(--rust); }
 .danger-dot.soon { background: #c98a5e; }
 .danger-t { flex: 1; font: 400 max(24rpx, 11px)/1.4 var(--sans); }
 /* 信号发生的日期：跟在文案后面，比正文淡一档——它是说明，不是新的警告 */
-.danger-on { flex: none; font: 500 max(20rpx, 10px)/1 var(--mono); color: var(--faint); }
+.danger-on { flex: none; font: 500 max(20rpx, 11px)/1 var(--mono); color: var(--faint); }
 .danger-go { font: 500 max(24rpx, 12px)/1 var(--sans); color: var(--rust); }
 .danger-more { padding: 10rpx 0 4rpx 44rpx; }
-.danger-more text { font: 400 max(22rpx, 10px)/1.4 var(--sans); color: var(--rust); }
+.danger-more text { font: 400 max(22rpx, 11px)/1.4 var(--sans); color: var(--rust); }
 .danger-ack {
   margin-top: 8rpx; padding-top: 12rpx; border-top: 2rpx solid rgba(169,80,47,.14);
   text-align: center;
 }
-.danger-ack text { font: 400 max(22rpx, 10px)/1.4 var(--sans); color: var(--faint); }
+.danger-ack text { font: 400 max(22rpx, 11px)/1.4 var(--sans); color: var(--faint); }
 
 /* 区块标题行：英文小标 + 中文标题 + 一句说明。
    窄屏 / 繁体 / 200% 字号下，说明文字的原宽放不下时整体换到第二行，
@@ -3872,9 +3872,9 @@ function openDanger(d: DangerSignal) {
   display: flex; align-items: baseline; flex-wrap: wrap;
   gap: 4rpx 12rpx; padding: 32rpx 0 16rpx;
 }
-.block-en { flex: none; white-space: nowrap; font: 600 max(20rpx, 10px)/1.3 var(--mono); letter-spacing: 3rpx; color: var(--rust); }
+.block-en { flex: none; white-space: nowrap; font: 600 max(20rpx, 11px)/1.3 var(--mono); letter-spacing: 3rpx; color: var(--rust); }
 .block-title { flex: none; white-space: nowrap; font: 500 32rpx/1.2 var(--serif); color: var(--ink); }
-.block-hint { flex: 1 1 auto; min-width: 0; font: 400 max(20rpx, 10px)/1.35 var(--sans); color: var(--faint); }
+.block-hint { flex: 1 1 auto; min-width: 0; font: 400 max(20rpx, 11px)/1.35 var(--sans); color: var(--faint); }
 /* ===== 分段控件 ===== */
 .seg-bar {
   position: sticky; top: 0; z-index: 20;
@@ -3910,22 +3910,22 @@ function openDanger(d: DangerSignal) {
 .ep-card { margin: 10rpx 0 18rpx; padding: 22rpx 24rpx; border-radius: var(--r-card); border-left: 6rpx solid var(--rust-deep); }
 .ep-head { display: flex; flex-direction: column; gap: 4rpx; }
 .ep-title { font: 600 max(26rpx, 12px)/1.3 var(--sans); color: var(--rust-deep); }
-.ep-sub { font: 400 max(21rpx, 10px)/1.4 var(--sans); color: var(--muted); }
+.ep-sub { font: 400 max(21rpx, 11px)/1.4 var(--sans); color: var(--muted); }
 .ep-tasks { display: flex; flex-wrap: wrap; gap: 14rpx; margin-top: 18rpx; }
 .ep-task { display: flex; align-items: center; gap: 10rpx; padding: 14rpx 20rpx; border-radius: 999rpx; background: rgba(140,74,52,.09); }
 .ep-task-t { font: 500 max(23rpx, 11px)/1.3 var(--sans); color: var(--ink); }
 .ep-task-go { font: 400 max(26rpx, 12px)/1 var(--sans); color: var(--rust-deep); }
-.ep-none { font: 400 max(21rpx, 10px)/1.4 var(--sans); color: var(--muted); }
-.ep-foot { margin-top: 16rpx; padding-top: 12rpx; border-top: 2rpx solid var(--border); font: 400 max(20rpx, 10px)/1.4 var(--sans); color: var(--faint); }
+.ep-none { font: 400 max(21rpx, 11px)/1.4 var(--sans); color: var(--muted); }
+.ep-foot { margin-top: 16rpx; padding-top: 12rpx; border-top: 2rpx solid var(--border); font: 400 max(20rpx, 11px)/1.4 var(--sans); color: var(--faint); }
 .ep-head { display: flex; flex-direction: column; gap: 4rpx; }
 .ep-title { font: 600 max(26rpx, 12px)/1.3 var(--sans); color: var(--rust-deep); }
-.ep-sub { font: 400 max(21rpx, 10px)/1.4 var(--sans); color: var(--muted); }
+.ep-sub { font: 400 max(21rpx, 11px)/1.4 var(--sans); color: var(--muted); }
 .ep-tasks { display: flex; flex-wrap: wrap; gap: 14rpx; margin-top: 18rpx; }
 .ep-task { display: flex; align-items: center; gap: 10rpx; padding: 14rpx 20rpx; border-radius: 999rpx; background: rgba(140,74,52,.09); }
 .ep-task-t { font: 500 max(23rpx, 11px)/1.3 var(--sans); color: var(--ink); }
 .ep-task-go { font: 400 max(26rpx, 12px)/1 var(--sans); color: var(--rust-deep); }
-.ep-none { font: 400 max(21rpx, 10px)/1.4 var(--sans); color: var(--muted); }
-.ep-foot { margin-top: 16rpx; padding-top: 12rpx; border-top: 2rpx solid var(--border); font: 400 max(20rpx, 10px)/1.4 var(--sans); color: var(--faint); }
+.ep-none { font: 400 max(21rpx, 11px)/1.4 var(--sans); color: var(--muted); }
+.ep-foot { margin-top: 16rpx; padding-top: 12rpx; border-top: 2rpx solid var(--border); font: 400 max(20rpx, 11px)/1.4 var(--sans); color: var(--faint); }
 
 .daily-card { padding: 20rpx 24rpx; border-radius: var(--r-card); }
 /* 正在改旧记录的状态条：明确到"改哪一天"，别让人误改今天 */
@@ -3934,10 +3934,10 @@ function openDanger(d: DangerSignal) {
   margin-bottom: 16rpx; padding: 14rpx 18rpx; border-radius: 10rpx;
   background: rgba(140,74,52,.09);
 }
-.daily-edit-t { flex: 1; font: 500 max(22rpx, 10px)/1.4 var(--sans); color: var(--rust-deep); }
+.daily-edit-t { flex: 1; font: 500 max(22rpx, 11px)/1.4 var(--sans); color: var(--rust-deep); }
 .daily-edit-btns { display: flex; gap: 20rpx; flex: none; }
 .daily-edit-ok { font: 600 max(23rpx, 11px)/1.4 var(--sans); color: var(--rust-deep); }
-.daily-edit-cancel { font: 400 max(22rpx, 10px)/1.4 var(--sans); color: var(--muted); }
+.daily-edit-cancel { font: 400 max(22rpx, 11px)/1.4 var(--sans); color: var(--muted); }
 
 /* 补记昨天：入口和"正在补记"两条状态共用一行，热区照旧 46.5px */
 .daily-day { display: flex; align-items: center; margin-top: 4rpx; }
@@ -3948,10 +3948,10 @@ function openDanger(d: DangerSignal) {
   text-decoration: underline; text-underline-offset: 3px;
 }
 .daily-day-on { display: flex; align-items: center; justify-content: space-between; gap: 12rpx; width: 100%; min-height: 46.5px; }
-.daily-day-t { font: 500 max(22rpx, 10px)/1.3 var(--sans); color: var(--rust-deep); }
+.daily-day-t { font: 500 max(22rpx, 11px)/1.3 var(--sans); color: var(--rust-deep); }
 .daily-day-back {
   display: flex; align-items: center; min-height: 46.5px;
-  font: 500 max(22rpx, 10px)/1.3 var(--sans); color: var(--rust);
+  font: 500 max(22rpx, 11px)/1.3 var(--sans); color: var(--rust);
   text-decoration: underline; text-underline-offset: 3px;
 }
 .daily-row { display: flex; align-items: center; gap: 16rpx; padding: 4rpx 0; }
@@ -3966,7 +3966,7 @@ function openDanger(d: DangerSignal) {
   font: 400 max(24rpx, 12px)/1 var(--sans); color: var(--muted);
 }
 .daily-opt.on { background: var(--rust); border-color: var(--rust); color: #fff; }
-.daily-done { padding-top: 12rpx; font: 400 max(20rpx, 10px)/1.4 var(--sans); color: var(--faint); }
+.daily-done { padding-top: 12rpx; font: 400 max(20rpx, 11px)/1.4 var(--sans); color: var(--faint); }
 
 .sym-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16rpx; }
 .sym-chip {
@@ -4001,13 +4001,13 @@ function openDanger(d: DangerSignal) {
 .shot-icon { font-size: 36rpx; }
 .shot-l { flex: 1; min-width: 0; }
 .shot-t { display: block; font: 500 max(26rpx, 11px)/1.3 var(--sans); color: var(--ink); }
-.shot-s { display: block; margin-top: 2rpx; font: 400 max(20rpx, 10px)/1.4 var(--sans); color: var(--faint); }
+.shot-s { display: block; margin-top: 2rpx; font: 400 max(20rpx, 11px)/1.4 var(--sans); color: var(--faint); }
 .shot-go { font: 400 var(--caret-size)/1 var(--sans); color: var(--caret); }
 
 .stool-card { margin-top: 16rpx; padding: 24rpx; border-radius: var(--r-card); }
 .stool-head { margin-bottom: 16rpx; }
 .stool-title { font: 500 max(28rpx, 12px)/1.2 var(--serif); color: var(--ink); }
-.stool-sub { display: block; margin-top: 4rpx; font: 400 max(20rpx, 10px)/1.3 var(--sans); color: var(--faint); }
+.stool-sub { display: block; margin-top: 4rpx; font: 400 max(20rpx, 11px)/1.3 var(--sans); color: var(--faint); }
 /* 4 列网格：每格约 150rpx 宽，形状描述能一行放下 */
 .stool-scale { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10rpx; }
 .stool-opt {
@@ -4027,14 +4027,14 @@ function openDanger(d: DangerSignal) {
 .stool-bar.hard { background: var(--faint); width: 30%; }
 .stool-bar.ideal { background: #7ec8b8; }
 .stool-bar.loose { background: var(--rust); opacity: .55; }
-.stool-shape { font: 400 max(20rpx, 10px)/1.3 var(--sans); color: var(--faint); }
+.stool-shape { font: 400 max(20rpx, 11px)/1.3 var(--sans); color: var(--faint); }
 .stool-colors { display: flex; gap: 8rpx; margin-top: 16rpx; flex-wrap: wrap; }
 .color-dot {
   /* 6 颗颜色按钮原约 46×27dp，热区不足 48dp；抬到 48px 高，视觉靠 padding 居中不变。 */
   display: inline-flex; align-items: center; justify-content: center;
   min-height: 48px; box-sizing: border-box;
   padding: 10rpx 16rpx; border-radius: var(--r-pill); border: 2rpx solid var(--line);
-  font: 400 max(20rpx, 10px)/1 var(--sans); color: var(--muted);
+  font: 400 max(20rpx, 11px)/1 var(--sans); color: var(--muted);
 }
 .color-dot.on { border-color: var(--rust); background: var(--rust-soft); color: var(--rust-deep); }
 
@@ -4047,7 +4047,7 @@ function openDanger(d: DangerSignal) {
   display: inline-flex; align-items: center; justify-content: center;
   min-height: 48px; box-sizing: border-box;
   padding: 12rpx 20rpx; border-radius: var(--r-pill); border: 2rpx solid var(--line);
-  font: 400 max(22rpx, 10px)/1 var(--sans); color: var(--muted);
+  font: 400 max(22rpx, 11px)/1 var(--sans); color: var(--muted);
 }
 .sev-opt.on, .count-opt.on { background: var(--rust); border-color: var(--rust); color: #fff; }
 .note-input {
@@ -4057,7 +4057,7 @@ function openDanger(d: DangerSignal) {
 }
 .detail-actions { display: flex; gap: 12rpx; margin-top: 20rpx; }
 .edit-cancel { margin-top: 12rpx; text-align: center; }
-.edit-cancel text { font: 400 max(22rpx, 10px)/1.4 var(--sans); color: var(--faint); }
+.edit-cancel text { font: 400 max(22rpx, 11px)/1.4 var(--sans); color: var(--faint); }
 .photo-btn, .save-btn {
   flex: 1; height: var(--tap-secondary); display: flex; align-items: center; justify-content: center;
   border-radius: var(--r-pill); font: 500 max(26rpx, 11px)/1 var(--serif);
@@ -4212,7 +4212,7 @@ function openDanger(d: DangerSignal) {
 .ls-grp { padding-top: 16rpx; }
 .ls-gt {
   display: block; padding-bottom: 6rpx;
-  font: 600 max(21rpx, 10px)/1.2 var(--sans); letter-spacing: 1rpx; color: var(--rust);
+  font: 600 max(21rpx, 11px)/1.2 var(--sans); letter-spacing: 1rpx; color: var(--rust);
 }
 /* 一行流式：指标名 → 数值 → 参考区间 → 差值，读起来是一句话。
    为什么不做「左右两列对齐」：实测在这种 scroll-view 里右对齐会被推出去
@@ -4231,15 +4231,15 @@ function openDanger(d: DangerSignal) {
 /* 越界才上色：区间内的一律用正文色，免得满屏都是警告色 */
 .ls-v.f-high, .ls-v.f-low { color: var(--rust-deep); }
 .ls-v.f-nearHigh, .ls-v.f-nearLow { color: #a8703f; }
-.ls-ref { font: 400 max(20rpx, 10px)/1.35 var(--sans); color: var(--faint); font-variant-numeric: tabular-nums; }
-.ls-delta { font: 500 max(21rpx, 10px)/1.35 var(--mono); color: var(--muted); font-variant-numeric: tabular-nums; }
-.ls-dhint { display: block; padding: 12rpx 0 4rpx; font: 400 max(20rpx, 10px)/1.4 var(--sans); color: var(--faint); }
+.ls-ref { font: 400 max(20rpx, 11px)/1.35 var(--sans); color: var(--faint); font-variant-numeric: tabular-nums; }
+.ls-delta { font: 500 max(21rpx, 11px)/1.35 var(--mono); color: var(--muted); font-variant-numeric: tabular-nums; }
+.ls-dhint { display: block; padding: 12rpx 0 4rpx; font: 400 max(20rpx, 11px)/1.4 var(--sans); color: var(--faint); }
 .ls-note {
   display: block; margin-top: 12rpx; padding: 12rpx 16rpx;
   border-radius: var(--r-card-in); background: rgba(0,0,0,.03);
   font: 400 max(22rpx, 11px)/1.5 var(--sans); color: var(--ink);
 }
-.ls-foot { display: block; padding: 14rpx 0 6rpx; font: 400 max(20rpx, 10px)/1.4 var(--sans); color: var(--faint); }
+.ls-foot { display: block; padding: 14rpx 0 6rpx; font: 400 max(20rpx, 11px)/1.4 var(--sans); color: var(--faint); }
 .ls-del {
   display: flex; align-items: center; justify-content: center;
   min-height: 48px; margin: 12rpx 0 8rpx;
@@ -4324,7 +4324,7 @@ function openDanger(d: DangerSignal) {
 .visit-card { padding: 16rpx; border-radius: var(--r-card); }
 .visit-row { display: flex; gap: 12rpx; margin-bottom: 12rpx; }
 .visit-row:last-child { margin-bottom: 0; }
-.visit-tip { display: block; padding: 8rpx 4rpx 0; font: 400 max(20rpx, 10px)/1.4 var(--sans); color: var(--faint); }
+.visit-tip { display: block; padding: 8rpx 4rpx 0; font: 400 max(20rpx, 11px)/1.4 var(--sans); color: var(--faint); }
 
 /* 复查倒计时：一直挂在顶部，剩 3 天转红 */
 .recheck {
@@ -4337,11 +4337,11 @@ function openDanger(d: DangerSignal) {
 .rc-l { display: flex; flex-direction: column; gap: 4rpx; min-width: 0; }
 .rc-num { font: 600 max(28rpx, 12px)/1.2 var(--serif); color: var(--ink); }
 .recheck.soon .rc-num { color: var(--rust-deep); }
-.rc-sub { font: 400 max(22rpx, 10px)/1.3 var(--sans); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rc-sub { font: 400 max(22rpx, 11px)/1.3 var(--sans); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rc-r { display: flex; flex-direction: column; align-items: flex-end; gap: 6rpx; flex: none; }
-.rc-date { font: 500 max(22rpx, 10px)/1 var(--mono); color: var(--faint); }
+.rc-date { font: 500 max(22rpx, 11px)/1 var(--mono); color: var(--faint); }
 .rc-call {
-  font: 500 max(22rpx, 10px)/1 var(--sans); color: var(--rust);
+  font: 500 max(22rpx, 11px)/1 var(--sans); color: var(--rust);
   padding: 8rpx 18rpx; border: 2rpx solid var(--rust-soft); border-radius: var(--r-pill);
 }
 
@@ -4361,7 +4361,7 @@ function openDanger(d: DangerSignal) {
 }
 .note-actions { display: flex; gap: 12rpx; align-items: center; margin-top: 16rpx; }
 .note-btn {
-  font: 500 max(22rpx, 10px)/1 var(--sans); color: var(--muted);
+  font: 500 max(22rpx, 11px)/1 var(--sans); color: var(--muted);
   padding: 14rpx 20rpx; border: 2rpx solid var(--line); border-radius: var(--r-pill);
 }
 .note-save { margin-left: auto; }
@@ -4369,9 +4369,9 @@ function openDanger(d: DangerSignal) {
 
 /* 就诊行：复查 + 电话 */
 .tl-vet-extra { display: flex; gap: 16rpx; align-items: center; margin-top: 6rpx; flex-wrap: wrap; }
-.tl-recheck { font: 400 max(22rpx, 10px)/1.4 var(--sans); color: var(--rust); }
+.tl-recheck { font: 400 max(22rpx, 11px)/1.4 var(--sans); color: var(--rust); }
 .tl-phone {
-  font: 500 max(22rpx, 10px)/1.4 var(--mono); color: var(--rust);
+  font: 500 max(22rpx, 11px)/1.4 var(--mono); color: var(--rust);
   padding: 6rpx 16rpx; border: 2rpx solid var(--rust-soft); border-radius: var(--r-pill);
 }
 /* 「记医嘱 ›」：视觉高度压到和电话行一致，热区靠透明 padding 撑到 48dp
@@ -4380,7 +4380,7 @@ function openDanger(d: DangerSignal) {
   display: inline-flex; align-items: center; justify-content: center;
   min-height: 46.5px; min-width: 88rpx;
   margin: -13px 0; padding: 0 8rpx;
-  font: 500 max(22rpx, 10px)/1.4 var(--sans); color: var(--rust);
+  font: 500 max(22rpx, 11px)/1.4 var(--sans); color: var(--rust);
 }
 .tl-rx-link:active { opacity: .6; }
 .data-row.disabled { opacity: .38; }
@@ -4392,8 +4392,8 @@ function openDanger(d: DangerSignal) {
   border: 2rpx solid var(--line); background: rgba(255,255,255,.6);
   font: 500 max(26rpx, 11px)/1 var(--mono); color: var(--ink);
 }
-.vital-unit { font: 400 max(22rpx, 10px)/1 var(--sans); color: var(--faint); }
-.vital-range { margin-left: auto; font: 400 max(18rpx, 10px)/1 var(--sans); color: var(--faint); opacity: .8; }
+.vital-unit { font: 400 max(22rpx, 11px)/1 var(--sans); color: var(--faint); }
+.vital-range { margin-left: auto; font: 400 max(18rpx, 11px)/1 var(--sans); color: var(--faint); opacity: .8; }
 .vital-actions { margin-top: 12rpx; display: flex; justify-content: flex-end; gap: 12rpx; }
 /* 「记下来」是"量一下"这段唯一的出口，按 48dp 走。
    注意 .med-btn 全局还是 72rpx(≈36dp)，全线替换会动到十几处布局，
@@ -4411,7 +4411,7 @@ function openDanger(d: DangerSignal) {
   margin-top: 16rpx; padding: 16rpx 20rpx; border-radius: var(--r-card-in);
   background: rgba(169, 80, 47, .06); display: flex; align-items: center; gap: 12rpx;
 }
-.repeat-t { flex: 1; font: 400 max(22rpx, 10px)/1.4 var(--sans); color: var(--rust-deep); }
+.repeat-t { flex: 1; font: 400 max(22rpx, 11px)/1.4 var(--sans); color: var(--rust-deep); }
 .repeat-go { font: 500 max(24rpx, 12px)/1 var(--sans); color: var(--rust); }
 
 .cal-card {
@@ -4423,7 +4423,7 @@ function openDanger(d: DangerSignal) {
 }
 .cal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10rpx; }
 .cal-title { font: 500 max(24rpx, 11px)/1.2 var(--sans); color: var(--muted); }
-.cal-sub { font: 400 max(20rpx, 10px)/1 var(--sans); color: var(--faint); }
+.cal-sub { font: 400 max(20rpx, 11px)/1 var(--sans); color: var(--faint); }
 
 /* 月份切换：‹ 2026年12月 ›。热区 46.5px（48dp），视觉上用负外边距压回去，
    不然卡片头会被两个大按钮顶得很高。 */
@@ -4438,7 +4438,7 @@ function openDanger(d: DangerSignal) {
 
 /* 星期表头：和格子同宽同列，视觉上是一张表 */
 .cal-week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8rpx; margin-bottom: 6rpx; }
-.cal-w { text-align: center; font: 400 max(18rpx, 10px)/1 var(--sans); color: var(--faint); }
+.cal-w { text-align: center; font: 400 max(18rpx, 11px)/1 var(--sans); color: var(--faint); }
 
 /* 和「打卡日历」「预算日历」同一套画法：淡白瓦片 + 圆角。
    两套编码互不冒充：**整块染淡锈 = 这天有记录**，**底部短横 = 今天**。
@@ -4481,7 +4481,7 @@ function openDanger(d: DangerSignal) {
 .filter-chip {
   padding: 10rpx 22rpx; border-radius: var(--r-pill);
   border: 2rpx solid var(--line); background: rgba(255,255,255,.5);
-  font: 400 max(22rpx, 10px)/1 var(--sans); color: var(--muted);
+  font: 400 max(22rpx, 11px)/1 var(--sans); color: var(--muted);
 }
 .filter-chip.on { background: var(--rust); border-color: var(--rust); color: #fff; }
 
@@ -4499,15 +4499,15 @@ function openDanger(d: DangerSignal) {
 }
 .med-rx-slots { display: flex; align-items: center; gap: 14rpx; }
 .med-rx-slot { display: flex; align-items: baseline; gap: 5rpx; }
-.med-rx-sl { font: 500 max(20rpx, 10px)/1 var(--sans); color: var(--faint); }
-.med-rx-st { font: 500 max(20rpx, 10px)/1 var(--mono); color: var(--faint); }
+.med-rx-sl { font: 500 max(20rpx, 11px)/1 var(--sans); color: var(--faint); }
+.med-rx-st { font: 500 max(20rpx, 11px)/1 var(--mono); color: var(--faint); }
 .med-rx-slot.done .med-rx-st { color: var(--ink); }
 .med-rx-slot.due .med-rx-st, .med-rx-slot.due .med-rx-sl { color: var(--rust); }
 .med-rx-slot.next .med-rx-sl { text-decoration: underline; text-underline-offset: 3px; }
 .med-manual { margin-top: 18rpx; }
 .med-manual-k {
   display: block; margin-bottom: 8rpx;
-  font: 500 max(20rpx, 10px)/1.3 var(--sans); color: var(--faint);
+  font: 500 max(20rpx, 11px)/1.3 var(--sans); color: var(--faint);
 }
 
 .med-card { display: flex; gap: 12rpx; padding: 16rpx; border-radius: var(--r-card); }
@@ -4548,7 +4548,7 @@ function openDanger(d: DangerSignal) {
    字号给到 14px：12px 的 › 在真机上缩成一个点，用户看不出这里能点。 */
 .tl-day-go { flex: none; margin-right: 4rpx; }
 .tl-day-t { font: 500 max(26rpx, 11px)/1.2 var(--serif); color: var(--ink); }
-.tl-day-n { font: 400 max(20rpx, 10px)/1 var(--sans); color: var(--faint); }
+.tl-day-n { font: 400 max(20rpx, 11px)/1 var(--sans); color: var(--faint); }
 .tl-list { overflow: hidden; }
 .tl-row { display: flex; align-items: flex-start; gap: 12rpx; padding: 12rpx 0; }
 /* 聚合展开的明细缩进一档 + 左侧细线，表明显细属于上面那条聚合 */
@@ -4567,8 +4567,8 @@ function openDanger(d: DangerSignal) {
 .tl-dot.daily { background: var(--faint); }
 .tl-main { flex: 1; }
 .tl-t { display: block; font: 400 max(24rpx, 11px)/1.4 var(--sans); color: var(--ink); }
-.tl-detail { display: block; margin-top: 2rpx; font: 400 max(20rpx, 10px)/1.4 var(--sans); color: var(--muted); }
-.tl-note { display: block; margin-top: 2rpx; font: 400 max(20rpx, 10px)/1.4 var(--sans); color: var(--faint); }
+.tl-detail { display: block; margin-top: 2rpx; font: 400 max(20rpx, 11px)/1.4 var(--sans); color: var(--muted); }
+.tl-note { display: block; margin-top: 2rpx; font: 400 max(20rpx, 11px)/1.4 var(--sans); color: var(--faint); }
 .tl-photo {
   width: 128rpx; height: 128rpx; margin-top: 10rpx;
   border-radius: var(--r-input); background: var(--line);
@@ -4584,7 +4584,7 @@ function openDanger(d: DangerSignal) {
   border-radius: var(--r-card-in);
   background: rgba(126,200,184,.10); border: 2rpx solid rgba(126,200,184,.28);
 }
-.day-brief-k { font: 500 max(20rpx, 10px)/1 var(--mono); color: #35706a; flex: none; letter-spacing: 1rpx; }
+.day-brief-k { font: 500 max(20rpx, 11px)/1 var(--mono); color: #35706a; flex: none; letter-spacing: 1rpx; }
 .day-brief-v { flex: 1; min-width: 0; font: 400 max(24rpx, 11px)/1.3 var(--sans); color: var(--ink);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .day-brief-go { font: 400 var(--caret-size)/1 var(--sans); color: var(--caret); flex: none; }
@@ -4630,8 +4630,8 @@ function openDanger(d: DangerSignal) {
 .fold-head:active { transform: scale(.995); }
 .fold-l { flex: 1; min-width: 0; }
 .fold-t { display: block; font: 600 max(28rpx, 12px)/1.2 var(--serif); color: var(--ink); }
-.fold-s { display: block; margin-top: 3rpx; font: 400 max(20rpx, 10px)/1.4 var(--sans); color: var(--faint); }
-.fold-n { font: 400 max(20rpx, 10px)/1 var(--mono); color: var(--faint); flex: none; }
+.fold-s { display: block; margin-top: 3rpx; font: 400 max(20rpx, 11px)/1.4 var(--sans); color: var(--faint); }
+.fold-n { font: 400 max(20rpx, 11px)/1 var(--mono); color: var(--faint); flex: none; }
 .fold-go { flex: none; margin-left: 4rpx; }
 
 .data-card { padding: 8rpx 24rpx 16rpx; border-radius: var(--r-card); }
@@ -4639,10 +4639,10 @@ function openDanger(d: DangerSignal) {
 .data-row:last-of-type { border-bottom: none; }
 .data-l { flex: 1; }
 .data-t { display: block; font: 500 max(26rpx, 11px)/1.3 var(--sans); color: var(--ink); }
-.data-s { display: block; margin-top: 2rpx; font: 400 max(20rpx, 10px)/1.4 var(--sans); color: var(--faint); }
+.data-s { display: block; margin-top: 2rpx; font: 400 max(20rpx, 11px)/1.4 var(--sans); color: var(--faint); }
 .data-go { font: 400 var(--caret-size)/1 var(--sans); color: var(--caret); }
 .danger-row-data .data-t { color: var(--rust); }
-.data-count { display: block; padding-top: 12rpx; font: 400 max(20rpx, 10px)/1.4 var(--sans); color: var(--faint); }
+.data-count { display: block; padding-top: 12rpx; font: 400 max(20rpx, 11px)/1.4 var(--sans); color: var(--faint); }
 /* 备份提醒：不吓人，但要在"管理数据"这个语境里说清楚 */
 .data-backup {
   margin-top: 10rpx; padding: 16rpx 18rpx;
@@ -4651,7 +4651,7 @@ function openDanger(d: DangerSignal) {
   border-left: 4rpx solid rgba(169, 80, 47, .35);
 }
 .data-backup-t {
-  font: 400 max(21rpx, 10px)/1.5 var(--sans); color: var(--muted);
+  font: 400 max(21rpx, 11px)/1.5 var(--sans); color: var(--muted);
 }
 
 /* 档案段顶部的摘要卡：底色/边线用全局 .glass，间距和行排布与 .data-card 同族，
@@ -4663,19 +4663,19 @@ function openDanger(d: DangerSignal) {
 .arch-card:active { transform: scale(.995); }
 .arch-hd { display: flex; align-items: baseline; gap: 10rpx; }
 .arch-t { flex: 1; min-width: 0; font: 600 max(26rpx, 11px)/1.3 var(--serif); color: var(--ink); }
-.arch-n { flex: none; font: 400 max(20rpx, 10px)/1 var(--mono); color: var(--faint); }
+.arch-n { flex: none; font: 400 max(20rpx, 11px)/1 var(--mono); color: var(--faint); }
 .arch-go { flex: none; font: 400 var(--caret-size)/1 var(--sans); color: var(--caret); }
 .arch-rows { display: flex; flex-direction: column; gap: 6rpx; margin-top: 12rpx; }
 .arch-row { display: flex; align-items: baseline; gap: 8rpx; }
 .arch-name { font: 400 max(22rpx, 11px)/1.4 var(--sans); color: var(--faint); }
 .arch-v { font: 500 max(24rpx, 12px)/1.2 var(--mono); color: var(--ink); }
-.arch-u { font: 400 max(20rpx, 10px)/1 var(--mono); color: var(--faint); }
-.arch-meta { display: block; margin-top: 8rpx; font: 400 max(20rpx, 10px)/1.4 var(--sans); color: var(--faint); }
+.arch-u { font: 400 max(20rpx, 11px)/1 var(--mono); color: var(--faint); }
+.arch-meta { display: block; margin-top: 8rpx; font: 400 max(20rpx, 11px)/1.4 var(--sans); color: var(--faint); }
 
 /* 长按提示紧贴筛选条：原来在时间线末尾，19 条时要滑 1.6 屏才看得到 */
 .tl-hint-row { display: flex; justify-content: flex-end; padding: 0 2rpx 8rpx; }
-.tl-hint { font: 400 max(20rpx, 10px)/1.4 var(--sans); color: var(--faint); opacity: .85; }
-.tl-time { font: 400 max(20rpx, 10px)/1 var(--mono); color: var(--faint); }
+.tl-hint { font: 400 max(20rpx, 11px)/1.4 var(--sans); color: var(--faint); opacity: .85; }
+.tl-time { font: 400 max(20rpx, 11px)/1 var(--mono); color: var(--faint); }
 /* 撤销条：深色浮在底部，跟米纸界面拉开对比，一眼看到「撤销」在哪 */
 /* 回到顶部：48dp 圆形，避开底部 tabBar 与撤销条（撤销条 bottom 48rpx 高 52px） */
 .back-top {
@@ -4741,7 +4741,7 @@ function openDanger(d: DangerSignal) {
 }
 .act-row:active { background: rgba(169, 80, 47, .06); }
 .act-t { font: 500 max(28rpx, 13px)/1.25 var(--serif); color: var(--ink); }
-.act-s { font: 400 max(21rpx, 10px)/1.35 var(--sans); color: var(--faint); }
+.act-s { font: 400 max(21rpx, 11px)/1.35 var(--sans); color: var(--faint); }
 .act-cancel {
   display: flex; align-items: center; justify-content: center;
   min-height: 46.5px; margin-top: 6rpx;
@@ -4782,7 +4782,7 @@ function openDanger(d: DangerSignal) {
   display: block; font: 500 max(30rpx, 13px)/1.3 var(--serif); color: var(--ink);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-.pet-s { display: block; margin-top: 2rpx; font: 400 max(21rpx, 10px)/1.3 var(--sans); color: var(--faint); }
+.pet-s { display: block; margin-top: 2rpx; font: 400 max(21rpx, 11px)/1.3 var(--sans); color: var(--faint); }
 .pet-ck { flex: none; font: 600 max(26rpx, 12px)/1 var(--sans); color: var(--rust); }
 .pet-cancel {
   display: flex; align-items: center; justify-content: center;
@@ -4800,7 +4800,7 @@ function openDanger(d: DangerSignal) {
 /* 提示压在图下面、按钮上面：不抢眼，但发之前一定看得到 */
 .rep-hint {
   display: block; text-align: center;
-  font: 400 max(21rpx, 10px)/1.45 var(--sans); color: rgba(255, 255, 255, .82);
+  font: 400 max(21rpx, 11px)/1.45 var(--sans); color: rgba(255, 255, 255, .82);
 }
 .rep-actions { display: flex; gap: 16rpx; }
 .rep-btn {

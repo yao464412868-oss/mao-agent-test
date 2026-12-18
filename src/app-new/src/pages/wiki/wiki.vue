@@ -336,10 +336,13 @@ function open(id: string) {
  */
 function openMap() {
   const kw = '24小时动物医院'
-  if (typeof window !== 'undefined' && (window as any).open) {
-    ;(window as any).open('https://map.baidu.com/search/' + encodeURIComponent(kw), '_blank')
-    return
-  }
+  try {
+    if (typeof window !== 'undefined' && (window as any).open) {
+      ;(window as any).open('https://map.baidu.com/search/' + encodeURIComponent(kw), '_blank')
+    }
+  } catch { /* 壳 WebView 里 window.open 可能直接失败，下面的复制兜底 */ }
+  /* 壳 WebView 没有处理 window.open（点了没反应，也无提示）→ 一律再复制关键词并提示，
+     保证用户总有一条能走的路（UX 评审 NOTE：wiki openMap 无降级提示） */
   uni.setClipboardData({
     data: kw,
     success: () => uni.showToast({ title: say('toast.t038'), icon: 'none' })
@@ -407,7 +410,7 @@ const _unused: Kind[] = []
 }
 .hero-h { display: flex; flex-wrap: wrap; align-items: center; gap: 8rpx 16rpx; margin-bottom: 16rpx; min-height: 88rpx; }
 .hh-b { font: 600 31rpx/1 var(--sans); color: var(--ink); }
-.hh-en { font: 400 max(18rpx, 10px)/1 var(--mono); letter-spacing: 2.6rpx; color: var(--faint); white-space: nowrap; }
+.hh-en { font: 400 max(18rpx, 11px)/1 var(--mono); letter-spacing: 2.6rpx; color: var(--faint); white-space: nowrap; }
 .hh-go {
   position: relative;
   margin-left: auto; display: flex; align-items: center; gap: 6rpx;
@@ -476,13 +479,13 @@ const _unused: Kind[] = []
 }
 .s-txt { flex: 1; min-width: 0; }
 .s-b { display: block; font: 600 max(29rpx, 12px)/1.2 var(--sans); color: var(--rust-deep); }
-.s-i { display: block; margin-top: 4rpx; font: 400 max(22rpx, 10px)/1.3 var(--sans); color: var(--muted); }
+.s-i { display: block; margin-top: 4rpx; font: 400 max(22rpx, 11px)/1.3 var(--sans); color: var(--muted); }
 .s-go { flex: none; font-size: var(--caret-size); line-height: 1; color: var(--caret); }
 
 .gh { display: flex; align-items: center; gap: 16rpx; padding: 2rpx 4rpx 10rpx; min-height: 88rpx; }
 .gh-b { font: 600 max(30rpx, 12px)/1 var(--sans); color: var(--ink); }
-.gh-en { font: 400 max(18rpx, 10px)/1 var(--mono); letter-spacing: 2.8rpx; color: var(--faint); }
-.gh-more { margin-left: auto; display: inline-flex; align-items: center; min-height: 88rpx; font: 400 max(22rpx, 10px)/1 var(--sans); color: var(--faint); }
+.gh-en { font: 400 max(18rpx, 11px)/1 var(--mono); letter-spacing: 2.8rpx; color: var(--faint); }
+.gh-more { margin-left: auto; display: inline-flex; align-items: center; min-height: 88rpx; font: 400 max(22rpx, 11px)/1 var(--sans); color: var(--faint); }
 
 .rows { margin-bottom: 22rpx; }
 .row { display: flex; align-items: center; min-height: 90rpx; padding: 0 4rpx; border-bottom: 2rpx solid rgba(33, 30, 26, .07); }
@@ -492,18 +495,18 @@ const _unused: Kind[] = []
 .row-top { display: flex; align-items: center; gap: 12rpx; }
 .r-t { flex: 1; font: 400 max(29rpx, 12px)/1.3 var(--sans); color: var(--ink); }
 .r-line { display: block; margin-top: 8rpx; font: 400 max(24rpx, 11px)/1.5 var(--sans); color: var(--muted); }
-.r-flag { flex: none; display: flex; align-items: center; gap: 10rpx; font: 600 max(21rpx, 10px)/1 var(--sans); color: var(--rust-deep); }
+.r-flag { flex: none; display: flex; align-items: center; gap: 10rpx; font: 600 max(21rpx, 11px)/1 var(--sans); color: var(--rust-deep); }
 .r-flag::before { content: ""; display: block; width: 14rpx; height: 14rpx; border-radius: 3rpx; background: var(--rust); }
 .r-flag.soft { color: var(--muted); }
 .r-flag.soft::before { background: rgba(33, 30, 26, .28); }
-.r-kind { flex: none; font: 500 max(20rpx, 10px)/1 var(--mono); color: var(--faint); }
+.r-kind { flex: none; font: 500 max(20rpx, 11px)/1 var(--mono); color: var(--faint); }
 /* 行尾 › 是「这行能点」的唯一视觉提示，非文本对比度要求 3:1；.3 只有 1.88 */
 .r-go { flex: none; margin-left: 8rpx; font-size: 32rpx; line-height: 1; color: rgba(33, 30, 26, .5); }
 .sugg-head {
   display: block; padding: 16rpx 4rpx 20rpx;
-  font: 400 max(20rpx, 10px)/1 var(--mono); letter-spacing: 2rpx; color: var(--faint);
+  font: 400 max(20rpx, 11px)/1 var(--mono); letter-spacing: 2rpx; color: var(--faint);
 }
-.crumb-n { margin-left: auto; font: 400 max(21rpx, 10px)/1 var(--mono); color: var(--faint); }
+.crumb-n { margin-left: auto; font: 400 max(21rpx, 11px)/1 var(--mono); color: var(--faint); }
 
 /* ================= 底部输入条 ================= */
 .searchbar {

@@ -109,7 +109,7 @@ onLoad(() => {
 .doc-head { padding: 36rpx 0 24rpx; border-bottom: 2rpx solid var(--line); }
 .doc-en {
   display: block;
-  font: 600 max(20rpx, 10px)/1 var(--mono);
+  font: 600 max(20rpx, 11px)/1 var(--mono);
   letter-spacing: 3rpx;
   color: var(--rust);
 }
@@ -122,7 +122,7 @@ onLoad(() => {
 .doc-meta {
   display: block;
   margin-top: 10rpx;
-  font: 400 max(21rpx, 10px)/1.4 var(--sans);
+  font: 400 max(21rpx, 11px)/1.4 var(--sans);
   color: var(--faint);
 }
 .lead {
@@ -151,17 +151,17 @@ onLoad(() => {
 .row-main { flex: 1; min-width: 0; }
 .row-top { display: flex; align-items: baseline; gap: 10rpx; flex-wrap: wrap; }
 .row-name { font: 600 max(26rpx, 11px)/1.3 var(--sans); color: var(--ink); }
-.row-ver { font: 400 max(20rpx, 10px)/1.3 var(--mono); color: var(--faint); }
+.row-ver { font: 400 max(20rpx, 11px)/1.3 var(--mono); color: var(--faint); }
 .row-role {
   display: block;
   margin-top: 6rpx;
-  font: 400 max(22rpx, 10px)/1.5 var(--sans);
+  font: 400 max(22rpx, 11px)/1.5 var(--sans);
   color: rgba(33, 30, 26, .6);
 }
 .row-holder {
   display: block;
   margin-top: 4rpx;
-  font: 400 max(21rpx, 10px)/1.4 var(--sans);
+  font: 400 max(21rpx, 11px)/1.4 var(--sans);
   color: rgba(33, 30, 26, .42);
 }
 /* 许可类型做成可点的胶囊：用户会想"Apache-2.0 到底是什么意思" */
@@ -193,7 +193,7 @@ onLoad(() => {
 .doc-foot { margin-top: 44rpx; padding-top: 24rpx; border-top: 2rpx solid var(--line); }
 .foot-line {
   display: block;
-  font: 400 max(21rpx, 10px)/1.7 var(--sans);
+  font: 400 max(21rpx, 11px)/1.7 var(--sans);
   color: rgba(33, 30, 26, .42);
 }
 
@@ -225,7 +225,7 @@ onLoad(() => {
 }
 .lic-en {
   display: block;
-  font: 600 max(19rpx, 10px)/1 var(--mono);
+  font: 600 max(19rpx, 11px)/1 var(--mono);
   letter-spacing: 3rpx;
   color: var(--rust);
 }
@@ -245,7 +245,7 @@ onLoad(() => {
 .lic-note {
   display: block;
   margin-top: 18rpx;
-  font: 400 max(20rpx, 10px)/1.5 var(--sans);
+  font: 400 max(20rpx, 11px)/1.5 var(--sans);
   color: rgba(33, 30, 26, .42);
 }
 .lic-btn {

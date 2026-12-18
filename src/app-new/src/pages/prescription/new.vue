@@ -1266,7 +1266,7 @@ onLoad(async (q: any) => {
   background: rgba(255,255,255,.68); border: 2rpx solid var(--line);
 }
 .card-h { font: 600 max(27rpx, 12px)/1.3 var(--sans); color: var(--ink); }
-.card-sub { display: block; margin-top: 6rpx; font: 400 max(22rpx, 10px)/1.45 var(--sans); color: var(--faint); }
+.card-sub { display: block; margin-top: 6rpx; font: 400 max(22rpx, 11px)/1.45 var(--sans); color: var(--faint); }
 .card-head { margin-bottom: 14rpx; }
 /* 表头折叠行：整行 48dp 可点，右边一个 caret 表示能展开 */
 .card-fold { display: flex; align-items: center; gap: 12rpx; min-height: 46.5px; margin: -6rpx 0; }
@@ -1274,7 +1274,7 @@ onLoad(async (q: any) => {
 .cf-l { flex: 1; min-width: 0; }
 .cf-s {
   display: block; margin-top: 4rpx;
-  font: 400 max(22rpx, 10px)/1.4 var(--sans); color: var(--muted);
+  font: 400 max(22rpx, 11px)/1.4 var(--sans); color: var(--muted);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .cf-s.empty { color: var(--faint); }
@@ -1292,7 +1292,7 @@ onLoad(async (q: any) => {
 .seg.on { background: var(--rust); border-color: var(--rust); }
 .seg.on text { color: var(--paper); }
 .seg text { font: 500 max(25rpx, 11px)/1 var(--sans); color: var(--muted); }
-.src-note { font: 400 max(22rpx, 10px)/1.5 var(--sans); color: var(--faint); }
+.src-note { font: 400 max(22rpx, 11px)/1.5 var(--sans); color: var(--faint); }
 .photo-row { display: flex; align-items: center; gap: 16rpx; margin-top: 16rpx; }
 .photo-btn {
   min-height: 88rpx; display: inline-flex; align-items: center;
@@ -1332,7 +1332,7 @@ onLoad(async (q: any) => {
 .photo-next-h {
   display: block;
   margin-top: 6rpx;
-  font: 400 max(21rpx, 10px)/1.55 var(--sans);
+  font: 400 max(21rpx, 11px)/1.55 var(--sans);
   color: rgba(33, 30, 26, .5);
 }
 .raw-input {
@@ -1341,7 +1341,7 @@ onLoad(async (q: any) => {
   border-radius: 12rpx; border: 2rpx solid var(--line); background: rgba(255,255,255,.8);
   font: 400 max(26rpx, 11px)/1.6 var(--sans); color: var(--ink);
 }
-.field-note { display: block; margin-top: 10rpx; font: 400 max(21rpx, 10px)/1.4 var(--sans); color: var(--faint); }
+.field-note { display: block; margin-top: 10rpx; font: 400 max(21rpx, 11px)/1.4 var(--sans); color: var(--faint); }
 /* 两个按钮一排，放不下就各占一整行：200% 字号下原来「按原文自动拆条」被挤成竖排单字、
    「粘贴」独占一大条。允许折行 + 不折字，两个按钮各自完整可读、可点。 */
 .paste-row { display: flex; flex-wrap: wrap; align-items: center; gap: 14rpx; margin-top: 14rpx; }
@@ -1353,7 +1353,7 @@ onLoad(async (q: any) => {
 .paste-btn text, .paste-btn { font: 500 max(23rpx, 11px)/1 var(--sans); color: var(--rust-deep); }
 /* 次要入口（读剪贴板）比主入口轻一档，别两个按钮抢注意力 */
 .paste-btn.ghost { flex: 0 0 auto; min-width: 180rpx; background: rgba(255,255,255,.7); border-color: var(--line); color: var(--muted); }
-.paste-tip { display: block; margin-top: 10rpx; font: 400 max(21rpx, 10px)/1.4 var(--sans); color: var(--faint); }
+.paste-tip { display: block; margin-top: 10rpx; font: 400 max(21rpx, 11px)/1.4 var(--sans); color: var(--faint); }
 .item { border-bottom: 2rpx solid var(--line-soft); }
 .item.ok { background: rgba(169, 80, 47, .04); }
 
@@ -1373,17 +1373,17 @@ onLoad(async (q: any) => {
 }
 .line-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4rpx; }
 .line-title { font: 600 max(27rpx, 12px)/1.25 var(--sans); color: var(--ink); white-space: normal; overflow-wrap: anywhere; }
-.line-meta { font: 400 max(22rpx, 10px)/1.3 var(--sans); color: var(--muted); white-space: normal; overflow-wrap: anywhere; }
+.line-meta { font: 400 max(22rpx, 11px)/1.3 var(--sans); color: var(--muted); white-space: normal; overflow-wrap: anywhere; }
 /* 来源 / 追问：一行小字，不抢标题。追问用琥珀色并带下划线暗示"可点" */
 .line-flags { display: flex; align-items: center; gap: 14rpx; flex-wrap: wrap; }
-.line-auto { font: 400 max(20rpx, 10px)/1.3 var(--sans); color: var(--faint); }
+.line-auto { font: 400 max(20rpx, 11px)/1.3 var(--sans); color: var(--faint); }
 .line-ask {
-  font: 500 max(21rpx, 10px)/1.3 var(--sans); color: #9A6A16;
+  font: 500 max(21rpx, 11px)/1.3 var(--sans); color: #9A6A16;
   border-bottom: 1rpx dashed rgba(154,106,22,.6);
 }
 .line-kind {
   flex: none; padding: 4rpx 12rpx; border-radius: 6rpx;
-  font: 500 max(20rpx, 10px)/1.2 var(--sans); color: rgba(33,30,26,.5);
+  font: 500 max(20rpx, 11px)/1.2 var(--sans); color: rgba(33,30,26,.5);
   background: rgba(33,30,26,.06);
 }
 /* 有"猜的/缺的"字段就变琥珀：用户只需要看这几条 */
@@ -1399,7 +1399,7 @@ onLoad(async (q: any) => {
   margin-top: 12rpx; padding: 14rpx 16rpx;
   border-radius: 10rpx; background: rgba(33,30,26,.04);
 }
-.howto-line { font: 400 max(22rpx, 10px)/1.5 var(--sans); color: rgba(33,30,26,.62); }
+.howto-line { font: 400 max(22rpx, 11px)/1.5 var(--sans); color: rgba(33,30,26,.62); }
 
 /* 批量确认 */
 .batch-row {
@@ -1422,7 +1422,7 @@ onLoad(async (q: any) => {
   background: rgba(255,255,255,.72);
 }
 .kind.on { background: rgba(169,80,47,.1); border-color: rgba(169,80,47,.4); }
-.kind text { font: 500 max(22rpx, 10px)/1 var(--sans); color: var(--muted); }
+.kind text { font: 500 max(22rpx, 11px)/1 var(--sans); color: var(--muted); }
 .kind.on text { color: var(--rust-deep); }
 /* 原来 25×24.5，删除又不可撤销 —— 直接给成 44×44 的方块，别靠伪元素（上下都是表单行，扩出去会误删） */
 .item-del { width: var(--tap-secondary); height: var(--tap-secondary); display: inline-flex; align-items: center; justify-content: center; font-size: 32rpx; color: var(--faint); }
@@ -1469,7 +1469,7 @@ onLoad(async (q: any) => {
 }
 .ck.done::before, .confirm-row.done .ck::before { background: var(--rust); border-color: var(--rust); }
 .add-item { display: flex; align-items: center; justify-content: center; min-height: 88rpx; padding: 8rpx 0 4rpx; text-align: center; font: 500 max(25rpx, 11px)/1 var(--sans); color: var(--rust-deep); }
-.bottom-note { padding: 8rpx 12rpx 20rpx; font: 400 max(22rpx, 10px)/1.55 var(--sans); color: var(--faint); }
+.bottom-note { padding: 8rpx 12rpx 20rpx; font: 400 max(22rpx, 11px)/1.55 var(--sans); color: var(--faint); }
 /* 表单末尾留白：跟着吸底条实测高度走（--dock-h 由脚本按 .dock 实际高度写入，200% 字号下
    提示行折行 + 按钮长高都会重新量）。后面再补 44px 余量：滚到最底时最后一行输入框 /
    「按原文自动拆条」按钮能完整停在吸底条上方，软键盘弹起也不被盖。 */
@@ -1484,7 +1484,7 @@ onLoad(async (q: any) => {
 /* 缺什么，写在按钮上方一行；禁用态按钮本身只写"保存" */
 .dock-hint {
   display: block; text-align: center; padding: 0 0 10rpx;
-  font: 400 max(21rpx, 10px)/1.35 var(--sans); color: var(--faint);
+  font: 400 max(21rpx, 11px)/1.35 var(--sans); color: var(--faint);
 }
 .dock-btn text { font: 600 max(28rpx, 12px)/1.25 var(--serif); letter-spacing: 2rpx; }
 </style>

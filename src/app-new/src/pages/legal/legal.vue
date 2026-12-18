@@ -71,7 +71,7 @@ onLoad((q: any) => {
 }
 .doc-en {
   display: block;
-  font: 600 max(20rpx, 10px)/1 var(--mono);
+  font: 600 max(20rpx, 11px)/1 var(--mono);
   letter-spacing: 3rpx;
   color: var(--rust);
 }
@@ -84,7 +84,7 @@ onLoad((q: any) => {
 .doc-meta {
   display: block;
   margin-top: 10rpx;
-  font: 400 max(21rpx, 10px)/1.4 var(--sans);
+  font: 400 max(21rpx, 11px)/1.4 var(--sans);
   color: var(--faint);
 }
 
@@ -104,7 +104,7 @@ onLoad((q: any) => {
 .pending-h {
   display: block;
   margin-top: 8rpx;
-  font: 400 max(21rpx, 10px)/1.6 var(--sans);
+  font: 400 max(21rpx, 11px)/1.6 var(--sans);
   color: rgba(33, 30, 26, .56);
 }
 
@@ -135,7 +135,7 @@ onLoad((q: any) => {
 }
 .foot-line {
   display: block;
-  font: 400 max(21rpx, 10px)/1.7 var(--sans);
+  font: 400 max(21rpx, 11px)/1.7 var(--sans);
   color: rgba(33, 30, 26, .42);
 }
 </style>

@@ -327,7 +327,7 @@ function goProfile() {
 
 .hd { padding: 24rpx 0 12rpx; }
 .hd-name { display: block; font: 600 40rpx/1.2 var(--serif); color: var(--ink); }
-.hd-sub { display: block; margin-top: 8rpx; font: 400 max(22rpx, 10px)/1.4 var(--sans); color: var(--muted); }
+.hd-sub { display: block; margin-top: 8rpx; font: 400 max(22rpx, 11px)/1.4 var(--sans); color: var(--muted); }
 
 .empty { padding: 120rpx 0; text-align: center; }
 .empty-t { display: block; font: 400 max(26rpx, 11px)/1.6 var(--sans); color: var(--muted); }
@@ -339,7 +339,7 @@ function goProfile() {
 
 .pick-row { display: flex; gap: 16rpx; margin: 12rpx 0; }
 .pick-col { flex: 1; min-width: 0; }
-.pick-label { display: block; font: 500 max(20rpx, 10px)/1 var(--mono); color: var(--faint); margin-bottom: 10rpx; }
+.pick-label { display: block; font: 500 max(20rpx, 11px)/1 var(--mono); color: var(--faint); margin-bottom: 10rpx; }
 .pick-scroll { width: 100%; white-space: nowrap; }
 .pick-chips { display: flex; gap: 10rpx; }
 .pick-chip {
@@ -389,7 +389,7 @@ function goProfile() {
 /* 品种 · 年龄：档案里有的信息，对比页也该认得这两只猫 */
 .cmp-h-m2 {
   display: block; margin-top: 2rpx;
-  font: 400 max(19rpx, 10px)/1.2 var(--sans); color: var(--faint);
+  font: 400 max(19rpx, 11px)/1.2 var(--sans); color: var(--faint);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .cmp-h-mid { width: 150rpx; flex: none; }
@@ -398,20 +398,20 @@ function goProfile() {
 .cmp-v { flex: 1; font: 500 max(26rpx, 11px)/1.3 var(--mono); color: var(--ink); }
 .cmp-v:last-child { text-align: right; }
 .cmp-v.warn { color: var(--rust); }
-.cmp-k { width: 180rpx; text-align: center; font: 400 max(22rpx, 10px)/1.3 var(--sans); color: var(--muted); }
+.cmp-k { width: 180rpx; text-align: center; font: 400 max(22rpx, 11px)/1.3 var(--sans); color: var(--muted); }
 
 .block-head { display: flex; align-items: baseline; gap: 12rpx; padding: 32rpx 0 12rpx; }
-.block-en { font: 500 max(20rpx, 10px)/1 var(--mono); letter-spacing: 3rpx; color: var(--faint); }
+.block-en { font: 500 max(20rpx, 11px)/1 var(--mono); letter-spacing: 3rpx; color: var(--faint); }
 .block-title { font: 600 max(30rpx, 12px)/1.2 var(--serif); color: var(--ink); }
 
 .trend-pair { display: flex; gap: 14rpx; margin-bottom: 16rpx; }
 .tp-col { flex: 1; min-width: 0; }
-.tp-name { display: block; font: 500 max(20rpx, 10px)/1 var(--mono); margin-bottom: 6rpx; }
+.tp-name { display: block; font: 500 max(20rpx, 11px)/1 var(--mono); margin-bottom: 6rpx; }
 .tp-name.a { color: var(--rust); }
 .tp-name.b { color: #35706a; }
 
 .cmp-tip { padding: 20rpx 0 8rpx; }
-.cmp-tip text { font: 400 max(20rpx, 10px)/1.5 var(--sans); color: var(--faint); }
+.cmp-tip text { font: 400 max(20rpx, 11px)/1.5 var(--sans); color: var(--faint); }
 
 .foot-space { height: 80rpx; }
 </style>

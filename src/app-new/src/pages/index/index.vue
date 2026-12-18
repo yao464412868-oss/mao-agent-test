@@ -315,6 +315,8 @@
         <!-- 回复质量反馈（只对本机可见，落本地）：补上 AI 对话的赞/踩入口 -->
         <view class="bm-item" @tap="rateBubble(true)"><text>👍 {{ $t('chat.fbGood') }}</text></view>
         <view class="bm-item" @tap="rateBubble(false)"><text>👎 {{ $t('chat.fbBad') }}</text></view>
+        <!-- 显式关闭键：原来只能点空白退出 -->
+        <view class="bm-item bm-cancel" @tap="closeMenu"><text>{{ $t('common.cancel') }}</text></view>
       </view>
     </view>
 
@@ -2507,6 +2509,11 @@ async function triggerReply(userText = '') {
   const t0 = Date.now()
   const mySeq = ++genSeq
   settlePending()
+  /* 本轮待办信号收进局部变量：连发两条时模块级变量会被下一轮覆盖（UX 评审 P1-4） */
+  const turnConfirmLine = todoConfirmLine
+  const turnAskTime = todoAskTime
+  todoConfirmLine = ''
+  todoAskTime = false
   // 本轮是不是医嘱指令（detectTodo 刚判的）：同步取走，读完即清，避免串到下一轮
   const rxGuide = rxGuideLine
   rxGuideLine = ''
@@ -2628,7 +2635,7 @@ async function triggerReply(userText = '') {
   //  命中主人事实路径，回一句"哦。"），用户以为猫把待办忘了。
   let pendingModel = false
   let echoUsed = false
-  if (!line && !hardBlocked && userText && !todoConfirmLine) {
+  if (!line && !hardBlocked && userText && !turnConfirmLine) {
     const wa = watchingAnswer(userText, speaker)
     if (wa) { line = wa; echoUsed = true }
   }
@@ -2636,7 +2643,7 @@ async function triggerReply(userText = '') {
   // ③-health：主人提到"记了/健康/便便/不舒服"时，猫得知道自己被记着。
   //   不然用户在健康页记了一堆，回聊天问"我今天记了什么"，猫回"嗯？"——很凉。
   //   注意：猫只知道"被记了什么"，不知道那意味着什么，绝不提病名、绝不劝就医。
-  if (!line && !hardBlocked && userText && !todoConfirmLine && isHealthTopic(userText)) {
+  if (!line && !hardBlocked && userText && !turnConfirmLine && isHealthTopic(userText)) {
     const catId = speaker?.id || activePetId() || 'legacy'
     const brief = healthBriefForCat(catId)
     if (brief) {
@@ -2710,11 +2717,11 @@ async function triggerReply(userText = '') {
   if (!hardBlocked && !line && userText && !preferDeepChat()) {
     // 这一句已经被待办链路接走（刚建了提醒）→ 不上模型、不走回声，
     // 因为用户需要的是明确的「收到」，而不是随机抽一句通用台词。
-    const worth = !todoConfirmLine && worthModel(userText)
+    const worth = !turnConfirmLine && worthModel(userText)
     if (worth && hasNativeRuntime() && (!aiDown || Date.now() > aiRetryAt)) {
       line = ackLine(speaker.persona)
       pendingModel = true
-    } else if (todoConfirmLine) {
+    } else if (turnConfirmLine) {
       // 「明天去医院」这种：用"收到"类短句 + 待办尾巴，比抽 default 池贴题
       line = ackLine(speaker.persona)
     } else if (worth) {
@@ -2803,21 +2810,19 @@ async function triggerReply(userText = '') {
     if (!line) line = pickupLine(userText, speaker)
 
     // 待办识别共存：反问补全 / 到点确认，沿用原有链路
-    if (todoAskTime && !pendingModel) {
+    if (turnAskTime && !pendingModel) {
       // pendingModel 时这一轮已经出了应声、模型马上会补话，
       // 再拿「啥时候啊」覆盖，用户会看到应声闪一下变成反问，很怪。
       line = '啥时候啊？给个准话。'
-      todoAskTime = false
-    } else if (todoConfirmLine) {
+    } else if (turnConfirmLine) {
       // 「行，我记着了。」只拼在完整的库台词后面。
       // 应声马上会被模型替换、回声/模型本身就是完整一句，再拼这个尾巴会显得多余。
       // 提醒本身照常建好了，只是不再多说这一句。
       // 主台词自己已经说了"记着"，就别再拼一遍确认尾巴。
       // 实测出现「嗯，记着。 行，我记着了。」—— 同一句话说两次，很扎眼。
       if (!pendingModel && !echoUsed && !/记着|记下了|记住|记下/.test(line)) {
-        line = line + ' ' + todoConfirmLine
+        line = line + ' ' + turnConfirmLine
       }
-      todoConfirmLine = ''
     }
 
     // 亲密度软化：同一句台词，关系近了说得更软一点。
@@ -3748,7 +3753,7 @@ onUnmounted(() => {
 .live-dot { width: 12rpx; height: 12rpx; border-radius: 50%; background: var(--rust); flex: none; }
 .pp-name { font: 600 max(26rpx, 11px)/1 var(--serif); letter-spacing: 1rpx; color: var(--ink); white-space: nowrap; }
 .pp-more {
-  font: 600 max(20rpx, 10px)/1 var(--mono);
+  font: 600 max(20rpx, 11px)/1 var(--mono);
   color: var(--rust-deep);
   padding: 2rpx 8rpx;
   border-radius: var(--r-pill);
@@ -3782,7 +3787,7 @@ onUnmounted(() => {
 .bk-nag-x {
   margin-left: auto; min-width: 44px; min-height: 44px;
   display: inline-flex; align-items: center; justify-content: center;
-  padding: 4rpx 6rpx; font: 400 max(22rpx, 10px)/1 var(--sans); color: var(--faint);
+  padding: 4rpx 6rpx; font: 400 max(22rpx, 11px)/1 var(--sans); color: var(--faint);
 }
 .bk-nag:active { opacity: .78; }
 
@@ -3816,8 +3821,8 @@ onUnmounted(() => {
 .eh-line, .eh-sub, .eh-promise, .eh-group { overflow-wrap: anywhere; word-break: break-word; }
 .eh-line { font: 700 32rpx/1.4 var(--serif); letter-spacing: 1rpx; color: var(--ink); }
 .eh-sub { font: 400 max(24rpx, 11px)/1.5 var(--sans); color: var(--muted); }
-.eh-promise { font: 400 max(22rpx, 10px)/1.5 var(--serif); color: var(--rust); opacity: .9; letter-spacing: 1rpx; }
-.eh-group { font: 400 max(21rpx, 10px)/1.4 var(--sans); color: var(--rust); opacity: .82; }
+.eh-promise { font: 400 max(22rpx, 11px)/1.5 var(--serif); color: var(--rust); opacity: .9; letter-spacing: 1rpx; }
+.eh-group { font: 400 max(21rpx, 11px)/1.4 var(--sans); color: var(--rust); opacity: .82; }
 /* 按钮必须放在 .empty-hint 外面：那个容器是 pointer-events:none 的纯文字层，
    WebView 里子元素收不到真实触摸（历史坑，见模板注释）。 */
 .eh-go {
@@ -4081,13 +4086,13 @@ onUnmounted(() => {
   letter-spacing: 1.6rpx;
   color: var(--tone, var(--muted));
 }
-.byline-tag { flex: none; font: 600 max(20rpx, 10px)/1 var(--mono); letter-spacing: 1rpx; color: var(--faint); }
+.byline-tag { flex: none; font: 600 max(20rpx, 11px)/1 var(--mono); letter-spacing: 1rpx; color: var(--faint); }
 .emotion { display: flex; align-items: center; gap: 10rpx; font: 600 var(--fs-micro)/1 var(--sans); color: var(--rust); }
 .emotion-dot { width: 10rpx; height: 10rpx; border-radius: 50%; background: var(--rust); }
 
 /* 到点提醒：猫味气泡下方的玻璃操作胶囊（沿用方案 B rust + serif） */
 .card-src { margin-top: 14rpx; }
-.card-src text { font: 400 max(22rpx, 10px)/1.3 var(--sans); color: var(--faint); }
+.card-src text { font: 400 max(22rpx, 11px)/1.3 var(--sans); color: var(--faint); }
 .memo-src { margin-top: 16rpx; }
 .memo-src text { font: 500 max(23rpx, 11px)/1.3 var(--sans); color: var(--rust-deep); border-bottom: 2rpx dashed rgba(140,44,26,.4); }
 .rem-actions { display: flex; flex-wrap: wrap; gap: 12rpx; margin-top: 18rpx; }
@@ -4109,7 +4114,7 @@ onUnmounted(() => {
 .wave { display: flex; gap: 6rpx; align-items: center; height: 24rpx; margin-top: 14rpx; }
 .wave-play { width: 0; height: 0; border-left: 11rpx solid var(--rust); border-top: 7rpx solid transparent; border-bottom: 7rpx solid transparent; opacity: .85; margin-right: 2rpx; }
 .wave-bar { width: 4rpx; border-radius: 2rpx; background: var(--rust); opacity: .5; }
-.wave-hint { font: 400 max(18rpx, 10px)/1 var(--sans); color: var(--faint); margin-left: 8rpx; letter-spacing: 1rpx; }
+.wave-hint { font: 400 max(18rpx, 11px)/1 var(--sans); color: var(--faint); margin-left: 8rpx; letter-spacing: 1rpx; }
 .wave.playing .wave-bar { opacity: 1; animation: wave-v .4s ease-in-out infinite alternate; }
 .w1 { height: 10rpx; }
 .w2 { height: 20rpx; animation-delay: .1s; }
@@ -4181,7 +4186,7 @@ onUnmounted(() => {
 }
 .think-stop:active { opacity: .7; }
 .think.wake .think-stop { align-self: flex-end; }
-.think-sub { font: 400 max(20rpx, 10px)/1.3 var(--sans, var(--serif)); opacity: .72; }
+.think-sub { font: 400 max(20rpx, 11px)/1.3 var(--sans, var(--serif)); opacity: .72; }
 /* 首次唤醒：比常规等待更醒目，带一条往复扫描的进度条，避免"像卡死" */
 .think.wake {
   flex-direction: column; align-items: stretch; gap: 14rpx;
@@ -4198,7 +4203,7 @@ onUnmounted(() => {
 @keyframes wake-scan { 0% { transform: translateX(-100%); } 100% { transform: translateX(300%); } }
 .round-done {
   align-self: center; margin: 8rpx 0 18rpx;
-  font: italic max(20rpx, 10px)/1.4 var(--serif); color: var(--muted); opacity: .7;
+  font: italic max(20rpx, 11px)/1.4 var(--serif); color: var(--muted); opacity: .7;
   animation: done-in .35s ease both;
 }
 @keyframes done-in { from { opacity: 0; transform: translateY(8rpx); } to { opacity: .7; transform: none; } }
@@ -4335,7 +4340,7 @@ onUnmounted(() => {
   margin-top: 10rpx;
   padding: 14rpx 0 4rpx;
   text-align: center;
-  font: 400 max(22rpx, 10px)/1 var(--sans);
+  font: 400 max(22rpx, 11px)/1 var(--sans);
   color: var(--faint);
   letter-spacing: 1rpx;
 }
@@ -4371,7 +4376,7 @@ onUnmounted(() => {
 }
 .tool-s {
   width: 100%;
-  font: 600 max(22rpx, 10px)/1.3 var(--sans);
+  font: 600 max(22rpx, 11px)/1.3 var(--sans);
   letter-spacing: 0; color: var(--muted); text-align: center;
   overflow-wrap: anywhere; word-break: break-word;
 }
@@ -4515,6 +4520,7 @@ onUnmounted(() => {
 }
 .bm-item + .bm-item { margin-top: 8rpx; }
 .bm-item:active { color: var(--rust); background: var(--rust-soft); }
+.bm-cancel { color: var(--muted); font-weight: 500; }
 
 /* ============ 猫名胶囊 → 底部选择卡 ============
    改名从"点一下就弹输入框"改成先给一层选择：改名 / 档案 / 换猫。
@@ -4548,7 +4554,7 @@ onUnmounted(() => {
 }
 .ps-head { display: flex; align-items: baseline; gap: 14rpx; padding: 16rpx 12rpx 18rpx; }
 .ps-name { font: 700 34rpx/1.2 var(--serif); color: var(--ink); }
-.ps-sub { font: 400 max(22rpx, 10px)/1 var(--sans); color: var(--faint); }
+.ps-sub { font: 400 max(22rpx, 11px)/1 var(--sans); color: var(--faint); }
 .ps-item {
   padding: 28rpx 16rpx;
   border-top: 2rpx solid rgba(33, 30, 26, .07);

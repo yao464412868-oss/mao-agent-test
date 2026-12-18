@@ -3418,7 +3418,7 @@ onShow(() => {
 .cat-head-right { display: flex; align-items: center; gap: 16rpx; flex: none; }
 /* 「2/3」：最直白的一句"你还有两只猫"，不依赖用户先发现滑动 */
 .cat-count { font: 600 max(24rpx, 11px)/1 var(--mono); letter-spacing: 1rpx; color: var(--rust-deep); }
-.cat-count-total { font-size: max(20rpx, 10px); color: var(--faint); }
+.cat-count-total { font-size: max(20rpx, 11px); color: var(--faint); }
 /* 卡片右缘的 › ：视觉 56rpx，热区 86×88rpx（≈45×46px）
    右缘的 10rpx 缩进用 right:-8rpx 补回来，热区不越出卡片，免得抢到下一张的点击 */
 .cat-next {
@@ -3448,7 +3448,7 @@ onShow(() => {
 }
 .cat-add-chip:active { background: rgba(169,80,47,.1); }
 .cat-add-plus { font-size: max(26rpx, 11px); line-height: 1; color: var(--rust); }
-.cat-add-txt { font: 500 max(22rpx, 10px)/1 var(--sans); color: var(--rust-deep); }
+.cat-add-txt { font: 500 max(22rpx, 11px)/1 var(--sans); color: var(--rust-deep); }
 .cat-swiper { width: 100%; height: 184rpx; }
 .cat-card {
   position: relative;
@@ -3482,7 +3482,7 @@ onShow(() => {
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .cat-flag {
-  font: 400 max(22rpx, 10px)/1.3 var(--sans); color: var(--faint);
+  font: 400 max(22rpx, 11px)/1.3 var(--sans); color: var(--faint);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .cat-card.on .cat-flag { color: var(--rust-deep); }
@@ -3549,7 +3549,7 @@ onShow(() => {
 /* 英文小标题：字距改用 em（随字号同比放大），200% 字号下字母不再粘成一团；
    nowrap 保证 CHECK-IN 这类带连字符的词不被折成两行。 */
 .seg-en {
-  font: 500 max(19rpx, 10px)/1.3 var(--mono);
+  font: 500 max(19rpx, 11px)/1.3 var(--mono);
   letter-spacing: .08em;
   white-space: nowrap;
   /* rgba(.42) 在纸底上只有 2.53:1，10.4px 的英文几乎看不清。
@@ -3658,7 +3658,7 @@ onShow(() => {
 .stat + .stat { border-left: 2rpx solid var(--line); padding-left: 22rpx; }
 .stat-num { font: 700 var(--fs-card)/1.15 var(--serif); color: var(--ink); }
 .stat-label { font: 500 max(23rpx, 11px)/1.4 var(--mono); letter-spacing: .5rpx; color: var(--muted); overflow-wrap: anywhere; }
-.stat-note { font: 400 max(21rpx, 10px)/1.4 var(--sans); color: var(--faint); opacity: .85; margin-top: 2rpx; white-space: normal; overflow-wrap: anywhere; }
+.stat-note { font: 400 max(21rpx, 11px)/1.4 var(--sans); color: var(--faint); opacity: .85; margin-top: 2rpx; white-space: normal; overflow-wrap: anywhere; }
 
 /* 身份卡 */
 .identity { display: flex; flex-direction: column; align-items: center; }
@@ -3747,7 +3747,7 @@ onShow(() => {
   padding-top: 24rpx;
   border-top: 2rpx solid var(--line);
 }
-.address-tip { display: block; margin-top: 12rpx; font: 400 max(22rpx, 10px)/1.4 var(--serif); color: var(--muted); opacity: .8; }
+.address-tip { display: block; margin-top: 12rpx; font: 400 max(22rpx, 11px)/1.4 var(--serif); color: var(--muted); opacity: .8; }
 
 /* 它记得的事 */
 .mem-list, .rem-list { display: flex; flex-direction: column; }
@@ -3815,7 +3815,7 @@ onShow(() => {
   gap: 14rpx;
 }
 .mem-howto-t {
-  font: 600 max(20rpx,10px)/1 var(--mono);
+  font: 600 max(20rpx,11px)/1 var(--mono);
   letter-spacing: 3rpx;
   color: var(--rust);
 }
@@ -3861,7 +3861,7 @@ onShow(() => {
 .cost-total { display: flex; align-items: flex-end; gap: 16rpx; margin: 24rpx 0 16rpx; }
 .cost-num { font: 700 72rpx/1 var(--mono); letter-spacing: 1rpx; color: var(--ink); }
 .cost-total-side { display: flex; flex-direction: column; gap: 4rpx; padding-bottom: 8rpx; }
-.cost-cap { font: 500 max(20rpx,10px)/1 var(--mono); letter-spacing: 2rpx; color: var(--faint); }
+.cost-cap { font: 500 max(20rpx,11px)/1 var(--mono); letter-spacing: 2rpx; color: var(--faint); }
 /* 月份切换器：箭头热区 44px。原来 44rpx(24dp)，
    411dp 屏上连年轻人都要点两次，主要用户是中老年猫主人。
    用 px 而非 rpx：rpx 随屏宽缩，388dp 机器上 88rpx 只有 46dp，窄屏更危险。
@@ -3878,11 +3878,11 @@ onShow(() => {
 .cost-mn-arrow.off { color: var(--line); }
 .cost-mn-label {
   min-width: 150rpx; text-align: center;
-  font: 600 max(22rpx,10px)/1 var(--mono);
+  font: 600 max(22rpx,11px)/1 var(--mono);
   letter-spacing: 1rpx;
   color: var(--faint);
 }
-.cost-diff { font: 500 max(22rpx,10px)/1 var(--sans); color: var(--rust); }
+.cost-diff { font: 500 max(22rpx,11px)/1 var(--sans); color: var(--rust); }
 .cost-diff.up { color: #b04a2a; }
 
 /* 预算整块是点击目标，撑到 44px —— 原「设个预算」只有 12dp 高。
@@ -3903,15 +3903,15 @@ onShow(() => {
 .cost-bar-fill.warn { background: #c98a4b; }
 .cost-bar-fill.over { background: #b04a2a; }
 .cost-budget-row { display: flex; align-items: center; justify-content: space-between; }
-.cost-budget-t { font: 500 max(22rpx,10px)/1 var(--mono); color: var(--faint); }
-.cost-budget-set { font: 600 max(22rpx,10px)/1 var(--sans); color: var(--rust); }
+.cost-budget-t { font: 500 max(22rpx,11px)/1 var(--mono); color: var(--faint); }
+.cost-budget-set { font: 600 max(22rpx,11px)/1 var(--sans); color: var(--rust); }
 
 /* 分类构成：放在日历下方，与预算区拉开距离 —— 否则那条 10dp 满宽色条
    紧挨「设个预算」，会被读成预算进度条（我第一版自己就看错了）。 */
 .cost-cats { margin-top: 14rpx; }
 .cost-cats-t {
   display: block;
-  font: 600 max(20rpx,10px)/1 var(--mono);
+  font: 600 max(20rpx,11px)/1 var(--mono);
   letter-spacing: 2rpx; color: var(--faint);
   margin-bottom: 8rpx;
 }
@@ -3936,7 +3936,7 @@ onShow(() => {
 .cost-leg.on .cost-leg-t { color: var(--rust-deep); font-weight: 600; }
 .cost-leg:active { opacity: .7; }
 .cost-dot { width: 20rpx; height: 20rpx; border-radius: 50%; flex: none; }
-.cost-leg-t { font: 400 max(22rpx,10px)/1 var(--sans); color: var(--muted); }
+.cost-leg-t { font: 400 max(22rpx,11px)/1 var(--sans); color: var(--muted); }
 
 
 
@@ -3966,7 +3966,7 @@ onShow(() => {
   border-radius: var(--r-input);
   background: var(--rust-soft);
 }
-.cost-filter-t { font: 600 max(22rpx,10px)/1 var(--sans); color: var(--rust-deep); }
+.cost-filter-t { font: 600 max(22rpx,11px)/1 var(--sans); color: var(--rust-deep); }
 .cost-filter-x {
   width: 88rpx; height: 88rpx; flex: none;
   display: flex; align-items: center; justify-content: center;
@@ -4005,10 +4005,10 @@ onShow(() => {
   margin-bottom: 8rpx;
 }
 .cost-date {
-  display: block; font: 600 max(20rpx,10px)/1 var(--mono);
+  display: block; font: 600 max(20rpx,11px)/1 var(--mono);
   letter-spacing: 2rpx; color: var(--faint);
 }
-.cost-day-sum { font: 500 max(20rpx,10px)/1 var(--mono); color: var(--faint); }
+.cost-day-sum { font: 500 max(20rpx,11px)/1 var(--mono); color: var(--faint); }
 .cost-row {
   display: flex; align-items: center; gap: 14rpx;
   min-height: var(--tap-secondary);
@@ -4030,8 +4030,8 @@ onShow(() => {
   border-top: 2rpx solid var(--line);
 }
 .cost-foot-l { display: flex; align-items: baseline; gap: 4rpx; }
-.cost-foot-t { font: 400 max(22rpx,10px)/1 var(--sans); color: var(--faint); }
-.cost-foot-hint { font: 400 max(20rpx,10px)/1 var(--sans); color: var(--faint); opacity: .8; }
+.cost-foot-t { font: 400 max(22rpx,11px)/1 var(--sans); color: var(--faint); }
+.cost-foot-hint { font: 400 max(20rpx,11px)/1 var(--sans); color: var(--faint); opacity: .8; }
 .cost-foot-n { font: 600 max(26rpx,11px)/1 var(--mono); color: var(--muted); }
 
 /* ---------- 账单日历 ----------
@@ -4098,7 +4098,7 @@ onShow(() => {
 .cost-cal-cell.has .cost-cal-day { color: var(--rust-deep); font-weight: 600; }
 .cost-cal-cell.today .cost-cal-day { font-weight: 700; }
 .cost-cal-amt {
-  font: 600 max(20rpx,10px)/1 var(--mono);
+  font: 600 max(20rpx,11px)/1 var(--mono);
   color: var(--rust-deep);
   max-width: 100%;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
@@ -4146,7 +4146,7 @@ onShow(() => {
   color: var(--rust-deep);
 }
 .day-add:active { opacity: .72; }
-.day-en { display: block; font: 600 max(20rpx,10px)/1 var(--mono); letter-spacing: 4rpx; color: var(--rust); }
+.day-en { display: block; font: 600 max(20rpx,11px)/1 var(--mono); letter-spacing: 4rpx; color: var(--rust); }
 .day-title { display: block; font: 700 var(--fs-card)/1.2 var(--mono); color: var(--ink); margin-top: 8rpx; }
 .day-sum { display: block; font: 500 max(24rpx,11px)/1 var(--sans); color: var(--faint); margin: 8rpx 0 18rpx; }
 .day-list { flex: 1; min-height: 0; }
@@ -4165,7 +4165,7 @@ onShow(() => {
 .day-tip {
   display: block; margin-top: 14rpx;
   /* 原来是 --faint 灰，看起来像 disabled 说明文字，用户不会想到能点 */
-  font: 500 max(22rpx,10px)/1.4 var(--sans); color: var(--rust);
+  font: 500 max(22rpx,11px)/1.4 var(--sans); color: var(--rust);
   text-align: center;
 }
 
@@ -4285,7 +4285,7 @@ onShow(() => {
 }
 .rem-meta { display: flex; flex-wrap: nowrap; gap: 8rpx; overflow: hidden; }
 .rem-tag {
-  font: 500 max(20rpx, 10px)/1 var(--mono);
+  font: 500 max(20rpx, 11px)/1 var(--mono);
   letter-spacing: 1rpx;
   color: var(--rust);
   padding: 4rpx 10rpx;
@@ -4331,7 +4331,7 @@ onShow(() => {
 .rem-hint {
   margin-top: 12rpx;
   padding-left: 4rpx;
-  font: 500 max(20rpx, 10px)/1.4 var(--mono);
+  font: 500 max(20rpx, 11px)/1.4 var(--mono);
   letter-spacing: 1rpx;
   color: rgba(33, 30, 26, .38);
 }
@@ -4360,7 +4360,7 @@ onShow(() => {
   flex: 1; min-width: 0; font: 500 max(23rpx, 11px)/1.4 var(--sans); color: var(--ink);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-.basic-sum-go { flex: none; font: 500 max(21rpx, 10px)/1.3 var(--sans); color: var(--rust-deep); }
+.basic-sum-go { flex: none; font: 500 max(21rpx, 11px)/1.3 var(--sans); color: var(--rust-deep); }
 .pref-wrap { animation: prefIn .18s ease-out; }
 @keyframes prefIn { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
 
@@ -4368,7 +4368,7 @@ onShow(() => {
 .ck-more {
   display: flex; align-items: center; justify-content: space-between;
   min-height: 44px; margin-top: 8rpx;
-  font: 500 max(21rpx, 10px)/1.3 var(--sans); color: var(--rust-deep);
+  font: 500 max(21rpx, 11px)/1.3 var(--sans); color: var(--rust-deep);
 }
 .ck-more-t { flex: 1; }
 .ck-more-go { flex: none; margin-left: 8rpx; }
@@ -4595,12 +4595,12 @@ onShow(() => {
 }
 .rx-med-line:active { background: rgba(126, 200, 184, .18); }
 .rx-med-l { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4rpx; }
-.rx-med-k { font: 500 max(20rpx, 10px)/1.3 var(--sans); color: var(--muted); letter-spacing: 1rpx; }
+.rx-med-k { font: 500 max(20rpx, 11px)/1.3 var(--sans); color: var(--muted); letter-spacing: 1rpx; }
 .rx-med-v {
   font: 600 max(25rpx, 12px)/1.3 var(--sans); color: var(--ink);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
-.rx-med-m { font: 400 max(20rpx, 10px)/1.3 var(--mono); color: var(--faint); }
+.rx-med-m { font: 400 max(20rpx, 11px)/1.3 var(--mono); color: var(--faint); }
 .rx-med-go { flex: none; font: 400 var(--caret-size)/1 var(--sans); color: var(--caret); }
 
 .care-card {
@@ -4642,7 +4642,7 @@ onShow(() => {
   .care-caret { transition: none; }
   .care-row { transition: none; }
 }
-.care-hist-empty { padding: 10rpx 0; font: 400 max(21rpx,10px)/1.4 var(--sans); color: var(--faint); }
+.care-hist-empty { padding: 10rpx 0; font: 400 max(21rpx,11px)/1.4 var(--sans); color: var(--faint); }
 .care-hist-row {
   display: flex; align-items: center; gap: 12rpx;
   min-height: 48px;
@@ -4651,14 +4651,14 @@ onShow(() => {
 }
 /* 刚记/刚补的那条闪一下：确认"记上了" */
 .care-hist-row.fresh { background: rgba(140,74,52,.10); }
-.care-hist-at { flex: none; font: 500 max(21rpx,10px)/1 var(--mono); color: var(--ink); }
-.care-hist-note { flex: 1; min-width: 0; font: 400 max(20rpx,10px)/1.3 var(--sans); color: var(--muted);
+.care-hist-at { flex: none; font: 500 max(21rpx,11px)/1 var(--mono); color: var(--ink); }
+.care-hist-note { flex: 1; min-width: 0; font: 400 max(20rpx,11px)/1.3 var(--sans); color: var(--muted);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* 次要操作：48px 高、文字按钮，不用图标 —— 图标在这个尺寸下认不出来 */
 .care-hist-act {
   flex: none; display: flex; align-items: center; justify-content: center;
   min-width: 84rpx; height: 44px; padding: 0 10rpx;
-  font: 500 max(21rpx,10px)/1 var(--sans); color: var(--rust-deep);
+  font: 500 max(21rpx,11px)/1 var(--sans); color: var(--rust-deep);
 }
 .care-hist-act:active { opacity: .6; }
 .care-hist-act.del { color: var(--muted); }
@@ -4666,7 +4666,7 @@ onShow(() => {
   display: flex; align-items: center; justify-content: center;
   min-height: 46px; margin-top: 6rpx;
   border: 2rpx dashed rgba(140,74,52,.35); border-radius: 10rpx;
-  font: 500 max(22rpx,10px)/1 var(--sans); color: var(--rust-deep);
+  font: 500 max(22rpx,11px)/1 var(--sans); color: var(--rust-deep);
 }
 .care-hist-add:active { background: rgba(140,74,52,.06); }
 
@@ -4727,7 +4727,7 @@ onShow(() => {
 .care-l { flex: 1; display: flex; flex-direction: column; gap: 2rpx; min-width: 0; }
 .care-name { font: 500 max(24rpx, 11px)/1.2 var(--sans); color: var(--ink); flex: none; }
 /* 上次时间单独一行：状态是"还有几天"，上次是"什么时候做的"，两件事别挤一起 */
-.care-last { font: 400 max(20rpx, 10px)/1.2 var(--sans); color: var(--faint); }
+.care-last { font: 400 max(20rpx, 11px)/1.2 var(--sans); color: var(--faint); }
 .care-state {
   font: 400 max(22rpx, 11px)/1.2 var(--sans); color: var(--faint);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
@@ -4743,7 +4743,7 @@ onShow(() => {
   border: 2rpx solid rgba(169, 80, 47, .38);
   background: rgba(169, 80, 47, .10);
   color: var(--rust-deep);
-  font: 600 max(22rpx, 10px)/1 var(--sans);
+  font: 600 max(22rpx, 11px)/1 var(--sans);
 }
 .care-do::after {
   content: ''; position: absolute; left: -2rpx; right: -2rpx;
@@ -4844,7 +4844,7 @@ onShow(() => {
 }
 .cal-wd {
   text-align: center;
-  font: 600 max(22rpx, 10px)/1 var(--mono);
+  font: 600 max(22rpx, 11px)/1 var(--mono);
   letter-spacing: 1rpx;
   color: rgba(33, 30, 26, .68);
 }
@@ -4900,7 +4900,7 @@ onShow(() => {
 }
 .mw-actions:active { opacity: .7; }
 .mw-act-label { font: 600 max(26rpx, 11px)/1 var(--serif); color: var(--rust); letter-spacing: 1rpx; }
-.mw-act-hint { font: 400 max(21rpx, 10px)/1 var(--sans); color: rgba(33, 30, 26, .42); }
+.mw-act-hint { font: 400 max(21rpx, 11px)/1 var(--sans); color: rgba(33, 30, 26, .42); }
 .mw-act-arrow { margin-left: auto; font-size: var(--caret-size); line-height: 1; color: var(--caret); }
 /* 第一列给药名，后 7 列给天。表头和格子用同一套 grid，才能上下对齐 */
 .mw-head,
@@ -4913,7 +4913,7 @@ onShow(() => {
 .mw-head { margin-top: 18rpx; }
 .mw-row { margin-top: 12rpx; }
 .mw-wd {
-  font: 500 max(20rpx, 10px)/1 var(--mono);
+  font: 500 max(20rpx, 11px)/1 var(--mono);
   color: var(--faint);
   text-align: center;
 }
@@ -4970,17 +4970,17 @@ onShow(() => {
 .mw-swatch.part {
   background: linear-gradient(0deg, rgba(169, 80, 47, .88) 50%, rgba(33, 30, 26, .055) 50%);
 }
-.mw-key text { font: 400 max(20rpx, 10px)/1 var(--sans); color: var(--faint); }
+.mw-key text { font: 400 max(20rpx, 11px)/1 var(--sans); color: var(--faint); }
 .mw-note {
   display: block;
   margin-top: 14rpx;
-  font: 400 max(21rpx, 10px)/1.55 var(--sans);
+  font: 400 max(21rpx, 11px)/1.55 var(--sans);
   color: rgba(33, 30, 26, .42);
 }
 .med-menu-note {
   display: block;
   margin-top: 16rpx;
-  font: 400 max(21rpx, 10px)/1.6 var(--sans);
+  font: 400 max(21rpx, 11px)/1.6 var(--sans);
   color: rgba(33, 30, 26, .45);
 }
 
@@ -5010,7 +5010,7 @@ onShow(() => {
 .range-hint {
   display: block;
   margin-top: 12rpx;
-  font: 400 max(21rpx, 10px)/1.5 var(--sans);
+  font: 400 max(21rpx, 11px)/1.5 var(--sans);
   color: rgba(33, 30, 26, .45);
 }
 
@@ -5063,7 +5063,7 @@ onShow(() => {
 .report-hint {
   flex: 1;
   min-width: 0;
-  font: 400 max(22rpx, 10px)/1.45 var(--sans);
+  font: 400 max(22rpx, 11px)/1.45 var(--sans);
   color: rgba(255, 252, 246, .62);
 }
 .report-btn {
@@ -5203,7 +5203,7 @@ onShow(() => {
   background: transparent;
 }
 .lp-box.on { background: var(--rust-deep); border-color: var(--rust-deep); }
-.lp-tick { font: 700 max(22rpx, 10px)/1 var(--sans); color: #fff; }
+.lp-tick { font: 700 max(22rpx, 11px)/1 var(--sans); color: #fff; }
 .lp-txt { font: 400 max(25rpx, 11px)/1.5 var(--sans); color: rgba(33,30,26,.72); }
 .menu-list { margin-top: 20rpx; border-top: 2rpx solid rgba(33,30,26,.08); }
 .menu-row {
@@ -5473,7 +5473,7 @@ onShow(() => {
 .mo-empty:active { transform: scale(.99); }
 .me-icon { font-size: 34rpx; opacity: .65; flex: none; }
 .me-title { font: 700 max(26rpx, 11px)/1.2 var(--serif); letter-spacing: 2rpx; color: var(--ink); flex: none; }
-.me-sub { font: 400 max(22rpx, 10px)/1.4 var(--sans); color: var(--muted); flex: 1; min-width: 0; }
+.me-sub { font: 400 max(22rpx, 11px)/1.4 var(--sans); color: var(--muted); flex: 1; min-width: 0; }
 /* 空态里唯一的「能进去」提示，非文本对比度要 3:1 */
 .me-go { flex: none; font-size: var(--caret-size); line-height: 1; color: var(--caret); }
 

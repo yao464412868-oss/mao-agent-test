@@ -65,9 +65,9 @@ export function useBubbleMenu(deps: BubbleMenuDeps) {
     const w = info.windowWidth || 375
     const h = info.windowHeight || 667
     // 菜单尺寸按 750rpx 设计宽换算成 px，保证 clamp 准确
-    // 宽 300rpx、高约 288rpx（3 项：复制/赞/踩，每项 88 + 间隔 8 + 上下 padding 各 12）
+    // 宽 300rpx、高约 400rpx（4 项：复制/赞/踩/取消，每项 88 + 间隔 8 + 上下 padding 各 12）
     const mw = (300 * w) / 750
-    const mh = (288 * w) / 750
+    const mh = (400 * w) / 750
 
     let x = (Number(clientX) || w / 2) - mw / 2
     // 默认放上方；上方空间不够才落到下方

@@ -459,7 +459,7 @@ function deleteThis() {
 }
 .exp-en {
   display: block;
-  font: 600 max(20rpx,10px)/1 var(--mono);
+  font: 600 max(20rpx,11px)/1 var(--mono);
   letter-spacing: 4rpx; color: var(--rust);
 }
 .exp-title {
@@ -568,7 +568,7 @@ function deleteThis() {
 .exp-why {
   display: block;
   margin: -4rpx 0 10rpx;
-  font: 400 max(22rpx,10px)/1.3 var(--sans);
+  font: 400 max(22rpx,11px)/1.3 var(--sans);
   color: var(--faint);
   text-align: center;
 }

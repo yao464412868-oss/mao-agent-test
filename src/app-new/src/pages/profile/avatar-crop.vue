@@ -502,7 +502,7 @@ async function repick(): Promise<void> {
   border: 2rpx solid rgba(243, 238, 228, .28);
 }
 .crop-preview-img { position: absolute; left: 50%; top: 50%; }
-.crop-real-txt { font: 400 max(22rpx, 10px)/1.3 var(--sans, sans-serif); color: rgba(243, 238, 228, .48); }
+.crop-real-txt { font: 400 max(22rpx, 11px)/1.3 var(--sans, sans-serif); color: rgba(243, 238, 228, .48); }
 .crop-loading {
   display: flex; align-items: center; justify-content: center;
   min-height: 400rpx;

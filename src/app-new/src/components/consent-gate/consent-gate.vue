@@ -112,7 +112,7 @@ function openDoc(type: 'privacy' | 'terms') {
 }
 .gate-en {
   display: block;
-  font: 600 max(20rpx, 10px)/1 var(--mono);
+  font: 600 max(20rpx, 11px)/1 var(--mono);
   letter-spacing: 3rpx;
   color: var(--rust);
 }
@@ -135,7 +135,7 @@ function openDoc(type: 'privacy' | 'terms') {
   margin-top: 4rpx;
   border-radius: 50%;
   text-align: center;
-  font: 600 max(21rpx, 10px)/34rpx var(--mono);
+  font: 600 max(21rpx, 11px)/34rpx var(--mono);
   color: var(--paper);
   background: var(--rust);
 }
@@ -169,7 +169,7 @@ function openDoc(type: 'privacy' | 'terms') {
   min-height: 48px;
   padding: 10rpx 4rpx;
 }
-.doc-dot { font: 400 max(22rpx, 10px)/1 var(--sans); color: var(--faint); }
+.doc-dot { font: 400 max(22rpx, 11px)/1 var(--sans); color: var(--faint); }
 
 .refused {
   margin-top: 24rpx;
@@ -185,7 +185,7 @@ function openDoc(type: 'privacy' | 'terms') {
 .refused-p {
   display: block;
   margin-top: 6rpx;
-  font: 400 max(22rpx, 10px)/1.6 var(--sans);
+  font: 400 max(22rpx, 11px)/1.6 var(--sans);
   color: rgba(33, 30, 26, .55);
 }
 

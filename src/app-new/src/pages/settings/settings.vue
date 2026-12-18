@@ -2149,7 +2149,7 @@ onShow(() => {
   white-space: nowrap;
   border: 2rpx solid var(--line);
   background: rgba(255, 255, 255, .62);
-  font: 500 max(22rpx, 10px)/1.2 var(--sans);
+  font: 500 max(22rpx, 11px)/1.2 var(--sans);
   color: var(--muted);
 }
 .navchip:active { background: var(--rust-soft); color: var(--rust-deep); border-color: rgba(169, 80, 47, .3); }
@@ -2181,7 +2181,7 @@ onShow(() => {
 .fold-hint {
   display: block;
   margin-top: -6rpx;
-  font: 400 max(22rpx, 10px)/1.55 var(--sans);
+  font: 400 max(22rpx, 11px)/1.55 var(--sans);
   color: rgba(33, 30, 26, .5);
 }
 .section-en {
@@ -2396,7 +2396,7 @@ onShow(() => {
   border-radius: 50%;
   border: 2rpx solid var(--rust);
   color: var(--rust);
-  font: 700 max(22rpx, 10px)/1 var(--mono);
+  font: 700 max(22rpx, 11px)/1 var(--mono);
 }
 .guide-text { flex: 1; min-width: 0; }
 .guide-h { display: block; font: 600 var(--fs-body)/1.4 var(--serif); color: var(--ink); }
@@ -2429,7 +2429,7 @@ onShow(() => {
 .provider-main { flex: 1; min-width: 0; }
 .provider-title-row { display: flex; align-items: center; gap: 10rpx; }
 .provider-tag {
-  font-size: max(20rpx, 10px);
+  font-size: max(20rpx, 11px);
   line-height: 1;
   padding: 4rpx 10rpx;
   border-radius: 6rpx;
@@ -2654,7 +2654,7 @@ onShow(() => {
 .voice-chip.on .vc-sex { color: rgba(255, 255, 255, .6); border-color: rgba(255, 255, 255, .28); }
 .vc-name { font: 600 var(--fs-micro)/1 var(--sans); color: var(--ink); }
 .vc-sex {
-  font: 500 max(18rpx, 10px)/1 var(--sans);
+  font: 500 max(18rpx, 11px)/1 var(--sans);
   color: var(--muted);
   padding: 3rpx 6rpx;
   border-radius: 6rpx;
@@ -2683,9 +2683,9 @@ onShow(() => {
 .storage-stat > view { display: flex; flex-direction: column; gap: 8rpx; }
 .storage-size { text-align: right; }
 .storage-num { font: 600 44rpx/1 var(--serif); color: var(--rust-deep); }
-.storage-unit { font: 400 max(22rpx, 10px)/1 var(--sans); color: var(--faint); }
+.storage-unit { font: 400 max(22rpx, 11px)/1 var(--sans); color: var(--faint); }
 .storage-note {
-  padding: 16rpx 0 4rpx; font: 400 max(22rpx, 10px)/1.5 var(--sans); color: var(--faint);
+  padding: 16rpx 0 4rpx; font: 400 max(22rpx, 11px)/1.5 var(--sans); color: var(--faint);
 }
 .compliance-line {
   display: flex;
@@ -2743,16 +2743,16 @@ onShow(() => {
 }
 .sheet-actions { flex-wrap: wrap; }
 .sheet-actions { flex-wrap: wrap; }
-.oem-state { display: block; font: 600 max(22rpx, 10px)/1.6 var(--mono); color: var(--rust-deep); margin: 4rpx 0 2rpx; }
+.oem-state { display: block; font: 600 max(22rpx, 11px)/1.6 var(--mono); color: var(--rust-deep); margin: 4rpx 0 2rpx; }
 .oem-state.on { color: var(--ink); }
-.oem-tip { display: block; font: 400 max(20rpx, 10px)/1.6 var(--sans); color: var(--faint); margin: 2rpx 0 8rpx; }
+.oem-tip { display: block; font: 400 max(20rpx, 11px)/1.6 var(--sans); color: var(--faint); margin: 2rpx 0 8rpx; }
 .oem-brand { font: 600 max(24rpx, 11px)/1.6 var(--sans); color: var(--rust-deep); margin: 10rpx 0 14rpx; }
 .oem-steps { display: flex; flex-direction: column; gap: 14rpx; margin: 6rpx 0 18rpx; }
 .oem-step { display: flex; gap: 14rpx; align-items: flex-start; }
 .oem-num {
   flex: none; width: 34rpx; height: 34rpx; border-radius: 50%;
   border: 2rpx solid var(--rust); color: var(--rust);
-  font: 600 max(20rpx, 10px)/30rpx var(--mono); text-align: center; margin-top: 4rpx;
+  font: 600 max(20rpx, 11px)/30rpx var(--mono); text-align: center; margin-top: 4rpx;
 }
 .oem-txt { flex: 1; font: 400 max(24rpx, 11px)/1.6 var(--sans); color: var(--ink); }
 .sheet-title {
@@ -2776,7 +2776,7 @@ onShow(() => {
   border-radius: 10rpx;
   background: rgba(214,158,46,.12);
   color: #8A5E13;
-  font: 500 max(21rpx, 10px)/1.6 var(--sans);
+  font: 500 max(21rpx, 11px)/1.6 var(--sans);
 }
 .sheet-lines { display: flex; flex-direction: column; gap: 12rpx; margin-top: 20rpx; }
 .sheet-line { font: 500 var(--fs-caption)/1.6 var(--serif); color: var(--ink); }
@@ -2810,7 +2810,7 @@ onShow(() => {
 .leave-head { display: flex; align-items: center; gap: 12rpx; }
 .leave-name { font: 600 max(28rpx, 12px)/1.3 var(--serif); color: var(--ink); }
 .leave-tag {
-  font: 400 max(20rpx, 10px)/1 var(--sans); color: #35706a;
+  font: 400 max(20rpx, 11px)/1 var(--sans); color: #35706a;
   background: rgba(126,200,184,.18); padding: 5rpx 12rpx; border-radius: 6rpx;
 }
 .leave-sub { display: block; margin-top: 8rpx; font: 400 max(23rpx, 11px)/1.55 var(--sans); color: var(--faint); }
@@ -2832,7 +2832,7 @@ onShow(() => {
 .pet-item.on .pet-dot { background: var(--rust); }
 .pet-meta { flex: 1; display: flex; flex-direction: column; gap: 4rpx; }
 .pet-name { font: 600 max(28rpx, 12px)/1.3 var(--serif); color: var(--ink); }
-.pet-sub { font: 400 max(20rpx, 10px)/1.3 var(--sans); color: var(--faint); }
+.pet-sub { font: 400 max(20rpx, 11px)/1.3 var(--sans); color: var(--faint); }
 .pet-check { color: var(--rust); font-size: max(30rpx, 12px); }
 .pet-go { color: var(--caret); font-size: 32rpx; }
 .pet-empty { padding: 28rpx; text-align: center; font: 400 max(24rpx, 11px)/1.5 var(--sans); color: var(--faint); }
@@ -2847,7 +2847,7 @@ onShow(() => {
   display: inline-flex; align-items: center; justify-content: center;
   background: var(--rust); color: var(--paper); font: 600 max(26rpx, 11px)/1 var(--serif);
 }
-.pet-foot { margin-top: 18rpx; text-align: center; font: 400 max(22rpx, 10px)/1.4 var(--sans); color: var(--faint); }
+.pet-foot { margin-top: 18rpx; text-align: center; font: 400 max(22rpx, 11px)/1.4 var(--sans); color: var(--faint); }
 
 /* ===== 端侧模型管理 ===== */
 /* 页内 toast 默认是 absolute（挂在页面容器上），打开 .sheet-mask 后
@@ -2889,7 +2889,7 @@ onShow(() => {
   word-break: break-all;
 }
 .fb-mail-go { flex: none; font: 600 var(--fs-sub)/1 var(--sans); color: var(--rust); }
-.fb-note { display: block; margin-top: 16rpx; font: 400 max(22rpx, 10px)/1.5 var(--sans); color: var(--faint); }
+.fb-note { display: block; margin-top: 16rpx; font: 400 max(22rpx, 11px)/1.5 var(--sans); color: var(--faint); }
 
 /* 反馈弹层里的邮箱条与输入框 */
 .fb-mail-line {
@@ -2943,8 +2943,8 @@ onShow(() => {
    直接压到隔壁列。等分并允许缩，文字才会在列内折行。 */
 .bk-stat > view { flex: 1 1 0; min-width: 0; }
 .bk-num { display: block; font: 600 max(30rpx, 12px)/1.2 var(--serif); color: var(--ink); overflow-wrap: anywhere; word-break: break-word; }
-.bk-unit { display: block; margin-top: 8rpx; font: 400 max(22rpx, 10px)/1 var(--sans); color: var(--faint); letter-spacing: 1rpx; }
-.bk-note { display: block; margin-top: 14rpx; font: 400 max(22rpx, 10px)/1.5 var(--sans); color: var(--faint); }
+.bk-unit { display: block; margin-top: 8rpx; font: 400 max(22rpx, 11px)/1 var(--sans); color: var(--faint); letter-spacing: 1rpx; }
+.bk-note { display: block; margin-top: 14rpx; font: 400 max(22rpx, 11px)/1.5 var(--sans); color: var(--faint); }
 
 /* 备份弹层：文本框要能装下一大段 JSON，但按钮必须留在屏幕内 */
 .bk-sheet { max-height: 82vh; display: flex; flex-direction: column; }
@@ -3036,7 +3036,7 @@ onShow(() => {
 .pl-desc {
   display: block;
   margin-top: 4rpx;
-  font: 400 max(20rpx, 10px)/1.4 var(--sans);
+  font: 400 max(20rpx, 11px)/1.4 var(--sans);
   color: var(--muted);
 }
 
@@ -3050,7 +3050,7 @@ onShow(() => {
 }
 .relation-day { font: 600 max(24rpx, 11px)/1.4 var(--sans); color: var(--rust); }
 .relation-label { font: 700 max(28rpx, 12px)/1.4 var(--serif); color: var(--ink); }
-.relation-hint { font: 400 max(22rpx, 10px)/1.4 var(--sans); color: var(--muted); }
+.relation-hint { font: 400 max(22rpx, 11px)/1.4 var(--sans); color: var(--muted); }
 .presence-texts { flex: 1; min-width: 0; }
 .quiet-row {
   display: flex;
@@ -3062,7 +3062,7 @@ onShow(() => {
   border-top: 2rpx solid var(--line);
 }
 .quiet-title { display: block; font: 500 max(26rpx, 11px)/1.4 var(--sans); color: var(--ink); }
-.quiet-sub { display: block; margin-top: 4rpx; font: 400 max(21rpx, 10px)/1.5 var(--sans); color: var(--muted); }
+.quiet-sub { display: block; margin-top: 4rpx; font: 400 max(21rpx, 11px)/1.5 var(--sans); color: var(--muted); }
 .quiet-check {
   width: 44rpx; height: 44rpx; border-radius: 50%;
   border: 2rpx solid var(--line); display: flex; align-items: center; justify-content: center;
