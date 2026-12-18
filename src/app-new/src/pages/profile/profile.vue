@@ -3169,7 +3169,7 @@ async function saveMomentQuick(m: any) {
     await saveMomentToAlbum(url, m.kind || 'photo')
     showToast(m.kind === 'video' ? say('toast.t078') : say('toast.t033'))
   } catch {
-    showToast(say('toast.t004'))
+    showToast(say(m.kind === 'video' ? 'toast.videoSaveFail' : 'toast.t004'))
   }
 }
 
@@ -3209,7 +3209,7 @@ async function saveCur() {
     await saveMomentToAlbum(url, m.kind || 'photo')
     showToast(m.kind === 'video' ? say('toast.t078') : say('toast.t033'))
   } catch {
-    showToast(say('toast.t005'))
+    showToast(say(m.kind === 'video' ? 'toast.videoSaveFail' : 'toast.t005'))
   }
 }
 

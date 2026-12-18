@@ -783,9 +783,16 @@ async function toDataUrl(url: string): Promise<string> {
 export async function saveMomentToAlbum(url: string, kind: MomentKind = 'photo'): Promise<void> {
   const ns = (globalThis as any).NativeSave
   if (ns && typeof ns.savePng === 'function') {
-    // 视频不能走 savePng（它按 PNG 解码）。宁可如实报失败，也不要再假成功一次。
-    if (kind === 'video') throw new Error('video save to album unsupported')
     const dataUrl = await toDataUrl(url)
+    if (kind === 'video') {
+      // 视频走原生 saveVideo（MediaStore.Video），不是 savePng（它按 PNG 解码）。
+      if (typeof ns.saveVideo === 'function') {
+        const r = ns.saveVideo(dataUrl, 'maomijiang-' + Date.now())
+        if (!r) throw new Error('video save failed')
+        return
+      }
+      throw new Error('video save to album unsupported')
+    }
     const r = ns.savePng(dataUrl, 'maomijiang-' + Date.now())
     if (!r) throw new Error('save failed')
     return

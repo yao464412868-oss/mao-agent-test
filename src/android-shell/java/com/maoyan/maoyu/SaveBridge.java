@@ -70,6 +70,37 @@ public class SaveBridge {
         }
     }
 
+    /** 视频存进系统相册：H5 侧把 blob 读成 data URL 传过来，走 MediaStore 落盘。 */
+    @android.webkit.JavascriptInterface
+    public String saveVideo(String dataUrl, String name) {
+        try {
+            if (dataUrl == null) return "";
+            int comma = dataUrl.indexOf(',');
+            if (comma <= 0) return "";
+            byte[] bytes = Base64.decode(dataUrl.substring(comma + 1), Base64.DEFAULT);
+            if (bytes.length == 0) return "";
+
+            String title = (name == null || name.isEmpty()) ? "maomijiang-video" : name;
+            ContentValues v = new ContentValues();
+            v.put(MediaStore.Video.Media.DISPLAY_NAME, title + ".mp4");
+            v.put(MediaStore.Video.Media.MIME_TYPE, "video/mp4");
+            if (Build.VERSION.SDK_INT >= 29) {
+                v.put(MediaStore.Video.Media.RELATIVE_PATH,
+                        Environment.DIRECTORY_MOVIES + "/" + Brand.dir());
+            }
+            Uri uri = act.getContentResolver().insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, v);
+            if (uri == null) return "";
+            OutputStream os = act.getContentResolver().openOutputStream(uri);
+            if (os == null) return "";
+            os.write(bytes);
+            os.flush();
+            os.close();
+            return uri.toString();
+        } catch (Throwable t) {
+            return "";
+        }
+    }
+
     /**
      * 复制文字到剪贴板。
      *
