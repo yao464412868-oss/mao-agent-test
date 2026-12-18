@@ -1552,6 +1552,7 @@ const voiceOn = ref(isVoiceOn())
 function toggleVoice() {
   voiceOn.value = !voiceOn.value
   setVoiceOn(voiceOn.value)
+  if (voiceOn.value) void probeTts()
   showToast(voiceOn.value ? say('toast.t072') : say('toast.t104'))
 }
 
@@ -1606,6 +1607,9 @@ async function pickVoice(id: string) {
 }
 
 async function probeTts() {
+  /* 朗读没开就不探测：默认内置引擎时根本没有 8789 服务，每次打开设置都会在控制台报
+     localhost:8789 连接失败（第 14 轮 iOS 复验 minor）。开了朗读才需要知道服务通没通。 */
+  if (!voiceOn.value || !nativeVoice) { ttsDown.value = false; return }
   ttsDown.value = !(await ttsReady())
 }
 

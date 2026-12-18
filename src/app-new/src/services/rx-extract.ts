@@ -405,7 +405,12 @@ export function extractPrescriptionText(text: string, now = new Date()): RxExtra
     const hasForm = /滴剂|滴劑|喷剂|噴劑|胶囊|膠囊|粉剂|粉劑|膏|片|粒|顆|颗|支|包|袋|药水|藥水|药膏|藥膏/.test(line)
     const hasCycle = /每月|每[周週]|每\s*(?:隔|隔)?\s*(?:两|兩|2)\s*[周週]|隔天|隔日|一[周週]一次|一星期一次/.test(line)
     const hasTakeCue = /吃|喝|喂|餵|服|用|滴|塗|涂|擦|抹|藥|药|片|粒|顆|颗|支|包|ml|mg/i.test(line)
+    /* 「每天早上餵藥一次，連吃7天」：没有药名、没有剂型数字，原来全部落空 → 判成「觀察」，
+       手動改成用藥才出現藥名欄位（第 14 輪 iOS 繁體 major）。帶吃/餵/服藥動詞的句子算用藥；
+       但句裡明寫「觀察/留意」的（吃药后观察呕吐）仍归观察，不抢。 */
+    const hasMedWord = /(?:餵|喂|吃|服|用|給|给|點|点|擦|上)(?:藥|药)/.test(line) && !/观察|觀察|留意/.test(line)
     const hasMed = drugProbe.confidence === 'high' || DOSE_RE.test(line) || hasForm || hasCycle
+      || hasMedWord
       || /服用|口服|喂服|餵服|内服|內服|外用|涂抹|塗抹/.test(line)
       || (freqProbe.confidence === 'high' && hasTakeCue)
 

@@ -948,12 +948,19 @@ export function doseStateOf(p: Prescription, now = Date.now()): DoseState | null
   const starts = meds.filter(i => i.dueAt).map(i => i.dueAt as number)
   if (starts.length && now < Math.min(...starts)) return null
 
-  const dayStart = startOfDay(now)
   const log = Array.isArray(p.givenLog) ? p.givenLog : []
+  const slotHours = DOSE_SLOTS[need] || []
+
+  /* 「用药日」而不是日历日：凌晨（早于首顿 - 4h，与 slotOf 同一阈值）仍算前一用药日。
+     原来 dayStart 取日历日：01:0x 打卡 → slotOf 把记录归到昨晚最后一顿 → 槽日 != 今天
+     → 全部丢弃，抽屉里 早「—」晚「—」、共 N 次却加 1（第 14 轮 iOS 复验 major）。
+     现在任一刻度都按 slotOf(now) 的槽日取数：凌晨看到的是「昨晚那一顿已记 / 今早还没开始」，
+     和 00:17 不该标「早顿已喂」的约束一致。 */
+  const nowSlot = slotHours.length ? slotOf(now, slotHours) : null
+  const dayStart = nowSlot ? nowSlot.day : startOfDay(now)
 
   /* 把记录归到"最近的那一顿"槽：早 09:12 归早，晚 21:30 归晚；凌晨归前一晚最后一顿。
-     只有「槽日 === 今天」的才算今天的顿。 */
-  const slotHours = DOSE_SLOTS[need] || []
+     只有「槽日 === 当前用药日」的才算这一天的顿。 */
   const slotAt: number[] = slotHours.map(() => 0)
   for (const tt of log) {
     if (tt > now) continue

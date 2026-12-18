@@ -1917,13 +1917,24 @@ async function openBudget() {
   if (setBudget(cents, viewMonth.value)) { expRev.value++; showToast(say('expense.budgetSaved')) }
   else showToast(say('expense.storageFail'))
 }
+function resetPageScroll() {
+  /* 切分段回顶部：原来下划线切到「关系」，内容还停在「打卡」的列表中部，首行被吸顶条切掉
+     （第 14 轮 iOS 复验 minor）。根滚动、uni 滚动容器、页面自身都兜一遍。 */
+  try { window.scrollTo(0, 0) } catch { /* 忽略 */ }
+  try {
+    document.querySelectorAll('.uni-scroll-view, .uni-page-body, .page').forEach((n: any) => {
+      if (n && n.scrollTo) n.scrollTo(0, 0); else if (n) n.scrollTop = 0
+    })
+  } catch { /* 忽略 */ }
+}
 function switchSeg(i: number) {
   if (i === segIndex.value) return
   segIndex.value = i
+  nextTick(resetPageScroll)
 }
 function onSegChange(e: any) {
   const i = Number(e?.detail?.current)
-  if (Number.isFinite(i) && i !== segIndex.value) segIndex.value = i
+  if (Number.isFinite(i) && i !== segIndex.value) { segIndex.value = i; nextTick(resetPageScroll) }
 }
 
 /* ===== 关系数据：亲密度单一数据源 key，三页共用 ===== */

@@ -1343,8 +1343,8 @@ onLoad(async (q: any) => {
   border-top: 0; border-left: 0; transform: translate(-50%, -58%) rotate(40deg);
 }
 .line-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4rpx; }
-.line-title { font: 600 max(27rpx, 12px)/1.25 var(--sans); color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.line-meta { font: 400 max(22rpx, 10px)/1.3 var(--sans); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.line-title { font: 600 max(27rpx, 12px)/1.25 var(--sans); color: var(--ink); white-space: normal; overflow-wrap: anywhere; }
+.line-meta { font: 400 max(22rpx, 10px)/1.3 var(--sans); color: var(--muted); white-space: normal; overflow-wrap: anywhere; }
 /* 来源 / 追问：一行小字，不抢标题。追问用琥珀色并带下划线暗示"可点" */
 .line-flags { display: flex; align-items: center; gap: 14rpx; flex-wrap: wrap; }
 .line-auto { font: 400 max(20rpx, 10px)/1.3 var(--sans); color: var(--faint); }

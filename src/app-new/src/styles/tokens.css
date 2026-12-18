@@ -35,7 +35,7 @@ body {
      14px 的下限来自实测：› 在 411dp 屏上 11px 时笔画不足 1px，等于没画；
      14px 时笔画约 1.6px，扫视能看见但不抢主按钮。 */
   --caret: #6b635a;               /* 同 faint，语义独立，方便单独调而不影响元信息文字 */
-  --caret-size: max(28rpx, 14px);
+  --caret-size: 14px;
   --chev-size: 16px;              /* 展开箭头用 CSS 画，尺寸笔画都可控 */
   --chev-stroke: 2px;
 
@@ -51,9 +51,9 @@ body {
   /* 每条都带物理下限：rpx 随屏宽等比缩小，320dp 机器上 22rpx 只有 9.4px、
      96rpx 只有 41px，同时低于 WCAG 可读下限和 44pt 触控下限。
      max() 保证小屏不再继续缩，大屏仍按设计值走。 */
-  --fs-micro: max(22rpx, 10px);
-  --fs-caption: max(22rpx, 10px);
-  --fs-body: max(28rpx, 13px);
+  --fs-micro: 11px;
+  --fs-caption: 11px;
+  --fs-body: 14px;
   --fs-sub: 32rpx;
   --fs-card: 38rpx;
   --fs-title: 50rpx;
@@ -80,8 +80,8 @@ body {
 
   /* ---------- 点击热区 ---------- */
   /* 触控目标物理下限：iOS HIG 44pt / Material 48dp（以官方当前版本为准） */
-  --tap-primary: max(96rpx, 44px);
-  --tap-secondary: max(88rpx, 44px);
+  --tap-primary: 48px;
+  --tap-secondary: 44px;
   --gap-min: 16rpx;
 
   /* ---------- 安全区 ---------- */
@@ -133,7 +133,9 @@ body {
   color: var(--paper);
   background: rgba(33, 30, 26, .92);
   transition: .22s;
-  white-space: nowrap;
+  /* 长提示（「已存好，还有 3 条待核对…」）原来 nowrap 被硬切；允许换行，提示必须能读完整 */
+  white-space: normal;
+  line-height: 1.4;
   max-width: 92%;
   text-align: center;
 }

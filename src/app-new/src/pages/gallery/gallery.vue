@@ -361,7 +361,7 @@
               <!-- 有按顿标签时不再写"上次 今天 20:08"：标签里的 09:00 / 21:00 就是它 -->
               <text v-if="rxLastGiven && !rxHeadHasLast && !rxSlots" class="rx-given-time">{{ $t('gallery.givenLast', [rxLastGiven]) }}</text>
               <text v-if="rxGivenCount" class="rx-given-count">{{ $t('gallery.givenTotal', [rxGivenCount]) }}</text>
-              <text v-if="rxHist.length" class="rx-hist-link">{{ rxHistOpen ? $t('galleryIn.t07') : $t('galleryIn.t08') }}</text>
+              <text v-if="rxHist.length" class="rx-hist-link" @tap.stop="toggleHist" role="button">{{ rxHistOpen ? $t('galleryIn.t07') : $t('galleryIn.t08') }}</text>
             </view>
           </view>
           <!-- 疗程已结束就不再给打卡入口：列表行早就隐藏了，
@@ -438,7 +438,7 @@
     </view>
 
     <!-- ============ 底部升起：记一件事 / 改一件事（随日程一起从档案页搬来） ============ -->
-    <view v-if="showRemForm" class="sheet-mask bottom" @tap="closeRemForm" role="dialog" aria-modal="true">
+    <view v-if="showRemForm" class="sheet-mask bottom" :class="{ kb: remKb > 0 }" :style="remKb > 0 ? 'padding-bottom:' + remKb + 'px' : ''" @tap="closeRemForm" role="dialog" aria-modal="true">
       <view class="sheet sheet-bottom" :class="{ dragging: remDrag.dragging }" :style="remDrag.style" @tap.stop>
         <!-- 弹层改成「可滚区 + 吸底操作区」两段：
              这套 WebView 里 scroll 容器内的 sticky 不可靠，原来「取消/保存」用
@@ -585,7 +585,7 @@ import {
   isBatteryWhitelisted, openBatterySettings,
 } from '../../services/native-reminder'
 import { applyChrome, t, say } from '../../locale'
-import { ref, reactive, computed, nextTick, onUnmounted } from 'vue'
+import { ref, reactive, computed, nextTick, watch, onUnmounted } from 'vue'
 import { onLoad, onShow } from '@dcloudio/uni-app'
 import { listMoments, resolveFull, type Moment } from '../../services/moments'
 import {
@@ -639,9 +639,13 @@ const laterOpen = ref(false)
 
 /** 折叠头右侧那句"最早 X"：让人不展开也知道最近的那条有多远 */
 const laterFirstLabel = computed(() => {
-  const first = laterList.value[0]
-  if (!first) return ''
-  return shortTime(first.timeText)
+  const list = laterList.value
+  if (!list.length) return ''
+  /* 折叠头标的是「最早 X」：原来直接拿第一条的时间，展开后里面 01/01 的复诊看起来也像 12/25
+     （第 14 轮 iOS 复验 minor）。多条跨天时改写成「首天–末天」的范围，不再冒充单条时间。 */
+  const head = shortTime(list[0].timeText).split(' ')[0]
+  const tail = shortTime(list[list.length - 1].timeText).split(' ')[0]
+  return head === tail ? shortTime(list[0].timeText) : head + '–' + tail
 })
 const doneList = computed(() => allTodos.value.filter(r => r.status === 'done'))
 const doneCount = computed(() => doneList.value.length)
@@ -978,6 +982,8 @@ function markGivenRow(p: Prescription) {
 
 /** tab 页一般不会卸载，但留一条兜底：卸载后还留着的 timer 会去 set 一个死组件 */
 onUnmounted(() => {
+  const vv: any = (typeof window !== 'undefined') ? (window as any).visualViewport : null
+  if (vv) { vv.removeEventListener('resize', syncRemKb); vv.removeEventListener('scroll', syncRemKb) }
   if (givenUndoTimer) { clearTimeout(givenUndoTimer); givenUndoTimer = null }
 })
 
@@ -987,6 +993,7 @@ const rxHist = computed(() => {
 })
 
 const rxHistOpen = ref(false)
+function toggleHist() { rxHistOpen.value = !rxHistOpen.value }
 
 /** 今天的按顿状态：抽屉里点着一顿补记、或撤销那一顿 */
 const rxHasMed = computed(() => !!(curRx.value && (curRx.value.items || []).some(i => i.kind === 'medicine')))
@@ -1012,6 +1019,12 @@ function addSlot(hour: number) {
      打卡界面就是要表示「哪一顿」，时间统一为计划钟点。 */
   const d = new Date()
   d.setHours(hour, 0, 0, 0)
+  /* 凌晨属于前一用药日（与 slotOf 同一阈值：早于首顿 4 小时以上）。
+     不改的话 01:0x 点「早」「晚」都按今天的钟点算 → 全是未来时刻 → 被拦下，看起来像点了没反应。 */
+  const st = doseStateOf(p)
+  const hours = st && st.slots ? st.slots.map(s => s.hour) : []
+  const hh = new Date().getHours() + new Date().getMinutes() / 60
+  if (hours.length && hh < hours[0] - 4) d.setDate(d.getDate() - 1)
   if (d.getTime() > Date.now()) { showToast(say('gallery.rxSlotNotYetTip')); return }
   commitGiven(p, d.getTime())
 }
@@ -1142,14 +1155,28 @@ const recFilters = [
 ]
 const recEvents = computed(() => {
   void petRev.value          // 建立依赖：否则切猫后这段不会重算（实测过，串猫）
+  void rxList.value.length   // 打卡记录来自医嘱的 givenLog，医嘱变了也要重算
   const pid = activePetId() || 'legacy'
   const all = listEvents(pid)
   const now = Date.now()
   const f = recFilter.value
-  const list = f === '7d' ? all.filter(e => now - e.at <= 7 * 86400000)
-    : f === '30d' ? all.filter(e => now - e.at <= 30 * 86400000)
-    : f === 'symptom' ? all.filter(e => e.kind === 'symptom')
-    : all
+  // 按顿打卡也进记录：记医嘱页写明「用药和复诊会进记录页」，但以前打卡只写进医嘱卡 givenLog，
+  // 记录页看不到（第 13 轮小屏复验 major）。这里把每张医嘱的 givenLog 摊成只读条目并入时间线。
+  const given: any[] = []
+  if (f !== 'symptom') {
+    for (const p of rxList.value) {
+      const med = (p.items || []).find((i: any) => i.kind === 'medicine') as any
+      const name = (med && med.drug) ? String(med.drug) : rxTitle(p)
+      for (const ts of (p.givenLog || [])) {
+        given.push({ id: 'gv-' + p.id + '-' + ts, kind: 'given', at: ts, rxId: p.id, drug: name })
+      }
+    }
+  }
+  const merged = all.concat(given)
+  const list = f === '7d' ? merged.filter(e => now - e.at <= 7 * 86400000)
+    : f === '30d' ? merged.filter(e => now - e.at <= 30 * 86400000)
+    : f === 'symptom' ? merged.filter(e => e.kind === 'symptom')
+    : merged
   return list.slice().sort((a, b) => b.at - a.at)
 })
 const recGroups = computed(() => {
@@ -1190,6 +1217,7 @@ function clockOf(ts: number): string {
 /* 事件标题/详情：与病情观察页同一套口径（那边是页面内函数，这里按同样的键拼）。
    两边若改文案键，记得一起改（P1 抽成共享 service）。 */
 function evTitle(e: any): string {
+  if (e.kind === 'given') return t('galleryIn.recGiven') + (e.drug ? ' · ' + e.drug : '')
   if (e.kind === 'daily') return t('health.ev.daily')
   if (e.kind === 'med') return t('health.ev.med')
   if (e.kind === 'weight') return t('health.ev.weight') + ' ' + (e.weightKg || '') + 'kg'
@@ -1212,6 +1240,7 @@ function evTitle(e: any): string {
 }
 
 function evDetail(e: any): string {
+  if (e.kind === 'given') return slotLabel(new Date(e.at).getHours())
   const bits: string[] = []
   if (e.kind === 'daily') {
     // 键名要跟病情观察页对齐（health.d.no/half/ok）：原来这里写的是 health.appetitePoor 一族，
@@ -1235,6 +1264,12 @@ function evDetail(e: any): string {
 }
 
 function openEventInHealth(e?: any) {
+  // 按顿打卡不是健康事件：点它回到对应的医嘱卡（打开抽屉看那次记录），别跳去病情观察页
+  if (e && e.kind === 'given') {
+    const rx = getPrescription(String(e.rxId || '')) || rxList.value.find(p => p.id === e.rxId)
+    if (rx) openRx(rx)
+    return
+  }
   // 记录的详情/编辑仍在病情观察页（那里有完整表单）。
   // 必须把点中的那条 id 带过去：原来固定跳 ?seg=record，落地在"补记"分段，
   // 看不到刚点的那条详情（实测 major）。带上 eventId 让健康页打开后直接铺这条。
@@ -1389,6 +1424,22 @@ const CAT_OPTS: { value: ReminderCategory; icon: string; label: string }[] = [
 ]
 
 const showRemForm = ref(false)
+/* 200% 字号 + 键盘：视口只剩一半时 92% 封顶的抽屉放不下表单，第二排「重复」「分类」被压到按钮条后面。
+   键盘弹起时把抽屉撑到可用高度（视口高度 - 键盘），并用紧凑间距把顶部留白让给表单。
+   H5 / iOS Safari 里 fixed 不随键盘缩，所以用 visualViewport 算出键盘高度垫在遮罩底部。 */
+const remKb = ref(0)
+function syncRemKb() {
+  const vv: any = (window as any).visualViewport
+  if (!vv) return
+  const kb = Math.round(window.innerHeight - vv.height - (vv.offsetTop || 0))
+  remKb.value = kb > 120 ? kb : 0
+}
+watch(showRemForm, (open) => {
+  const vv: any = (window as any).visualViewport
+  if (!vv) return
+  if (open) { vv.addEventListener('resize', syncRemKb); vv.addEventListener('scroll', syncRemKb); syncRemKb() }
+  else { vv.removeEventListener('resize', syncRemKb); vv.removeEventListener('scroll', syncRemKb); remKb.value = 0 }
+})
 // 下滑关闭提醒表单：有输入时拦下，不静默丢数据
 const remDrag = useSheetDrag({ onDismiss: () => {
   // 有输入就不让手势关掉 —— 表单没有专用放弃确认框，
@@ -2788,6 +2839,12 @@ onShow(() => {
   -webkit-overflow-scrolling: touch;
   padding-bottom: 8rpx;
 }
+/* 键盘弹起（remKb>0）时：抽屉撑满可用高度、压掉顶部装饰留白，把空间还给表单 */
+.sheet-mask.kb .sheet-bottom { max-height: 100%; padding-top: 8rpx; }
+.sheet-mask.kb .grab { margin-bottom: 8rpx; }
+.sheet-mask.kb .sheet-en { display: none; }
+.sheet-mask.kb .sheet-title { margin-top: 0; }
+.sheet-mask.kb .fld { margin-top: 12rpx; }
 .sheet-scroll::-webkit-scrollbar { width: 0; height: 0; }
 .sheet-bottom::-webkit-scrollbar { width: 0; height: 0; }
 .grab { width: 72rpx; height: 8rpx; margin: 0 auto 18rpx; border-radius: var(--r-pill); background: rgba(33, 30, 26, .18); }
