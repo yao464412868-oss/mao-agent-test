@@ -980,7 +980,7 @@
         </view>
         <view class="mw-head">
           <text class="mw-name"></text>
-          <text v-for="w in WEEK_HEAD" :key="w" class="mw-wd">{{ w }}</text>
+          <text v-for="(w, wi) in weekHead" :key="wi" class="mw-wd">{{ w }}</text>
         </view>
         <view v-for="row in weekRows" :key="row.rxId" class="mw-row">
           <text class="mw-name">{{ row.drug || $t('profileIn.t04') }}</text>
@@ -1993,6 +1993,13 @@ const weekRows = computed(() => {
   void medRev.value
   return weekReview()
 })
+/* 服药周表是「今天往前 7 天」的顺序，表头必须按每格真实星期对齐
+   （原来固定写 一..日，今天周五也会排到「日」列 —— 复验 major）。 */
+const weekHead = computed<string[]>(() => {
+  const r = weekRows.value[0]
+  if (!r || !r.cells || !r.cells.length) return WEEK_HEAD
+  return r.cells.map(c => WEEK_HEAD[((c.dow + 6) % 7 + 7) % 7])
+})
 const weekTotal = computed(() => {
   const rows = weekRows.value
   return {
@@ -2275,26 +2282,35 @@ const activeMed = computed(() => {
   void careRev.value
   const pid = currentPetId.value
   if (!pid) return null
-  const ep = activeEpisodes(pid)[0]
-  if (!ep) return null
-  const meds = ep.tasks.filter(x => x.kind === 'medicine')
-  if (!meds.length) return null
-  const p = loadPrescriptions().find(x => x.id === ep.rxId)
-  const st = p ? doseStateOf(p) : null
-  if (st && !st.slots.length) return null
-  const bits: string[] = []
-  if (st) bits.push(t('profile.rxPerDay', [String(st.need)]))
-  if (ep.days) bits.push(t('profile.rxDayN', [String(ep.day || 1), String(ep.days)]))
-  if (st && st.slots.length) {
-    const now = st.slots.find(s => s.next) || st.slots[0]
-    bits.push(now.at
-      ? t('profile.rxSlotDone', [slotLabelOf(now.hour)])
-      : t('profile.rxSlotTodo', [slotLabelOf(now.hour)]))
+  /* 拆频次后同一只猫可能同时有多张有效医嘱（每种频次一张卡）。原来只取
+     activeEpisodes(pid)[0] → 「正在用药」只显示一种药、把另一种吞了（复验 major）。
+     现在把所有有药且疗程未结束的卡都算进来；只有一张时保持原样。 */
+  const entries: { rxId: string; names: string[]; meta: string }[] = []
+  for (const ep of activeEpisodes(pid)) {
+    const meds = ep.tasks.filter(x => x.kind === 'medicine')
+    if (!meds.length) continue
+    const p = loadPrescriptions().find(x => x.id === ep.rxId)
+    const st = p ? doseStateOf(p) : null
+    if (st && !st.slots.length) continue
+    const bits: string[] = []
+    if (st) bits.push(t('profile.rxPerDay', [String(st.need)]))
+    if (ep.days) bits.push(t('profile.rxDayN', [String(ep.day || 1), String(ep.days)]))
+    if (st && st.slots.length) {
+      const now = st.slots.find(s => s.next) || st.slots[0]
+      bits.push(now.at
+        ? t('profile.rxSlotDone', [slotLabelOf(now.hour)])
+        : t('profile.rxSlotTodo', [slotLabelOf(now.hour)]))
+    }
+    entries.push({ rxId: ep.rxId, names: meds.map(x => x.label).filter(Boolean), meta: bits.join(' · ') })
   }
+  if (!entries.length) return null
+  if (entries.length === 1) return entries[0]
+  const allNames: string[] = []
+  entries.forEach(e => e.names.forEach(n => { if (allNames.indexOf(n) < 0) allNames.push(n) }))
   return {
-    rxId: ep.rxId,
-    names: meds.map(x => x.label).filter(Boolean),
-    meta: bits.join(' · ')
+    rxId: entries[0].rxId,
+    names: allNames,
+    meta: entries.map(e => ((e.names[0] || '') + ' ' + e.meta).trim()).join('；')
   }
 })
 

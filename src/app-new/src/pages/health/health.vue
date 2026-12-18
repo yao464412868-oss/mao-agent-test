@@ -1666,21 +1666,28 @@ function openArchLab() {
 
 const archRx = computed(() => {
   void events.value.length
-  // 「有用药条目且疗程未结束」才算出正在吃的药；复查单 / 饮食单 / 已结束的都不算
+  /* 「有用药条目且疗程未结束」才算出正在吃的药；复查单 / 饮食单 / 已结束的都不算。
+     拆频次后会有多张有效卡：全部列出来，不能只显示第一张（复验 major：把速诺吞了）。 */
+  const cards: { id: string; drug: string; course: string; dose: string }[] = []
   for (const p of listForCurrentPet()) {
     const st = rxLineStatus(p)
     if (!st.canMark) continue
     const drug = p.items
       .filter(i => i.kind === 'medicine' && i.confirmed && (i.drug || '').trim())
       .map(i => (i.drug || '').trim())[0]
-    return {
-      id: p.id,
-      title: drug || rxTitle(p),
-      course: st.courseText,
-      dose: st.doseText,
-    }
+    cards.push({ id: p.id, drug: drug || rxTitle(p), course: st.courseText, dose: st.doseText })
   }
-  return null
+  if (!cards.length) return null
+  if (cards.length === 1) {
+    const c = cards[0]
+    return { id: c.id, title: c.drug, course: c.course, dose: c.dose }
+  }
+  return {
+    id: cards[0].id,
+    title: cards.map(c => c.drug).join(' / '),
+    course: cards.map(c => c.course).filter(Boolean)[0] || '',
+    dose: cards.map(c => c.dose).filter(Boolean).join(' / ')
+  }
 })
 
 /** 医嘱在日程页：这里只跳转，不在档案页再开一套打卡入口 */

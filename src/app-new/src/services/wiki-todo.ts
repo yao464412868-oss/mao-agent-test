@@ -33,8 +33,10 @@ export function draftFromEntry(e: Entry, now = Date.now()): WikiTodoDraft | null
   // 标题只用「去看医生」这个动作 + 词条标题作对象，不写病名结论、不写药
   // 文案走 i18n：原来硬编码简体，繁体下百科文章主按钮显示成「安排一次就诊」，
   // 与繁体标题混排（17 台实测 full_tablet_hant major）。
+  /* L1 也带上词条名：多篇急症文章各建一条时，标题全是「帶牠去醫院 · 別等」
+     根本分不出来自哪一篇（复验 major）。 */
   const title = e.triage === 'L1'
-    ? t('wiki.wtdL1')
+    ? t('wiki.wtdL1') + ' · ' + e.title
     : t('wiki.wtdL2', [e.title])
 
   // L1：2 小时内；L2：今天 18:00（过了就明早 9:00）
@@ -79,10 +81,12 @@ export async function autoCreateForL1(e: Entry): Promise<boolean> {
   // 去重：同词条 + 同猫 + 未完成的提醒不再重复建
   const { loadReminders, saveReminders } = await import('./reminder-scheduler')
   const list = loadReminders()
+  /* 同词条 + 同猫 + 未结束就算重复：原来严格比 petId 相等，老数据里 petId 缺失或
+     fallback 不一致时会判不成重复 → 每开一次文章多一条一模一样的待办（复验 major）。 */
   const dup = list.some(r =>
     r.entryId === e.id &&
-    r.petId === draft.petId &&
-    (r.status === 'pending' || r.status === 'snoozed')
+    (!r.petId || !draft.petId || r.petId === draft.petId) &&
+    r.status !== 'done' && r.status !== 'cancelled'
   )
   if (dup) return false
 

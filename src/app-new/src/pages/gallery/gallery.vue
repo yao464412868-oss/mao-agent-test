@@ -953,7 +953,9 @@ function commitGiven(p: Prescription, at?: number) {
   // 没有"会提醒的条目"就别承诺提醒：只存原文的卡根本不会响，
   // 这时说"下次到点还会提醒"是假话（用户要是等到点没响，信任就没了）
   const willRemind = (p.items || []).some(i => i.confirmed && (i.kind === 'medicine' || i.kind === 'recheck'))
-  showToast(say(willRemind ? 'toast.t082' : 'gallery.givenNoRemind'))
+  /* 撤销条（已记下这次喂药 · 撤销）本身就报了"记下了"；再弹灰色 toast「记下了 · 下次到点还会提醒」
+     会和它叠在一起遮住弹层/卡片按钮（复验 major）。只有不会提醒的单才需要额外说一句。 */
+  if (!willRemind) showToast(say('gallery.givenNoRemind'))
 }
 
 /** 撤销刚才那一次打卡：只撤最近一条，用户点的就是"刚刚那次" */
@@ -2146,10 +2148,11 @@ onShow(() => {
 /* 打卡撤销条：深色浮在底部，和米纸底拉开对比，一眼看到「撤销」在哪。
    bottom 加 58px 是给 tabBar 让位——gallery 是 tab 页，不是一个普通二级页。 */
 .given-undo {
-  /* 900 会被详情抽屉（1200）盖住 —— 抽屉里打卡时撤销条根本看不见，
-     等于"抽屉里打卡不能撤"。抬到抽屉之上、时间面板（1300）之下。 */
+  /* 放顶部（导航栏下方）而不是底部：底部会把列表最后一张卡的时间行/「记一次」按钮盖住
+     （复验 major）。抽屉内不再用这条全局条（见 template v-if 与 .rx-undo-inline）。
+     900 会被详情抽屉（1200）盖住，抬到 1250、时间面板 1300 之下。 */
   position: fixed; left: 32rpx; right: 32rpx; z-index: 1250;
-  bottom: calc(58px + env(safe-area-inset-bottom));
+  top: calc(52px + env(safe-area-inset-top)); bottom: auto;
   display: flex; align-items: center; gap: 16rpx;
   min-height: 52px; padding: 0 12rpx 0 24rpx;
   border-radius: var(--r-pill);
@@ -2353,9 +2356,15 @@ onShow(() => {
 .at-ok { justify-content: center; color: var(--rust-deep); font-weight: 600; }
 
 .rx-undo-inline {
+  flex: 0 0 100%; width: 100%;
   display: flex; align-items: center; justify-content: space-between; gap: 12rpx;
-  margin-top: 12rpx; padding: 6rpx 8rpx 6rpx 18rpx; border-radius: 16rpx;
-  background: rgba(33, 30, 26, .9); color: #fff;
+  margin-top: 12rpx; padding: 8rpx 8rpx 8rpx 20rpx; border-radius: 16rpx;
+  background: rgba(33, 30, 26, .9); color: #fff; box-sizing: border-box;
+}
+.rx-undo-inline .rx-undo-btn {
+  flex: none; min-height: 36px; padding: 0 22rpx;
+  background: rgba(255, 255, 255, .16); border-color: rgba(255, 255, 255, .3);
+  color: #ffd9c2; font-weight: 600;
 }
 .rx-ui-t { flex: 1; font: 400 max(23rpx, 11px)/1.3 var(--sans); color: #fff; }
 .rx-undo-inline .rx-undo-btn { color: #ffd9c2; }
@@ -2592,18 +2601,20 @@ onShow(() => {
 
 /* ============ 它盯着的日子（整块从档案页 PLAN 分段搬来） ============ */
 .rem-warn {
-  display: flex; align-items: center; flex-wrap: wrap; gap: 4rpx 12rpx;
-  margin: 0 0 16rpx; padding: 18rpx 20rpx;
-  border-radius: var(--r-pill);
+  display: flex; align-items: center; flex-wrap: wrap; gap: 6rpx 12rpx;
+  margin: 0 0 16rpx; padding: 18rpx 22rpx;
+  border-radius: 26rpx;
   background: rgba(169, 80, 47, .08);
   border: 2rpx solid rgba(169, 80, 47, .28);
 }
 .rem-warn-t {
   flex: 1 1 auto; min-width: 0;
+  /* keep-all：中文只在空格/标点处换行，200% 下不再把「分钟」「晚到」拆开、不产生单字孤行 */
+  word-break: keep-all; overflow-wrap: anywhere;
   font: 400 max(22rpx, 10px)/1.5 var(--sans); color: var(--rust-deep);
 }
 .rem-warn-go {
-  flex: none; white-space: nowrap;
+  flex: none; white-space: nowrap; margin-left: auto;
   font: 600 max(22rpx, 10px)/1 var(--sans); color: var(--rust);
 }
 .rem-block {

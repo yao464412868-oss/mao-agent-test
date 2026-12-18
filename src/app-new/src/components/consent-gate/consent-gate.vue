@@ -4,7 +4,10 @@
        绝不把可滚内容放进 align-items:center 的 flex 容器——内容一超高，
        顶部标题就被顶到视口外裁掉、底部按钮掉出屏幕，且无法滚动（真机踩过）。 -->
   <view class="gate">
-    <scroll-view scroll-y class="gate-scroll">
+    <!-- 不用 <scroll-view>（uni 的嵌套 height:100% 壳在部分 WebView 上把内容裁在中途：
+         小屏繁「第3条截到『選徹底』」、200%「第2条截断/第3条压按钮下」）。
+         普通块 + overflow-y:auto，滚动容器就是它自己。 -->
+    <view class="gate-scroll">
       <view class="gate-inner">
         <text class="gate-en">{{ $t('eyebrow.beforeYouStart') }}</text>
         <text class="gate-title">{{$t('consent.t01')}}</text>
@@ -45,7 +48,7 @@
           <text class="refused-p">{{$t('consent.t11')}}</text>
         </view>
       </view>
-    </scroll-view>
+    </view>
 
     <view class="gate-acts">
       <view class="acts">
@@ -98,7 +101,9 @@ function openDoc(type: 'privacy' | 'terms') {
   min-height: 0;
   width: 100%;
   box-sizing: border-box;
-  padding: 48rpx 44rpx 24rpx;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 48rpx 44rpx 40rpx;
 }
 .gate-inner {
   width: 100%;
