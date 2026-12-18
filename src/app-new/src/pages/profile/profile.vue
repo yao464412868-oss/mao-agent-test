@@ -3464,6 +3464,10 @@ onShow(() => {
 .page.big-font .seg-bar { padding: 8rpx 10rpx 6rpx; gap: 2rpx; }
 .page.big-font .cat-flag { white-space: normal; overflow: visible; text-overflow: clip; }
 .page.big-font .cat-name { white-space: normal; overflow: visible; text-overflow: clip; }
+/* 单猫卡片原来写死 height:112rpx：200% 字号下猫名/副标题比卡片还高，溢出到顶部盖住导航栏标题
+   （第 17 轮 200% 复验 major）。大字号时让卡片按内容长高。 */
+.page.big-font .cat-solo { height: auto; min-height: 112rpx; padding: 12rpx 20rpx; }
+.page.big-font .cat-solo .cat-avatar { flex: none; }
 .seg-bar-wrap { position: relative; flex: none; }
 /* 旧的右缘渐隐遮罩（.seg-fade）已删：换成 flex-wrap 后不再横向裁切，
    所有段始终完整可见，不需要"右边还有内容"的提示。 */

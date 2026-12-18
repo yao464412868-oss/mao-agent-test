@@ -602,7 +602,7 @@ import {
   listForCurrentPet, rxTitle, rxSourceBadge, rxSourceFull, rxMeta,
   rxItemLine, rxItemRaw, deletePrescription, storageWriteFailed, markGiven, unmarkGiven,
   confirmItem, buildReminders, getPrescription, clearRemindersOf, loadPrescriptions,
-  doseStateOf, dueDose, givenHistory, rxLineStatus, slotHourAt,
+  doseStateOf, dueDose, givenHistory, rxLineStatus, slotHourAt, givenSlotTaken,
   RX_KIND_META, RX_FOCUS_KEY, type Prescription
 } from '../../services/prescription'
 import { reviewCandidates } from '../../services/rx-review'
@@ -941,6 +941,10 @@ function rxLineOf(p: Prescription) {
  * 「有没有按时喂」的依据。只写不给撤 = 让一个手抖变成一份假病历。
  */
 function commitGiven(p: Prescription, at?: number) {
+  /* 「记一次 / ✓」重复点：这一顿已经记过了就明说，不悄悄覆盖 —— 否则连点两次只留一条，
+     再点撤销把唯一那条也删了，看起来像「撤销把上一顿也清了」（第 17 轮 iOS 复验 major）。
+     补记路径带 at（用户明确在改这一顿的时间），仍允许覆盖。 */
+  if (at === undefined && givenSlotTaken(p)) { showToast(say('gallery.slotAlready')); return }
   const next = markGiven(p.id, at)
   // 同一顿重复记 / 当天该喂的都记过了：明确告诉用户「这顿记过了」，不说「没记上」
   if (!next) { showToast(say('gallery.slotAlready')); return }

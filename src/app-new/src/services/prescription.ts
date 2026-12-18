@@ -189,6 +189,21 @@ function saveAll(list: Prescription[]): void {
  * 用户真正想记的是"我喂了"，不是"我设了提醒"。
  * 只留最近 30 条，避免 localStorage 无限增长。
  */
+/** 这一次打卡会不会落在已经记过的那一顿上（按 slotOf 同一套归槽）。
+ *  「记一次 / ✓」重复点时要据此提示「这顿已经记过了」而不是悄悄覆盖：
+ *  否则用户连点两次只留一条，再点撤销就把今天唯一那条也删了（第 17 轮 iOS 复验 major）。 */
+export function givenSlotTaken(p: Prescription, at = Date.now()): boolean {
+  const meds = (p.items || []).filter(i => i.kind === 'medicine' && i.confirmed)
+  const need = Math.max(0, ...meds.map(i => freqPerDay(i.freq)))
+  const slots = DOSE_SLOTS[need] || []
+  if (!slots.length) return false
+  const t = slotOf(at, slots)
+  return (p.givenLog || []).some(x => {
+    const s = slotOf(x, slots)
+    return s.day === t.day && s.idx === t.idx
+  })
+}
+
 export function markGiven(rxId: string, at = Date.now()): Prescription | null {
   const list = loadPrescriptions()
   const rx = list.find(p => p.id === rxId)
