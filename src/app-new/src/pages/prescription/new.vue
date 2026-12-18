@@ -1250,7 +1250,8 @@ onLoad(async (q: any) => {
 .draft-t { font: 500 max(22rpx, 11px)/1.4 var(--sans); color: var(--rust-deep); }
 .draft-x {
   display: flex; align-items: center; min-height: 46.5px;
-  font: 500 max(22rpx, 11px)/1 var(--sans); color: var(--rust);
+  /* rust 在浅锈底上只有 4.2:1（11px 需 4.5）→ 加深一档 */
+  font: 500 max(22rpx, 11px)/1 var(--sans); color: var(--rust-deep);
   text-decoration: underline; text-underline-offset: 3px; flex: none;
 }
 /* 只读「原文」行：用药/复诊下让用户看得见抄的那一行还在 */
@@ -1383,7 +1384,8 @@ onLoad(async (q: any) => {
 }
 .line-kind {
   flex: none; padding: 4rpx 12rpx; border-radius: 6rpx;
-  font: 500 max(20rpx, 11px)/1.2 var(--sans); color: rgba(33,30,26,.5);
+  /* 对比度：原来是 rgba(33,30,26,.5)（≈3.0:1），11px 标签读不清；--muted(.68) ≈4.8:1 */
+  font: 500 max(20rpx, 11px)/1.2 var(--sans); color: var(--muted);
   background: rgba(33,30,26,.06);
 }
 /* 有"猜的/缺的"字段就变琥珀：用户只需要看这几条 */
@@ -1399,7 +1401,7 @@ onLoad(async (q: any) => {
   margin-top: 12rpx; padding: 14rpx 16rpx;
   border-radius: 10rpx; background: rgba(33,30,26,.04);
 }
-.howto-line { font: 400 max(22rpx, 11px)/1.5 var(--sans); color: rgba(33,30,26,.62); }
+.howto-line { font: 400 max(22rpx, 11px)/1.5 var(--sans); color: var(--muted); }
 
 /* 批量确认 */
 .batch-row {

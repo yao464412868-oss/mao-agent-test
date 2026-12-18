@@ -1248,7 +1248,7 @@ function pk(base: string): string {
 }
 import { readPetName, writePetName, readAddressName, writeAddressName, syncLegacyName } from '../../services/pet-identity'
 import { relationStage } from '../../services/presence'
-import { readMemories, readOwnerMemories } from '../../services/cat-memory'
+import { readOwnerMemories } from '../../services/cat-memory'
 
 /* ===== 猫咪卡片：切猫后整页数据 reload ===== */
 const addingCat = ref(false)
@@ -1455,6 +1455,7 @@ function reloadForCurrentPet() {
   syncLegacyName()
   catProfile.value = loadCatProfile()
   memories.value = loadList(pk('cat_memories_v1'), DEFAULT_MEMORIES)
+  try { ownerMemCount.value = readOwnerMemories().length } catch { ownerMemCount.value = 0 }
   intimacy.value = readIntimacy()
   refreshCheckin()
   loadAvatars()
@@ -1863,6 +1864,7 @@ async function askDeleteExpense(e: Expense) {
     content: `${catLabel(e.cat)} ${formatMoney(e.cents)}`,
     confirmText: say('a11y.deleteItem'),
     cancelText: say('common.cancel'),
+    danger: true,
   })
   if (!ok) return
   doDeleteExpense(e)
@@ -1975,10 +1977,14 @@ const knownDays = computed(() => {
 
 /* ===== 关系阶段：与对话页、设置页同一套（时间 ∩ 亲密度） ===== */
 const stage = computed(() => relationStage(knownDays.value, intimacy.value))
-/** 它到底记得多少事：猫的记忆 + 主人的事，这是「陪伴」最硬的证据 */
+/** 主人自己的记忆条数（reload 时刷新）。猫的记忆直接数 memCount 用的 memories 响应式数组 */
+const ownerMemCount = ref(0)
+/** 它到底记得多少事：猫的记忆 + 主人的事，这是「陪伴」最硬的证据。
+ *  必须依赖 memories 这个响应式数组：原来 computed 里直接读 localStorage（只有 currentPetId 一个依赖），
+ *  记住新事后数字不重算 —— 关系段写「它记得的事 0」，同页 MEMORY 段却写「已记住 1 件事」（UX 走查 #6）。 */
 const memCount = computed(() => {
   try {
-    return readMemories(currentPetId.value || 'legacy').length + readOwnerMemories().length
+    return (memories.value ? memories.value.length : 0) + ownerMemCount.value
   } catch { return 0 }
 })
 
@@ -3175,7 +3181,8 @@ async function askRemoveMoment(m: any) {
     title: '删掉这张？',
     content: '照片只存在这台手机上，删了就找不回来了。',
     confirmText: '删掉',
-    cancelText: '留着'
+    cancelText: '留着',
+    danger: true
   })
   if (ok) void removeMomentNow(m)
 }
@@ -3269,11 +3276,12 @@ function onMemoryTap(m: MemoryFact) {
 async function removeMemory(id: string) {
   // 删记忆是不可逆操作，和其它删除一样先二次确认
   const ok = await dlg.value?.ask({
-    en: t('profile.memDelTitle'),
+    en: t('eyebrow.delete'),
     title: t('profile.memDelTitle'),
     content: t('profile.memDelBody'),
     confirmText: t('profile.memDelOk'),
-    cancelText: t('profile.memDelCancel')
+    cancelText: t('profile.memDelCancel'),
+    danger: true
   })
   if (!ok) return
   memories.value = memories.value.filter(m => m.id !== id)
@@ -5477,7 +5485,8 @@ onShow(() => {
 .viewer {
   position: fixed; inset: 0; z-index: 1100;
   display: flex; flex-direction: column;
-  background: rgba(18, 16, 14, .96);
+  /* 不留半透：96% 透明时下层档案页的页头/头像还会隐约透出来（截图里看着像重影） */
+  background: #12100e;
 }
 .viewer-top {
   display: flex; align-items: center; justify-content: space-between;

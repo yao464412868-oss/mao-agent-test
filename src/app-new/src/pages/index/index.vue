@@ -1,5 +1,5 @@
 <template>
-  <view class="page" :style="kbStyle" :class="{ 'kb-on': kbPx > 0 }">
+  <view class="page" :style="kbStyle" :class="{ 'kb-on': kbOpen }">
     <!-- 首启闸门：不先同意就不进入。盖在所有内容之上，且不参与后面的布局 -->
     <ConsentGate v-if="needConsent" @agree="onAgree" />
     <!-- 自绘确认/输入框：替代 uni.showModal 的系统白底弹窗 -->
@@ -380,7 +380,7 @@ import {
   prepareBundledModel, hasNativeRuntime, findInstalledModel, isDeviceWoken, BUNDLED_MODEL_FLAG
 } from '../../services/device-llm'
 import { captureSelfie, captureVideo, isPickCancel, addMoment } from '../../services/moments'
-import { extractTodoByRules, matchChineseColloquial } from '../../services/todo-engine'
+import { extractTodoByRules, matchChineseColloquial, looksLikeHealthReport } from '../../services/todo-engine'
 import {
   loadReminders, saveReminders, scheduleReminder, consumePendingReminderId,
   isExpiredReminder,
@@ -536,20 +536,41 @@ const tools = [
  * App/H5 都是 webview，同一套逻辑；小程序走 adjust-position，不进来。 */
 const kbPx = ref(0)
 const kbTyping = ref(false)
+/** 键盘是否真的弹起：iOS/Safari 看 visualViewport 变矮；Android WebView(adjustResize) 是 innerHeight 自己变矮 */
+const kbOpen = ref(false)
 const kbStyle = computed(() => (kbPx.value > 0 ? `padding-bottom:${kbPx.value}px` : ''))
 let vvSync: any = null
+let kbBaseH = 0
+let kbBaseW = 0
 
 // #ifdef H5 || APP-PLUS
 onMounted(() => {
   const vv: any = (window as any).visualViewport
-  if (!vv) return
+  kbBaseH = Math.round(window.innerHeight)
+  kbBaseW = Math.round(window.innerWidth)
   vvSync = () => {
-    const diff = Math.round(window.innerHeight - vv.height)
+    const ih = Math.round(window.innerHeight)
+    const iw = Math.round(window.innerWidth)
+    // ① iOS / 桌面浏览器：innerHeight 不变、visualViewport 变矮 → 差值就是要给页面垫的高度
+    const vvd = vv ? Math.round(ih - vv.height) : 0
     // 120px 以下视为地址栏伸缩，不跟随，避免输入时页面抖
-    kbPx.value = diff > 120 ? diff : 0
+    kbPx.value = vvd > 120 ? vvd : 0
+    // ② Android WebView（adjustResize）：innerHeight 和 visualViewport 一起变矮，差值恒 0 ——
+    //    原来只看 ①，kbPx 永远是 0，键盘弹起后 tabBar 没收起，夹在输入条和键盘中间（真机实测）。
+    //    这里再和「无键盘基准高」比：矮了 >120 就是键盘。
+    if (iw !== kbBaseW || ih > kbBaseH) { kbBaseW = iw; kbBaseH = ih }
+    const dd = kbBaseH - ih
+    const open = kbPx.value > 0 || dd > 120
+    // 收起后把基准拉回当前高度（横竖屏 / 地址栏伸缩都不会留下假基准）
+    if (!open) kbBaseH = ih
+    kbOpen.value = open
   }
-  vv.addEventListener('resize', vvSync)
-  vv.addEventListener('scroll', vvSync)
+  if (vv) {
+    vv.addEventListener('resize', vvSync)
+    vv.addEventListener('scroll', vvSync)
+  }
+  window.addEventListener('resize', vvSync)
+  vvSync()
 })
 onUnmounted(() => {
   const vv: any = (window as any).visualViewport
@@ -557,6 +578,7 @@ onUnmounted(() => {
     vv.removeEventListener('resize', vvSync)
     vv.removeEventListener('scroll', vvSync)
   }
+  window.removeEventListener('resize', vvSync)
   showTabbarForKb()
 })
 // #endif
@@ -583,16 +605,12 @@ function showTabbarForKb() {
 
 // #ifdef H5
 // H5 / iOS Safari：input 聚焦不等于键盘弹起（没有真实键盘时 focus 之后也不会再 blur）。
-// 只有 visualViewport 真被键盘顶掉 >120px 时才收起空态和 tabBar；键盘收起自动恢复。
-// 这样点「先说一句」即使键盘没弹出来，空态文案和底部导航也都还在，不会整屏空白。
-watch(kbPx, v => {
-  if (v > 0) {
-    kbTyping.value = true
-    hideTabbarForKb()
-  } else {
-    kbTyping.value = false
-    showTabbarForKb()
-  }
+// 只有真检测到键盘（iOS 看 visualViewport 差值 / Android adjustResize 看 innerHeight 跌幅）
+// 才收起空态和 tabBar；键盘收起自动恢复。点「先说一句」键盘没弹出来时，空态和底部导航都还在。
+watch(kbOpen, v => {
+  kbTyping.value = v
+  if (v) hideTabbarForKb()
+  else showTabbarForKb()
 })
 // #endif
 
@@ -1601,7 +1619,8 @@ async function clearChat() {
     title: t('chat.clearTitle'),
     content: t('chat.clearBody'),
     confirmText: t('chat.clearOk'),
-    cancelText: t('chat.t26')
+    cancelText: t('chat.t26'),
+    danger: true
   })
   if (!ok) return
   messages.value = []
@@ -1863,7 +1882,7 @@ function respond(userText: string) {
 
 let awaitingTimeFor: string | null = null  // 反问后等待用户补时间的待办标题
 /** 每轮 detectTodo 的返回值：不再用模块级变量（连发两条时会被下一轮覆盖，评审 P1-4） */
-type TodoTurn = { rxGuide?: string; confirmLine?: string; askTime?: boolean }
+type TodoTurn = { rxGuide?: string; healthGuide?: string; confirmLine?: string; askTime?: boolean }
 
 function createReminder(title: string, originalText: string, timeText: string, remindAt: number) {
   const clean = (title || originalText || '').trim().slice(0, 12)
@@ -1958,6 +1977,13 @@ function rxGuideText(): string {
   return currentLocale() === 'zh-Hant' ? RX_GUIDE_HANT : RX_GUIDE_HANS
 }
 
+/** 健康观察引导话术：简繁各一份（照 rxGuide 的写法放页内）。 */
+const HEALTH_GUIDE_HANS = '听着不太对劲，别只记在聊天里。点「＋ → 记观察」，我把刚才那句带过去，点几下就能记下来；出现尿不出、张嘴呼吸这类情况，观察页会直接标红。'
+const HEALTH_GUIDE_HANT = '聽著不太對勁，別只記在聊天裡。點「＋ → 記觀察」，我把剛才那句帶過去，點幾下就能記下來；出現尿不出、張嘴呼吸這類情況，觀察頁會直接標紅。'
+function healthGuideText(): string {
+  return currentLocale() === 'zh-Hant' ? HEALTH_GUIDE_HANT : HEALTH_GUIDE_HANS
+}
+
 /** 发消息后调用：规则识别 → 有时间就入库调度，没时间就反问补全 */
 function detectTodo(userText: string): TodoTurn {
   // 客户实测踩到的坑：问「你还记得我家猫怕打雷吗」被当成待办，
@@ -1965,20 +1991,30 @@ function detectTodo(userText: string): TodoTurn {
   // 回忆类问句一律不进待办识别，先让对话正常走。
   const q = String(userText || '')
   if (/记得|说过|之前|刚才|上次/.test(q) && /吗[？?]?$|呢[？?]?$|[？?]$/.test(q)) return {}
-  // 情绪倾诉不是待办：「被老板骂了心里堵得慌」被当成"记住这事"→ 尾巴冒出"行我记着了"，
-  // 打断共情。这类句子交给共情链路，不进提醒识别。
-  if (turnOwnerMood === 'down') return {}
-  // 已经发生的事不是待办：「我昨天带它去打疫苗了」被当成待办→ 反问"啥时候"，
-  // 完全答非所问。带明确过去时间 + 句尾"了"的，是陈述不是安排。
-  if (/(昨天|上周|前几天|今天).*了$/.test(q)) return {}
-
   // 医嘱类指令：不建普通待办，改为引导去「记医嘱」（避免与医嘱提醒重复/矛盾）
+  // 先于「症状」判：带药名/剂量的句子（「不吃药，每天半片」）不该被「不吃」抢走。
   if (looksLikeRxInstruction(q)) {
     awaitingTimeFor = null
     // 原句存一下：医嘱页 onLoad 时预填到原文框，用户不用重新敲一遍
     try { uni.setStorageSync('cat_rx_prefill_v1', q) } catch { /* 忽略 */ }
     return { rxGuide: rxGuideText() }
   }
+
+  // 猫状态不对（蔫 / 只吃几口 / 吐 / 拉稀…）：不建待办，改引导去「记观察」，原句带过去。
+  // 实测「汤圆今天有点蔫，罐头只吃了几口」原来被动作表里的名词「罐头」+「今天」判成待办，
+  // 抽出「罐头只吃了几口」；该去的是「记观察」。放在「过去时」之前：「汤圆今天吐了」也算。
+  if (looksLikeHealthReport(q, groupCats.value.map(c => c.name))) {
+    awaitingTimeFor = null
+    try { uni.setStorageSync('cat_health_prefill_v1', q.slice(0, 180)) } catch { /* 忽略 */ }
+    return { healthGuide: healthGuideText() }
+  }
+
+  // 情绪倾诉不是待办：「被老板骂了心里堵得慌」被当成"记住这事"→ 尾巴冒出"行我记着了"，
+  // 打断共情。这类句子交给共情链路，不进提醒识别。
+  if (turnOwnerMood === 'down') return {}
+  // 已经发生的事不是待办：「我昨天带它去打疫苗了」被当成待办→ 反问"啥时候"，
+  // 完全答非所问。带明确过去时间 + 句尾"了"的，是陈述不是安排。
+  if (/(昨天|上周|前几天|今天).*了$/.test(q)) return {}
 
   // 上一轮反问补全：用户这句只给了时间 → 直接补齐，不重复走识别
   if (awaitingTimeFor) {
@@ -2527,6 +2563,8 @@ async function triggerReply(userText = '', turn: TodoTurn = {}) {
   const turnAskTime = !!turn.askTime
   // 本轮是不是医嘱指令（detectTodo 刚判的）
   const rxGuide = turn.rxGuide || ''
+  // 本轮是不是「猫状态不对」→ 引导去记观察（detectTodo 刚判的）
+  const healthGuide = turn.healthGuide || ''
   // 本轮主人情绪定一次，群聊接话全程沿用（不让第二只猫把倾诉当玩笑）
   turnOwnerMood = detectOwnerMood(userText)
   // 首唤醒判断要在模型加载之前问：一旦 generateOnDevice 跑了 load，原生就 ready 了
@@ -2604,6 +2642,10 @@ async function triggerReply(userText = '', turn: TodoTurn = {}) {
   } else if (rxGuide) {
     // 医嘱类指令：不建普通待办，也不进模型，直接回一句引导去「记医嘱」
     line = rxGuide
+    hardBlocked = true
+  } else if (healthGuide) {
+    // 猫状态不对：不进模型、不建待办，直接引导去「记观察」（急症已被上面的 guard 先拦走）
+    line = healthGuide
     hardBlocked = true
   } else {
     // ② 卡片查询 → 只做机械日期差；卡片没写就固定话术
@@ -3171,6 +3213,7 @@ onHide(() => {
   // #ifdef H5
   // 离开页面时键盘已经收起：把键盘跟随态复位，别让 tabBar 留在隐藏状态
   kbPx.value = 0
+  kbOpen.value = false
   kbTyping.value = false
   showTabbarForKb()
   // #endif

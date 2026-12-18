@@ -106,6 +106,12 @@
 
       <view v-show="seg === 'today'">
 
+      <!-- 从对话页「记观察」引导带过来的原句：告诉用户已经带到哪了，一点直接滚到那 -->
+      <view v-if="prefillTip" class="prefill-bar">
+        <text class="prefill-t">{{ $t('health.prefillTip') }}</text>
+        <text class="prefill-x" @tap="jumpToNote" role="button">{{ $t('health.prefillGo') }}</text>
+      </view>
+
       <!-- 今日速览：一进页面就知道"今天记了什么"，
            不用滚到最下面的时间线去确认。点一下直接跳到今天那一段。 -->
       <view v-if="todayBrief" class="day-brief" @tap="jumpToToday">
@@ -1106,6 +1112,17 @@ onLoad((q: any) => {
   if (eventId) {
     pendingOpenEventId.value = eventId
   }
+  /* 对话页「记观察」引导带来的原句：写进下面「记一句」并给一条提示；用后即清，不带第二次。
+     没有这一步，用户从聊天跳过来看到的是一整页要自己重打，等于那句话白说了。 */
+  try {
+    const pre = String(uni.getStorageSync('cat_health_prefill_v1') || '').trim()
+    if (pre) {
+      uni.removeStorageSync('cat_health_prefill_v1')
+      seg.value = 'today'
+      if (!noteText.value.trim()) noteText.value = pre.slice(0, 200)
+      prefillTip.value = true
+    }
+  } catch { /* 忽略 */ }
 })
 /** 跨页点记录进来的待打开事件 id；onShow 的 reload() 之后消费一次 */
 const pendingOpenEventId = ref('')
@@ -2574,6 +2591,15 @@ async function quickPhoto() {
 
 /* ===== 自由备注：写一句 / 插张图 / 拍一张 ===== */
 const noteText = ref('')
+/** 对话页带过来的原句已填进「记一句」：顶部给一条提示，点「去看看」滚过去 */
+const prefillTip = ref(false)
+function jumpToNote() {
+  prefillTip.value = false
+  try {
+    const el = document.querySelector('.note-card') as HTMLElement | null
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  } catch { /* 忽略 */ }
+}
 const notePhotoId = ref('')
 /** 缩略图地址（异步解析后回填）。不做成 computed 是因为解析要走 IndexedDB，是异步的 */
 const notePhotoSrc = ref('')
@@ -3026,7 +3052,8 @@ async function askDelete(e: HealthEvent) {
     title: t('health.delTitle'),
     content: t('health.delBody'),
     confirmText: t('health.delOk'),
-    cancelText: t('common.cancel')
+    cancelText: t('common.cancel'),
+    danger: true
   })
   if (ok) { removeEvent(e.id); reload() }
 }
@@ -3737,7 +3764,8 @@ async function clearAll() {
     title: t('health.clearTitle', [petName.value]),
     content: lines.join('\n'),
     confirmText: t('health.clearOk'),
-    cancelText: t('common.cancel')
+    cancelText: t('common.cancel'),
+    danger: true
   })
   if (!ok) return
 
@@ -3833,6 +3861,19 @@ function openDanger(d: DangerSignal) {
 }
 .start-t { font: 500 max(26rpx, 11px)/1.4 var(--serif); color: var(--rust-deep); display: block; }
 .start-s { font: 400 max(22rpx, 11px)/1.5 var(--sans); color: var(--faint); display: block; margin-top: 4rpx; }
+/* 带过来的原句提示条（与 rx 页草稿恢复条同一套样式） */
+.prefill-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 12rpx;
+  margin: 12rpx 0 0; padding: 10rpx 18rpx; min-height: 46.5px; box-sizing: border-box;
+  border-radius: 14rpx; background: rgba(169, 80, 47, .08);
+  border: 2rpx solid rgba(169, 80, 47, .22);
+}
+.prefill-t { font: 500 max(22rpx, 11px)/1.4 var(--sans); color: var(--rust-deep); }
+.prefill-x {
+  display: flex; align-items: center; min-height: 46.5px; flex: none;
+  font: 500 max(22rpx, 11px)/1 var(--sans); color: var(--rust-deep);
+  text-decoration: underline; text-underline-offset: 3px;
+}
 
 /* 急诊红线常驻卡：默认只露标题，点开才列细节 —— 不能因为常驻就把首屏淹没 */
 .er-card { margin: 12rpx 0; padding: 14rpx 20rpx; border-radius: var(--r-card-in); border: 2rpx solid var(--rust); }
@@ -4428,7 +4469,7 @@ function openDanger(d: DangerSignal) {
   background: rgba(169, 80, 47, .06); display: flex; align-items: center; gap: 12rpx;
 }
 .repeat-t { flex: 1; font: 400 max(22rpx, 11px)/1.4 var(--sans); color: var(--rust-deep); }
-.repeat-go { font: 500 max(24rpx, 12px)/1 var(--sans); color: var(--rust); }
+.repeat-go { font: 500 max(24rpx, 12px)/1 var(--sans); color: var(--rust-deep); }
 
 .cal-card {
   padding: 20rpx 24rpx; border-radius: var(--r-card);

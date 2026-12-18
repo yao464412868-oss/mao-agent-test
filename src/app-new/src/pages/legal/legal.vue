@@ -136,6 +136,7 @@ onLoad((q: any) => {
 .foot-line {
   display: block;
   font: 400 max(21rpx, 11px)/1.7 var(--sans);
-  color: rgba(33, 30, 26, .42);
+  /* 0.42 在纸底上只有 2.5:1（11px 需 4.5）→ 用 --faint（≈5.4:1） */
+  color: var(--faint);
 }
 </style>

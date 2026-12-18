@@ -206,3 +206,29 @@ uni-toast .uni-sample-toast .uni-simple-toast__text {
   white-space: normal !important;
   word-break: break-word;
 }
+
+/* ============================================================
+ * 可读性 / 热区兜底（2026-12-19 UX 走查补）
+ * ============================================================ */
+/* 占位符：uni 默认 #808080 在纸底上只有 3.76:1（14px 需 4.5）。统一用 --faint（≈5.4:1），
+   仍明显浅于正文 --ink，不会像"已经填了字"。带 placeholder-class 的页面也一起收进来。 */
+.uni-input-placeholder,
+.uni-textarea-placeholder,
+input::placeholder,
+textarea::placeholder {
+  color: var(--faint) !important;
+  opacity: 1;
+}
+
+/* 二级页返回键：uni 默认 26×26 热区（全站最小，低于 44 建议值）。视觉不动，
+   用伪元素向四周扩到 ~44×44；页头 44 高且 overflow:hidden，实际可用约 40×42。 */
+.uni-page-head-btn { position: relative; }
+.uni-page-head-btn::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 44px;
+  height: 44px;
+  transform: translate(-45%, -50%);
+}

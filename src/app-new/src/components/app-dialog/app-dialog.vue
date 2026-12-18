@@ -22,9 +22,11 @@
       <!-- 常驻说明：placeholder 一输入就消失，不能拿它承载必要信息 -->
       <text v-if="hint" class="dl-hint">{{ hint }}</text>
 
+      <!-- 危险操作（删除/清空）：安全项「取消」占主位（实心），确认删除降为描边红字。
+           原来「删掉」是实心主按钮，视觉上在诱导点高危项（UX 走查 #4）。 -->
       <view class="dl-acts">
-        <view class="dl-btn ghost" @tap="onCancel"><text>{{ cancelText }}</text></view>
-        <view class="dl-btn primary" @tap="onOk"><text>{{ confirmText }}</text></view>
+        <view class="dl-btn" :class="danger ? 'safe' : 'ghost'" @tap="onCancel"><text>{{ cancelText }}</text></view>
+        <view class="dl-btn" :class="danger ? 'danger' : 'primary'" @tap="onOk"><text>{{ confirmText }}</text></view>
       </view>
     </view>
   </view>
@@ -59,6 +61,8 @@ const inputVal = ref('')
 const prefix = ref('')
 /** 输入框下方常驻说明（如"从 12 月起生效"） */
 const hint = ref('')
+/** 危险操作确认（删除/清空）：把视觉主位留给「取消」，确认项降为描边红字 */
+const danger = ref(false)
 
 let resolveFn: ((v: any) => void) | null = null
 
@@ -77,8 +81,10 @@ function ask(opts: {
   en?: string
   confirmText?: string
   cancelText?: string
+  danger?: boolean
 }) {
   mode.value = 'ask'
+  danger.value = !!opts.danger
   en.value = opts.en || ''
   title.value = opts.title
   content.value = opts.content || ''
@@ -246,9 +252,17 @@ defineExpose({ ask, prompt })
   border: 2rpx solid var(--line);
   background: rgba(255, 255, 255, .5);
 }
-.dl-btn.primary {
+.dl-btn.primary,
+.dl-btn.safe {
   color: var(--paper);
   background: var(--rust);
+}
+/* 危险确认：确认项降为描边红字，取消项（.safe）占主位 */
+.dl-btn.danger {
+  flex: 0 0 200rpx;
+  color: var(--rust-deep);
+  border: 2rpx solid rgba(169, 80, 47, .45);
+  background: rgba(255, 255, 255, .5);
 }
 .dl-btn:active { opacity: .82; }
 </style>

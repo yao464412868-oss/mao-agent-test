@@ -1629,6 +1629,8 @@ needVet: '仅为数值变化，不构成判断。需兽医结合临床症状评�
     noteAlbum: '插图片',
     noteSave: '记下',
     noteSaved: '记下了',
+    prefillTip: '已把你刚才说的原句带到下面「记一句」里',
+    prefillGo: '去看看 ↓',
     tag: {
       look: '精神面貌',
       stool: '便便',

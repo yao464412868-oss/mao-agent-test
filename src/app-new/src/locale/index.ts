@@ -302,18 +302,41 @@ function syncTabBarDom() {
   } catch { /* 忽略 */ }
 }
 
+/**
+ * 把当前可见页面的页头标题文字直接改掉（H5 兜底，只在 applyChrome 里调）。
+ *
+ * 为什么不用 uni.setNavigationBarTitle 就够：H5 下它只改 pageMeta.titleText，
+ * 已挂载页面的页头组件不跟着重渲染 —— 实测在设置页切繁體中文后，正文/tabBar 全变了，
+ * 页头还写着简体「设置」，等 3 秒不变；切到别的 tab 再回来才变「設定」（UX 走查 #5）。
+ * 同 syncTabBarDom 的思路：DOM 里可见的那份文字自己同步一遍。
+ */
+function syncNavTitleDom(title: string) {
+  try {
+    if (typeof document === 'undefined' || !title) return
+    const els = document.querySelectorAll('.uni-page-head__title')
+    els.forEach((el: any) => {
+      // tab 页都常驻 DOM：只改正在显示的那一页（隐藏页面 offsetParent 为 null）
+      if (el && el.offsetParent !== null && el.textContent !== title) el.textContent = title
+    })
+  } catch { /* 忽略 */ }
+}
+
 export function applyChrome(route?: string) {
   localizeStaticChrome()
   const path = (route || currentRoute()).replace(/^\//, '')
   const key = PAGE_TITLE[path]
   if (key) {
+    const title = t(key)
     try {
-      const r = uni.setNavigationBarTitle({ title: t(key) }) as any
+      const r = uni.setNavigationBarTitle({ title }) as any
       // H5/App 端这些 uni API 返回 Promise；try/catch 接不住异步拒绝
       if (r && typeof r.catch === 'function') r.catch(() => {})
     } catch {
       /* 页面还没挂载，下一次 onShow 会再来 */
     }
+    // 页头 DOM 兜底（见 syncNavTitleDom）+ 浏览器标签标题（document.title 原来不随路由变）
+    syncNavTitleDom(title)
+    try { if (typeof document !== 'undefined') document.title = title } catch { /* 忽略 */ }
   }
   TAB_KEYS.forEach((k, i) => {
     try {

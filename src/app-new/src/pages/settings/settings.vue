@@ -2152,6 +2152,9 @@ onShow(() => {
   font: 500 max(22rpx, 11px)/1.2 var(--sans);
   color: var(--muted);
 }
+.navchip { position: relative; }
+/* 胶囊宽 37px（2 字）略低于 44 建议值，但硬加 min-width 会把 8 个挤成两行 → 用伪元素向左右各扩 3px（热区≈43×46） */
+.navchip::after { content: ''; position: absolute; top: 0; bottom: 0; left: -3px; right: -3px; }
 .navchip:active { background: var(--rust-soft); color: var(--rust-deep); border-color: rgba(169, 80, 47, .3); }
 .navchip.on {
   color: var(--paper);

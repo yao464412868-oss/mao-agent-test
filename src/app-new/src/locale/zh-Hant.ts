@@ -1629,6 +1629,8 @@ needVet: '僅為數值變化，不構成判斷。需獸醫結合臨床症狀評�
     noteAlbum: '插圖片',
     noteSave: '記下',
     noteSaved: '記下了',
+    prefillTip: '已把你剛才說的原句帶到下面「記一句」裡',
+    prefillGo: '去看看 ↓',
     tag: {
       look: '精神面貌',
       stool: '便便',

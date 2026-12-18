@@ -1763,26 +1763,32 @@ function nextUnfedDoseAt(times: string[], p: Prescription | undefined, now: numb
   return 0
 }
 
-async function removeReminder(r: Reminder) {
+async function removeReminder(r: Reminder): Promise<boolean> {
   const ok = await dlg.value?.ask({
-    en: t('gallery.delRemTitle'),
+    /* en 是小号眉标：原来填的同一句中文，弹窗里「删掉这条提醒？」重复两遍 */
+    en: t('eyebrow.delete'),
     title: t('gallery.delRemTitle'),
     content: t('gallery.delRemBody'),
     confirmText: t('gallery.delRemOk'),
-    cancelText: t('gallery.delRemCancel')
+    cancelText: t('gallery.delRemCancel'),
+    danger: true
   })
-  if (!ok) return
+  if (!ok) return false
   allTodos.value = allTodos.value.filter(x => x.id !== r.id)
   if (r.notifyId) void cancelReminder(r.notifyId).catch(() => {})
   persistTodos()
   showToast(say('toast.t050'))
+  return true
 }
-function deleteEditing() {
+async function deleteEditing() {
   const id = editingId.value
   if (!id) return
   const r = allTodos.value.find(x => x.id === id)
-  if (r) removeReminder(r)
-  closeRemForm()
+  if (!r) { closeRemForm(); return }
+  // 先问、再关：点「再想想」只关确认框，留在编辑弹层（原来先 closeRemForm 再弹确认，
+  // 反悔就落回列表、正在改的内容也跟着没了 —— UX 走查 #4）。
+  const removed = await removeReminder(r)
+  if (removed) closeRemForm()
 }
 
 /** 超过这个条数说明列表很长，档案页那版用来控制内嵌滚动；这里整页滚，仅留作参考 */
@@ -2888,9 +2894,11 @@ onShow(() => {
 .sheet-btn:active { transform: scale(.97); }
 .del-line {
   margin-top: 22rpx; padding: 0 6rpx; min-height: 44px; display: flex; align-items: center; justify-content: flex-end;
-  font: 500 var(--fs-caption)/1.4 var(--serif);
+  /* 对比度：原 rgba(33,30,26,.42) 在纸底上只有 2.5:1（11px 小字最低 4.5），
+     看着像"禁用态"，用户找不到删除入口。改 rust-deep（≈6:1）+12px，次要感交给下划线和右对齐。 */
+  font: 500 12px/1.4 var(--serif);
   letter-spacing: 1rpx;
-  color: rgba(33, 30, 26, .42);
+  color: var(--rust-deep);
   text-decoration: underline; text-underline-offset: 6rpx;
 }
 .del-line:active { color: var(--rust); }
