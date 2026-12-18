@@ -381,8 +381,8 @@ import {
   type Pet, type PetPersonaId
 } from '../../services/store'
 import {
-  nativeReady, pickFromPhone, restoreFromText, readMainPackage, hydrateMedia, pruneRestoredMedia,
-  backupNag, markNagShown, treeReady, requestTree
+  nativeReady, pickFromPhone, restoreFromText, readMainPackage, readDownloadPackage, hydrateMedia, pruneRestoredMedia,
+  backupNag, markNagShown
 } from '../../services/backup'
 import {
   searchMemories, searchOwnerMemories, readOwnerMemories, housematesOf, learnFromText,
@@ -916,22 +916,26 @@ const canRestoreFromPhone = ref(false)
 onMounted(() => { try { canRestoreFromPhone.value = nativeReady() } catch { /* 忽略 */ } })
 
 async function restoreFromPhoneBackup(): Promise<void> {
-  // 第一步：拿目录权限。重装后授权失效，这一次点击是绕不过去的系统规则。
-  if (!treeReady()) {
-    const ok = await requestTree()
-    if (!ok) { showToast(say('toast.t128')); return }
-  }
-  // 第二步：读主备份完整包（优先 zip：文字 + 照片视频；没有 zip 退回文字 json）
+  // 小白友好：不再先弹「选文件夹 → 使用此文件夹 → 允许」那套授权，按这个顺序找：
+  //   ① 手机「下载」里自己导出的 AI猫记备份.zip（同一次安装直接可读，零弹窗）
+  //   ② 文档目录里的旧版备份（老用户授权还在时能读到）
+  //   ③ 让用户从文件里挑一个（重装后 / 微信发来的 zip 在「下载」或微信文件夹里，只弹这一次选择器）
   let text = ''
   let photos: string[] = []
   try {
-    const pkg = readMainPackage()
-    if (pkg && pkg.text) { text = pkg.text; photos = pkg.photos }
+    const dl = readDownloadPackage()
+    if (dl && dl.text) { text = dl.text; photos = dl.photos }
   } catch { /* 忽略 */ }
-  // 兜底：目录里没有主备份，再让用户手动挑一个（比如从微信存过来的）
+  if (!text) {
+    try {
+      const pkg = readMainPackage()
+      if (pkg && pkg.text && pkg.where !== 'downloads') { text = pkg.text; photos = pkg.photos }
+    } catch { /* 忽略 */ }
+  }
   if (!text) {
     const pk = await pickFromPhone()
-    if (pk && !pk.err) { text = pk.text; photos = pk.photos || [] }
+    if (pk && pk.err) { showToast(say('bk2.zipBad')); return }
+    if (pk && pk.text) { text = pk.text; photos = pk.photos || [] }
   }
   if (!text) { showToast(say('toast.t069')); return }
   const r = restoreFromText(text)

@@ -25,6 +25,12 @@
         </view>
       </view>
 
+      <!-- 换手机/备份快捷入口：不让小白翻到第 7 张卡才找到 -->
+      <view class="quick-backup" @tap="openBackup" role="button">
+        <text class="quick-backup-t">{{ $t('bk2.quickEntry') }}</text>
+        <text class="row-arrow">›</text>
+      </view>
+
       <!-- ① 对话引擎（本页主操作） -->
       <view id="card-engine" class="card glass">
         <view class="section-head-inner head-tap" @tap="engineOpen = !engineOpen" :aria-expanded="engineOpen">
@@ -621,6 +627,7 @@
             <view class="sheet-btn ghost" @tap="copyBackup">{{ $t('settings.t111') }}</view>
             <view class="sheet-btn ghost" @tap="shareBackup">{{ $t('settings.t156') }}</view>
           </view>
+          <text class="bk-hint">{{ $t('bk2.exportHint') }}</text>
 
           <!-- 手动粘贴文本折叠起来，平时不占屏 -->
           <view class="bk-manual-row">
@@ -914,6 +921,7 @@ import { rawGet as readStore, rawSet as writeStore } from '../../services/store'
 import { SUPPORT_EMAIL, APP_VERSION, APP_ICP } from '../../config/support'
 import {
   backupStat, exportText, restoreFromText, saveToPhone, pickFromPhone, previewText, readMainPackage,
+  readDownloadPackage, downloadReady, shareZipFile,
   saveFullZip, hydrateMedia, pruneRestoredMedia,
   markManualBackup, requestTree, treeReady
 } from '../../services/backup'
@@ -1084,16 +1092,12 @@ async function doBackupNow(fromSheet = false): Promise<void> {
   if (!fromSheet) { bkTip.value = ''; bkDone.value = null; bkOpen.value = true; refreshBackup() }
   bkBusy.value = true
   try {
-    let r = saveToPhone()
-    // 第一次用、或重装后授权被收回：先让用户选一次备份位置，再写
-    if (!r.ok && r.needTree) {
-      const ok = await requestTree()
-      if (!ok) { showToast(say('toast.t127')); bkTip.value = t('bk2.cancelled'); return }
-      // 刚授权的目录里如果已有一份旧备份，而本机还是全新空数据：
-      // 直接写会把旧备份覆盖成一只默认猫 —— 先问要不要找回（重装后最容易踩的顺序坑）
+    // 本机还是全新空数据、而「下载」/文档里已经有像样的旧备份：先问要不要找回，
+    // 免得一上来导出就把旧备份覆盖成一只默认猫
+    if (freshLocal()) {
       try {
-        const old = readMainPackage()
-        if (old && old.text && freshLocal()) {
+        const old = readDownloadPackage() || readMainPackage()
+        if (old && old.text) {
           const op = previewText(old.text)
           if (richBackup(op) && op) {
             const take = await dlg.value?.ask({
@@ -1111,7 +1115,13 @@ async function doBackupNow(fromSheet = false): Promise<void> {
             }
           }
         }
-      } catch { /* 检查失败就按正常备份继续 */ }
+      } catch { /* 检查失败就按正常导出继续 */ }
+    }
+    let r = saveToPhone()
+    // 老壳（Android 9 及以下，没有免授权「下载」能力）：退回旧流程，先让用户选一次备份文件夹
+    if (!r.ok && r.needTree && !downloadReady()) {
+      const ok = await requestTree()
+      if (!ok) { showToast(say('toast.t127')); bkTip.value = t('bk2.cancelled'); return }
       r = saveToPhone()
     }
     if (!r.ok) {
@@ -1120,15 +1130,37 @@ async function doBackupNow(fromSheet = false): Promise<void> {
       showToast(r.msg)
       return
     }
-    // 文字 json（自动备份同款）已写好；接着把照片/视频 + 文字打成完整备份 zip
+    // 文字版已落盘（记账/自动备份就位）；接着把照片/视频+文字打成完整 zip：
+    // 新流程直接存进 手机「下载」根目录 /AI猫记备份.zip，不弹文件夹选择、不用授权
     bkTip.value = t('bk2.packing')
     const zr = await saveFullZip((done, total) => {
       if (total > 0 && done < total) bkTip.value = t('bk2.packingN', [String(done + 1), String(total)])
     })
     refreshBackup()
     if (zr.ok) {
-      bkTip.value = t('bk2.savedOk', [fmtHm(new Date()), String(bkCount.value), String(zr.moments)])
+      const time = fmtHm(new Date())
+      // 重装后旧备份占着同名文件时系统会改名成「AI猫记备份 (1).zip」：提示里说真实文件名
+      let fileName = 'AI猫记备份.zip'
+      try {
+        const nb: any = (globalThis as any).NativeBackup
+        if (nb && typeof nb.zipName === 'function') { const nm = String(nb.zipName() || ''); if (nm) fileName = nm }
+      } catch { /* 忽略 */ }
+      bkTip.value = downloadReady()
+        ? t('bk2.savedOk', [fileName, time, String(bkCount.value), String(zr.moments)])
+        : t('bk2.savedOkDoc', [time, String(bkCount.value), String(zr.moments)])
       showToast(say('toast.t114', [bkCount.value]))
+    } else if (zr.msg === 'NEED_TREE') {
+      // 老壳 zip 写文档目录时授权失效：让用户补一次授权再重试
+      const ok = await requestTree()
+      if (!ok) { bkTip.value = t('bk2.cancelled'); return }
+      const retry = await saveFullZip()
+      refreshBackup()
+      if (retry.ok) {
+        bkTip.value = t('bk2.savedOkDoc', [fmtHm(new Date()), String(bkCount.value), String(retry.moments)])
+        showToast(say('toast.t114', [bkCount.value]))
+      } else {
+        bkTip.value = t('bk2.zipFail', [retry.msg || ''])
+      }
     } else if (zr.msg === 'NO_ZIP') {
       bkTip.value = t('bk2.savedTextOnly', [String(bkCount.value)])
       showToast(say('toast.t114', [bkCount.value]))
@@ -1163,22 +1195,28 @@ async function saveBackupFile(): Promise<void> {
 }
 
 /**
- * 分享备份文本（文字版，不含照片视频）。
- *
- * 走 text/plain：微信、QQ、备忘录、邮件都接得住。
- * 不发 .zip 文件是因为这套壳没有 FileProvider（无 gradle 依赖）；
- * 要带照片视频请用「存到手机」再传那份 zip 文件。
+ * 分享备份文件：直接把「下载」里的 AI猫记备份.zip 交给系统分享面板（微信 / QQ / 邮件 / 文件传输助手都行）。
+ * 还没导出过就先自动导出再分享；老壳不支持文件分享时退回文字版。
  */
-function shareBackup(): void {
-  const text = exportText()
-  if (!text) { showToast(say('toast.t132')); return }
-  const s = (globalThis as any).NativeShare
-  if (!s || typeof s.shareText !== 'function') {
-    showToast(say('toast.t131'))
+async function shareBackup(): Promise<void> {
+  if (bkBusy.value) return
+  let r = shareZipFile()
+  if (r === 'none') {
+    // 还没导出过 / 被清理了：先导出（含照片视频），成功后立刻拉起分享
+    await doBackupNow(true)
+    r = shareZipFile()
+  }
+  if (r === 'unsupported') {
+    // 老壳：退回文字版分享
+    const text = exportText()
+    if (!text) { showToast(say('toast.t132')); return }
+    const s = (globalThis as any).NativeShare
+    if (!s || typeof s.shareText !== 'function') { showToast(say('toast.t131')); return }
+    let rr = ''
+    try { rr = String(s.shareText(text, t('settings.t157')) || '') } catch { rr = '' }
+    if (rr !== 'ok') showToast(say('toast.t132'))
     return
   }
-  let r = ''
-  try { r = String(s.shareText(text, t('settings.t157')) || '') } catch { r = '' }
   if (r !== 'ok') showToast(say('toast.t132'))
 }
 
@@ -2070,6 +2108,17 @@ function legacyCopy(data: string): boolean {
 
 function copyText(data: string): Promise<boolean> {
   return new Promise(resolve => {
+    // ⓪ 自建壳：先走原生剪贴板 NativeSave.copyText。
+    //   页面在 http://app.local（非安全上下文）→ navigator.clipboard 被禁；
+    //   execCommand('copy') 在这台 WebView 上实测返回 false（「复制文字」弹失败）。
+    //   壳里明明有真剪贴板桥（健康页复制病历一直在用），原先这里没接。
+    try {
+      const ns: any = (globalThis as any).NativeSave
+      if (ns && typeof ns.copyText === 'function') {
+        const r = String(ns.copyText(data) || '')
+        if (r === 'ok') { resolve(true); return }
+      }
+    } catch { /* 落到下面 */ }
     // 原生端有真剪贴板，交给 uni 就好（showToast:false 关掉它自带的那条）
     if (!isH5()) {
       uni.setClipboardData({
@@ -3178,6 +3227,10 @@ onShow(() => {
 .bk-prev-sum { margin-top: 6rpx; font: 400 max(22rpx, 11.5px)/1.6 var(--sans); color: var(--ink); }
 .bk-prev-ok { margin-top: 6rpx; font: 500 max(22rpx, 11.5px)/1.5 var(--sans); color: var(--rust-deep); }
 .bk-prev-warn { margin-top: 6rpx; font: 400 max(22rpx, 11.5px)/1.5 var(--sans); color: var(--muted); }
+.bk-hint { display: block; margin-top: 10rpx; font: 400 max(21rpx, 11px)/1.55 var(--sans); color: var(--muted); }
+.quick-backup { margin: 6rpx 0 18rpx; padding: 18rpx 22rpx; min-height: 46px; box-sizing: border-box; border-radius: 18rpx; display: flex; align-items: center; justify-content: space-between; background: rgba(169, 80, 47, .08); border: 2rpx solid rgba(169, 80, 47, .22); }
+.quick-backup:active { opacity: .78; }
+.quick-backup-t { font: 500 var(--fs-caption)/1.4 var(--sans); color: var(--rust-deep); }
 .bk-manual-row { margin-top: 14rpx; display: flex; justify-content: flex-end; }
 .bk-manual-link { font: 500 max(22rpx, 12px)/1.4 var(--sans); color: var(--rust-deep); text-decoration: underline; text-underline-offset: 3px; padding: 8rpx 4rpx; }
 .bk-manual-link:active { opacity: .7; }

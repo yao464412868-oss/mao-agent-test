@@ -263,20 +263,72 @@ export function saveToPhone(silent = false): { ok: boolean; msg: string; needTre
   const b = bridge()
   if (!b) return { ok: false, msg: t('backup.b06') }
   try {
-    const r = String(b.save(exportText()) || '')
-    if (r === 'ok') {
-      try { ls()?.setItem(AT_KEY, String(Date.now())) } catch { /* 忽略 */ }
-      // 手动那次（silent=false）才算"用户自己存过一份"，自动落盘不算
-      if (!silent) markManualBackup()
-      maybeArchive()
-      return { ok: true, msg: t('backup.b07') }
+    // ① 老用户已授权「文档」目录：照旧把文字 json 写过去（自动备份/周归档/恢复前快照都还在这里）
+    if (treeReady()) {
+      const r = String(b.save(exportText()) || '')
+      if (r === 'ok') {
+        try { ls()?.setItem(AT_KEY, String(Date.now())) } catch { /* 忽略 */ }
+        // 手动那次（silent=false）才算"用户自己存过一份"，自动落盘不算
+        if (!silent) markManualBackup()
+        maybeArchive()
+        return { ok: true, msg: t('backup.b07') }
+      }
+      if (r !== 'NEED_TREE') return { ok: false, msg: r || '写入失败' }
     }
-    // 还没选过备份位置：交给界面去弹授权，别在这里瞎猜
-    if (r === 'NEED_TREE') return { ok: false, msg: t('backup.b08'), needTree: true }
-    return { ok: false, msg: r || '写入失败' }
+    // ② 新用户不弹授权：壳支持「下载」就把自动备份文字写进 下载/AI猫记/自动备份.json
+    //    （换机靠「导出备份」的 AI猫记备份.zip；这里保证自动那套不静默失效）
+    if (typeof b.saveAutoText === 'function') {
+      const r2 = String(b.saveAutoText(exportText()) || '')
+      if (r2 === 'ok') {
+        try { ls()?.setItem(AT_KEY, String(Date.now())) } catch { /* 忽略 */ }
+        if (!silent) markManualBackup()
+        return { ok: true, msg: t('backup.b07') }
+      }
+      if (r2 !== 'NO_MEDIA') return { ok: false, msg: r2 || '写入失败' }
+    }
+    // ③ 老壳（Android 9 及以下）：仍请用户选一次备份文件夹
+    return { ok: false, msg: t('backup.b08'), needTree: true }
   } catch (e: any) {
     return { ok: false, msg: String((e && e.message) || e) }
   }
+}
+
+/** 壳是否支持免授权存进手机「下载」（Android 10+） */
+export function downloadReady(): boolean {
+  const b = bridge()
+  if (!b || typeof b.downloadReady !== 'function') return false
+  try { return !!b.downloadReady() } catch { return false }
+}
+
+function pkgFromEnvelope(raw: string): BackupPackage | null {
+  if (!raw || raw === 'NEED_TREE' || raw === 'NO_MEDIA') return null
+  try {
+    const o = JSON.parse(raw)
+    return {
+      kind: o && o.kind === 'zip' ? 'zip' : 'json',
+      name: String((o && o.name) || ''),
+      text: String((o && o.text) || ''),
+      photos: o && Array.isArray(o.photos) ? o.photos.map(String) : [],
+      where: String((o && o.where) || '')
+    }
+  } catch { return null }
+}
+
+/** 读手机「下载」里自己导出的 zip（或自动备份 json）。没有返回 null */
+export function readDownloadPackage(): BackupPackage | null {
+  const b = bridge()
+  if (!b || typeof b.loadDownloadPackage !== 'function') return null
+  try {
+    const r = pkgFromEnvelope(String(b.loadDownloadPackage() || ''))
+    return r && r.text ? { ...r, where: 'downloads' } : null
+  } catch { return null }
+}
+
+/** 系统分享面板发「下载」里的 AI猫记备份.zip：'ok' | 'none'（没导出过） | 'unsupported'（老壳） */
+export function shareZipFile(): 'ok' | 'none' | 'unsupported' {
+  const b = bridge()
+  if (!b || typeof b.shareZip !== 'function') return 'unsupported'
+  try { return String(b.shareZip() || 'none') === 'ok' ? 'ok' : 'none' } catch { return 'none' }
 }
 
 export function readFromPhone(): string {
@@ -340,7 +392,7 @@ export function previewText(text: string): BackupPreview | null {
   } catch { return null }
 }
 
-export type BackupPackage = { kind: 'zip' | 'json'; name: string; text: string; photos: string[] }
+export type BackupPackage = { kind: 'zip' | 'json'; name: string; text: string; photos: string[]; where?: string }
 
 /** 读 文档/AI猫记 里的主备份完整包（优先 zip；没有则文字 json）。没授权/没有返回 null */
 export function readMainPackage(): BackupPackage | null {
@@ -348,19 +400,14 @@ export function readMainPackage(): BackupPackage | null {
   if (!b) return null
   try {
     if (typeof b.loadPackage === 'function') {
-      const raw = String(b.loadPackage() || '')
-      if (!raw || raw === 'NEED_TREE') return null
-      const o = JSON.parse(raw)
-      return {
-        kind: o && o.kind === 'zip' ? 'zip' : 'json',
-        name: String((o && o.name) || ''),
-        text: String((o && o.text) || ''),
-        photos: o && Array.isArray(o.photos) ? o.photos.map(String) : []
-      }
+      const p = pkgFromEnvelope(String(b.loadPackage() || ''))
+      if (p && p.text) return p
+    } else {
+      const txt = readFromPhone()
+      if (txt) return { kind: 'json', name: '', text: txt, photos: [] }
     }
-    const txt = readFromPhone()
-    if (!txt) return null
-    return { kind: 'json', name: '', text: txt, photos: [] }
+    // 文档目录没有 → 看「下载」里自己导出的完整备份
+    return readDownloadPackage()
   } catch { return null }
 }
 
@@ -464,7 +511,9 @@ const ZIP_CHUNK_B64 = 384 * 1024 // 必须是 4 的倍数，每块可独立 base
 export async function saveFullZip(onProgress?: (done: number, total: number) => void): Promise<{ ok: boolean; msg: string; media: number; moments: number; needTree?: boolean }> {
   const b = bridge()
   if (!b || typeof b.zipBegin !== 'function' || typeof b.zipFinish !== 'function') return { ok: false, msg: 'NO_ZIP', media: 0, moments: 0 }
-  if (!treeReady()) return { ok: false, msg: 'NEED_TREE', media: 0, moments: 0, needTree: true }
+  // 新流程不依赖文档目录授权：有免授权「下载」就直接打（原来这里只看 treeReady，
+  // 清过数据/没授权的机器会误报 NEED_TREE 去弹目录选择器 —— 小白卡在这一步）
+  if (!treeReady() && !downloadReady()) return { ok: false, msg: 'NEED_TREE', media: 0, moments: 0, needTree: true }
   let media = 0
   try {
     const files = await collectMediaForBackup()
@@ -677,7 +726,13 @@ export function bootBackup(): { restored: boolean } {
     return { restored: false }   // 老用户，别动
   }
 
-  const raw = readFromPhone()
+  // 优先完整包（文档 zip / 「下载」里的 zip），都没有再退回旧文字主备份
+  let raw = ''
+  try {
+    const pkg = readMainPackage()
+    if (pkg && pkg.text) raw = pkg.text
+  } catch { /* 忽略 */ }
+  if (!raw) raw = readFromPhone()
   if (!raw) return { restored: false }
 
   suspended = true

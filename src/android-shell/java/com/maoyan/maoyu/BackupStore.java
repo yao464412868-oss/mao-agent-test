@@ -1,12 +1,15 @@
 package com.maoyan.maoyu;
 
 import android.app.Activity;
+import android.content.ClipData;
 import android.content.ContentResolver;
+import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.database.Cursor;
 import android.net.Uri;
+import android.provider.MediaStore;
 import android.os.Build;
 import android.os.Environment;
 import android.provider.DocumentsContract;
@@ -79,6 +82,9 @@ public class BackupStore {
     /** zip 解出来的媒体放私有目录，H5 调 photoChunk 分块取回写 IndexedDB */
     private static final String RESTORE_DIR = "backup_restore_media";
     private static final int PHOTO_CHUNK = 384 * 1024;
+    /** 自动备份文字版放 下载/AI猫记/，不给用户在「下载」根目录添乱 */
+    private static final String AUTO_JSON = Brand.dir() + "自动备份.json";
+    private static final String DL_SUBDIR = Environment.DIRECTORY_DOWNLOADS + "/" + FOLDER + "/";
     /** 多版本子目录 */
     private static final String VER_DIR = "版本";
     private static final String WEEK_PREFIX = "周备份-";
@@ -224,7 +230,7 @@ public class BackupStore {
         if (!treeReady()) return "NEED_TREE";
         try {
             Uri folder = folderUri(false);
-            if (folder == null) return "";
+            if (folder == null) return downloadsOk() ? loadDownloadPackage() : "";
             Uri z = findChild(folder, MAIN_ZIP);
             if (z != null) {
                 InputStream in = null;
@@ -245,7 +251,7 @@ public class BackupStore {
                 return o.toString();
             }
             Uri f = findChild(folder, MAIN_NAME);
-            if (f == null) return "";
+            if (f == null) return downloadsOk() ? loadDownloadPackage() : "";
             JSONObject o = new JSONObject();
             o.put("kind", "json");
             o.put("name", MAIN_NAME);
@@ -322,7 +328,12 @@ public class BackupStore {
         }
     }
 
-    /** 收尾：把临时 zip 写到 文档/AI猫记/AI猫记备份.zip（没有授权返回 NEED_TREE） */
+    /**
+     * 收尾：把临时 zip 存成主备份。
+     *   · Android 10+（本壳主路径）：直接写进手机「下载」根目录 AI猫记备份.zip —— 不用选文件夹、不用授权；
+     *   · 已经给过「文档」目录授权的老用户：顺手再存一份 文档/AI猫记/AI猫记备份.zip（版本/周备份还在用目录）；
+     *   · Android 9 及以下没有 MediaStore.Downloads：仍走文档目录，需要旧授权（没有则 NEED_TREE）。
+     */
     @JavascriptInterface
     public String zipFinish() {
         try {
@@ -332,12 +343,24 @@ public class BackupStore {
                 zipOut = null;
             }
             if (zipTmp == null || !zipTmp.isFile()) return "打包失败：" + (zipErr != null ? zipErr : "没有内容");
-            if (!treeReady()) return "NEED_TREE";
-            Uri folder = folderUri(true);
-            if (folder == null) return "NEED_TREE";
-            String r = writeFileFrom(folder, MAIN_ZIP, zipTmp, "application/zip");
             long sz = zipTmp.length();
-            Log.i(TAG, "zipFinish " + sz + " bytes -> " + r);
+            String r;
+            if (downloadsOk()) {
+                r = writeOwnDownload(MAIN_ZIP, Environment.DIRECTORY_DOWNLOADS + "/", "application/zip", zipTmp);
+                Log.i(TAG, "zipFinish downloads " + sz + " bytes -> " + r);
+                if ("ok".equals(r) && treeReady()) {
+                    try {
+                        Uri folder = folderUri(true);
+                        if (folder != null) writeFileFrom(folder, MAIN_ZIP, zipTmp, "application/zip");
+                    } catch (Throwable t) { Log.w(TAG, "zip mirror to tree failed", t); }
+                }
+            } else {
+                if (!treeReady()) return "NEED_TREE";
+                Uri folder = folderUri(true);
+                if (folder == null) return "NEED_TREE";
+                r = writeFileFrom(folder, MAIN_ZIP, zipTmp, "application/zip");
+                Log.i(TAG, "zipFinish tree " + sz + " bytes -> " + r);
+            }
             return r;
         } catch (Throwable t) {
             Log.w(TAG, "zipFinish failed", t);
@@ -346,6 +369,241 @@ public class BackupStore {
             closeZipQuiet();
             if (zipTmp != null) { try { zipTmp.delete(); } catch (Throwable ignored) { } zipTmp = null; }
         }
+    }
+
+    /* ==================== 手机「下载」目录（MediaStore.Downloads，Android 10+，免权限） ==================== */
+
+    private static boolean downloadsOk() {
+        return Build.VERSION.SDK_INT >= 29;
+    }
+
+    @JavascriptInterface
+    public boolean downloadReady() {
+        return downloadsOk();
+    }
+
+    /**
+     * 找/建本应用在「下载」里的文件行。
+     * 查询只返回本应用可见（自己贡献）的行；别的应用放的同名文件不会被我们覆盖，系统插入时会自动改名。
+     */
+    private long prefLong(String key) {
+        try { return prefs().getLong(key, 0L); } catch (Throwable t) { return 0L; }
+    }
+
+    private void savePrefLong(String key, long v) {
+        try { prefs().edit().putLong(key, v).apply(); } catch (Throwable ignored) { }
+    }
+
+    private String dlIdKey(String name) {
+        return MAIN_ZIP.equals(name) ? "dl_id_zip" : "dl_id_auto";
+    }
+
+    /**
+     * 找/建本应用在「下载」里的文件行。
+     * 先按上次记下的 _ID 找（重装后系统若因同名自动改名成「AI猫记备份 (1).zip」，按 id 仍能接着覆盖，
+     * 不会每导一次多出一份）；再按显示名+路径查本应用可见的行；都没有才新建并记下 id。
+     * 别的应用放的同名文件不会被我们覆盖，系统插入时会自动改名。
+     */
+    private Uri ownDownloadUri(String name, String relPath, String mime, boolean create) {
+        if (!downloadsOk()) return null;
+        Uri coll = MediaStore.Downloads.EXTERNAL_CONTENT_URI;
+        String idKey = dlIdKey(name);
+        long saved = prefLong(idKey);
+        if (saved > 0) {
+            Uri u = android.content.ContentUris.withAppendedId(coll, saved);
+            Cursor c = null;
+            try {
+                c = ctx.getContentResolver().query(u, new String[]{MediaStore.Downloads._ID}, null, null, null);
+                if (c != null && c.moveToFirst()) return u;
+            } catch (Throwable t) {
+                Log.w(TAG, "query download by id failed", t);
+            } finally {
+                if (c != null) try { c.close(); } catch (Exception ignored) { }
+            }
+            savePrefLong(idKey, 0L);
+        }
+        Cursor c = null;
+        try {
+            c = ctx.getContentResolver().query(coll,
+                    new String[]{MediaStore.Downloads._ID},
+                    MediaStore.Downloads.DISPLAY_NAME + "=? AND " + MediaStore.Downloads.RELATIVE_PATH + "=?",
+                    new String[]{name, relPath},
+                    MediaStore.Downloads.DATE_MODIFIED + " DESC");
+            if (c != null && c.moveToFirst()) {
+                long id = c.getLong(0);
+                savePrefLong(idKey, id);
+                return android.content.ContentUris.withAppendedId(coll, id);
+            }
+        } catch (Throwable t) {
+            Log.w(TAG, "query downloads failed", t);
+        } finally {
+            if (c != null) try { c.close(); } catch (Exception ignored) { }
+        }
+        if (!create) return null;
+        try {
+            ContentValues v = new ContentValues();
+            v.put(MediaStore.Downloads.DISPLAY_NAME, name);
+            v.put(MediaStore.Downloads.MIME_TYPE, mime);
+            v.put(MediaStore.Downloads.RELATIVE_PATH, relPath);
+            v.put(MediaStore.Downloads.IS_PENDING, 1);
+            Uri uri = ctx.getContentResolver().insert(coll, v);
+            if (uri != null) {
+                try { savePrefLong(idKey, Long.parseLong(String.valueOf(uri.getLastPathSegment()))); } catch (Throwable ignored) { }
+            }
+            return uri;
+        } catch (Throwable t) {
+            Log.w(TAG, "insert downloads failed", t);
+            return null;
+        }
+    }
+
+    private void finishPending(Uri uri) {
+        try {
+            ContentValues v = new ContentValues();
+            v.put(MediaStore.Downloads.IS_PENDING, 0);
+            ctx.getContentResolver().update(uri, v, null, null);
+        } catch (Throwable t) { Log.w(TAG, "finishPending failed", t); }
+    }
+
+    /** 二进制文件写进「下载」自己的那一行（有则覆盖，无则新建） */
+    private String writeOwnDownload(String name, String relPath, String mime, File src) {
+        Uri uri = ownDownloadUri(name, relPath, mime, true);
+        if (uri == null) return "写入失败：存不进下载目录";
+        OutputStream os = null;
+        FileInputStream fis = null;
+        try {
+            os = ctx.getContentResolver().openOutputStream(uri, "wt");
+            if (os == null) return "写入失败：文件打不开";
+            fis = new FileInputStream(src);
+            byte[] buf = new byte[65536];
+            int n;
+            while ((n = fis.read(buf)) > 0) os.write(buf, 0, n);
+            os.flush();
+            finishPending(uri);
+            return "ok";
+        } catch (Throwable t) {
+            Log.w(TAG, "writeOwnDownload failed", t);
+            return "写入失败：" + shortMsg(t);
+        } finally {
+            if (fis != null) try { fis.close(); } catch (Exception ignored) { }
+            if (os != null) try { os.close(); } catch (Exception ignored) { }
+        }
+    }
+
+    /** 自动备份文字版写进 下载/AI猫记/自动备份.json（没有目录授权也能用，免得自动备份静默失效） */
+    @JavascriptInterface
+    public String saveAutoText(String json) {
+        if (!downloadsOk()) return "NO_MEDIA";
+        if (json == null) json = "";
+        Uri uri = ownDownloadUri(AUTO_JSON, DL_SUBDIR, "application/json", true);
+        if (uri == null) return "写入失败：存不进下载目录";
+        OutputStream os = null;
+        try {
+            os = ctx.getContentResolver().openOutputStream(uri, "wt");
+            if (os == null) return "写入失败：文件打不开";
+            os.write(json.getBytes(StandardCharsets.UTF_8));
+            os.flush();
+            finishPending(uri);
+            return "ok";
+        } catch (Throwable t) {
+            Log.w(TAG, "saveAutoText failed", t);
+            return "写入失败：" + shortMsg(t);
+        } finally {
+            if (os != null) try { os.close(); } catch (Exception ignored) { }
+        }
+    }
+
+    /**
+     * 读「下载」里的备份完整包：
+     *   ① 自己导出的 AI猫记备份.zip（解压 → 文字 + 媒体清单）
+     *   ② 没有 zip 时退回 下载/AI猫记/自动备份.json（文字版）
+     * 返回信封（同 loadPackage）/ "" / "NEED_TREE"（下载不可用时）
+     */
+    @JavascriptInterface
+    public String loadDownloadPackage() {
+        if (!downloadsOk()) return "";
+        try {
+            Uri z = ownDownloadUri(MAIN_ZIP, Environment.DIRECTORY_DOWNLOADS + "/", "application/zip", false);
+            if (z != null) {
+                String text = null;
+                InputStream in = null;
+                try {
+                    in = ctx.getContentResolver().openInputStream(z);
+                    if (in != null) text = extractZip(in, MAIN_ZIP);
+                } finally {
+                    if (in != null) try { in.close(); } catch (Exception ignored) { }
+                }
+                if (text == null) text = "";
+                JSONObject o = new JSONObject();
+                o.put("kind", "zip");
+                o.put("name", MAIN_ZIP);
+                o.put("text", text);
+                o.put("photos", new JSONArray(extractedMedia));
+                o.put("where", "downloads");
+                Log.i(TAG, "loadDownloadPackage zip " + text.length() + " chars, media=" + extractedMedia.size());
+                return o.toString();
+            }
+            // 自动备份文字（下载/AI猫记/自动备份.json）不参与「找回」：
+            // 清过数据后它可能是刚写出的空白默认猫，当备份恢复会把用户的空壳当旧数据（实测踩过）。
+            return "";
+        } catch (Throwable t) {
+            Log.w(TAG, "loadDownloadPackage failed", t);
+            return "";
+        }
+    }
+
+    /** 系统分享面板直接发「下载」里的 AI猫记备份.zip 文件。返回 "ok" / "none"（还没导出过）/ "none"（不支持） */
+    @JavascriptInterface
+    public String shareZip() {
+        if (!downloadsOk()) return "none";
+        final Uri z = ownDownloadUri(MAIN_ZIP, Environment.DIRECTORY_DOWNLOADS + "/", "application/zip", false);
+        if (z == null) return "none";
+        activity.runOnUiThread(new Runnable() {
+            @Override public void run() {
+                try {
+                    Intent send = new Intent(Intent.ACTION_SEND);
+                    send.setType("*/*");
+                    send.putExtra(Intent.EXTRA_STREAM, z);
+                    send.setClipData(ClipData.newRawUri("AI猫记备份", z));
+                    send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    Intent chooser = Intent.createChooser(send, "分享备份文件");
+                    chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    activity.startActivity(chooser);
+                } catch (Throwable t) {
+                    Log.w(TAG, "shareZip failed", t);
+                }
+            }
+        });
+        return "ok";
+    }
+
+    /**
+     * 当前导出的 zip 在「下载」里实际显示的名字。
+     * 重装后旧备份还占着 AI猫记备份.zip 时，系统会把新文件自动改名成「AI猫记备份 (1).zip」——
+     * 提示语必须说真实文件名，否则用户按名字找不到（实测）。
+     */
+    @JavascriptInterface
+    public String zipName() {
+        if (!downloadsOk()) return "";
+        try {
+            Uri z = ownDownloadUri(MAIN_ZIP, Environment.DIRECTORY_DOWNLOADS + "/", "application/zip", false);
+            if (z == null) return "";
+            Cursor c = null;
+            try {
+                c = ctx.getContentResolver().query(z, new String[]{MediaStore.Downloads.DISPLAY_NAME}, null, null, null);
+                if (c != null && c.moveToFirst()) return String.valueOf(c.getString(0));
+            } finally {
+                if (c != null) try { c.close(); } catch (Exception ignored) { }
+            }
+        } catch (Throwable t) { Log.w(TAG, "zipName failed", t); }
+        return "";
+    }
+
+    /** 「下载」里是否已有导出的 zip（设置页按钮文案/分享前判断用） */
+    @JavascriptInterface
+    public boolean hasZip() {
+        if (!downloadsOk()) return false;
+        return ownDownloadUri(MAIN_ZIP, Environment.DIRECTORY_DOWNLOADS + "/", "application/zip", false) != null;
     }
 
     @JavascriptInterface
@@ -452,19 +710,34 @@ public class BackupStore {
      */
     @JavascriptInterface
     public int clearAll() {
-        if (!treeReady()) return -1;
+        // 新流程不需要目录授权：只要「下载」可用就清得掉（zip + 自动备份）；老用户已授权的文档目录一并清
+        boolean any = downloadsOk() || treeReady();
+        if (!any) return -1;
         int n = 0;
+        // ① 下载目录里自己的完整备份与自动备份
         try {
-            Uri folder = folderUri(false);
-            if (folder == null) return 0;
-            n += deleteJsonIn(folder);
-            Uri ver = childDir(folder, VER_DIR, false);
-            if (ver != null) n += deleteJsonIn(ver);
-            // 私有目录里解出来的媒体也清掉
-            try { deleteRecursive(new File(ctx.getFilesDir(), RESTORE_DIR)); extractedMedia.clear(); } catch (Exception ignored) { }
-        } catch (Exception e) {
-            Log.w(TAG, "clearAll failed", e);
-        }
+            if (downloadsOk()) {
+                Uri dz = ownDownloadUri(MAIN_ZIP, Environment.DIRECTORY_DOWNLOADS + "/", "application/zip", false);
+                if (dz != null && ctx.getContentResolver().delete(dz, null, null) > 0) n++;
+                Uri da = ownDownloadUri(AUTO_JSON, DL_SUBDIR, "application/json", false);
+                if (da != null && ctx.getContentResolver().delete(da, null, null) > 0) n++;
+            }
+        } catch (Throwable t) { Log.w(TAG, "clear downloads failed", t); }
+        savePrefLong("dl_id_zip", 0L);
+        savePrefLong("dl_id_auto", 0L);
+        // ② 已授权的文档目录（老用户）：主备份 + 版本目录
+        try {
+            if (treeReady()) {
+                Uri folder = folderUri(false);
+                if (folder != null) {
+                    n += deleteJsonIn(folder);
+                    Uri ver = childDir(folder, VER_DIR, false);
+                    if (ver != null) n += deleteJsonIn(ver);
+                }
+            }
+        } catch (Throwable e) { Log.w(TAG, "clearAll tree failed", e); }
+        // ③ 私有目录里解出来的媒体
+        try { deleteRecursive(new File(ctx.getFilesDir(), RESTORE_DIR)); extractedMedia.clear(); } catch (Throwable ignored) { }
         Log.i(TAG, "clearAll removed " + n);
         return n;
     }
@@ -480,9 +753,10 @@ public class BackupStore {
                     i.setType("*/*");
                     if (Build.VERSION.SDK_INT >= 26) {
                         try {
+                            // 新流程备份在手机「下载」里：选择器直接停在「下载」，重装/换机一眼看到 AI猫记备份.zip
                             Uri start = DocumentsContract.buildDocumentUri(
                                     "com.android.externalstorage.documents",
-                                    "primary:" + Environment.DIRECTORY_DOCUMENTS + "/" + FOLDER);
+                                    "primary:" + Environment.DIRECTORY_DOWNLOADS);
                             i.putExtra(DocumentsContract.EXTRA_INITIAL_URI, start);
                         } catch (Exception ignored) { }
                     }
