@@ -1205,8 +1205,15 @@ onLoad(async (q: any) => {
     if (restoreDraft()) draftRestored.value = true
     // 本猫没有草稿时也要提示"别的猫还有一张没写完的"，否则用户以为草稿丢了
     markOtherDraft()
-    // 本猫没有草稿时也要提示"别的猫还有一张没写完的"，否则用户以为草稿丢了
-    markOtherDraft()
+    // 对话里识别到的医嘱原句：预填到原文框，省得用户跳过来还要重新敲
+    try {
+      const pre = uni.getStorageSync('cat_rx_prefill_v1')
+      if (pre && typeof pre === 'string' && pre.trim() && !rawText.value.trim()) {
+        rawText.value = pre.trim()
+        draftRestored.value = true
+        uni.removeStorageSync('cat_rx_prefill_v1')
+      }
+    } catch { /* 忽略 */ }
     if (vetId) prefillFromVet(vetId)
     return
   }

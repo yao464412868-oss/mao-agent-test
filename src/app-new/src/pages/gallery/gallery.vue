@@ -570,7 +570,10 @@
     />
 
     <!-- 浮层提示（全局 .toast 样式，调用逻辑本页独立） -->
-    <view class="toast" :class="{ on: !!toastText }"><text>{{ toastText }}</text></view>
+    <view class="toast" :class="{ on: !!toastText }" role="status" aria-live="polite"><text>{{ toastText }}</text></view>
+
+    <!-- 自绘确认框：删待办的二次确认 -->
+    <AppDialog ref="dlg" />
   </view>
 </template>
 
@@ -579,6 +582,7 @@ import { useToast } from '../../composables/useToast'
 import { useSheetDrag } from '../../composables/useSheetDrag'
 import { syncNative, formatAt, nextRepeatAt } from '../../services/reminder-scheduler'
 import WheelPicker from '../../components/wheel-picker/wheel-picker.vue'
+import AppDialog from '../../components/app-dialog/app-dialog.vue'
 import {
   hasNativeReminder, reminderPermission, exactAlarmState,
   openNotificationSettings, openExactAlarmSettings,
@@ -833,13 +837,28 @@ async function confirmOne(it: any) {
   // 必须先清旧提醒再重建：buildReminders 只 append 不按 rxId 去重，
   // 不清理的话确认第二条时第一条会被再建一遍 → 3 条一样的「吃药」待办（iOS 复验实测）。
   clearRemindersOf(p.id)
-  try { await buildReminders(p.id) } catch { /* 提醒失败不影响已确认 */ }
+  /* 这一条本来该生成提醒吗？只有会产生提醒的条目才拿 n 判成败；
+     note / 无日期的观察项本来就不生成提醒，n=0 不算失败。 */
+  const expectReminder = it.kind === 'medicine'
+    || (it.kind === 'recheck' && !!it.dueAt)
+    || (it.kind === 'watch' && Number(it.days) > 0)
+  let remindOk = true
+  try {
+    const n = await buildReminders(p.id)
+    if (expectReminder && !n) remindOk = false
+  } catch {
+    remindOk = false
+    try {
+      const n2 = await buildReminders(p.id)
+      if (!expectReminder || n2) remindOk = true
+    } catch { /* 仍失败 */ }
+  }
   const next = getPrescription(p.id)
   if (next) curRx.value = next
   refreshRx()
   // 待办列表也得立刻刷新，否则卡片显示已核对、日程里却一条待办都没有
   refreshTodos()
-  showToast(say('galleryIn.t05'))
+  showToast(say(remindOk ? 'galleryIn.t05' : 'gallery.rxConfirmPartial'))
 }
 
 /* 底部抽屉下拉关闭。只认把手，不监听整个面板 —— 面板里还要纵向滚内容，会互相抢手势。 */
@@ -1603,7 +1622,6 @@ function saveReminder() {
       r.important = formImportant.value
       r.advance = formAdvance.value
     }
-    showToast(say('toast.t055'))
   } else {
     allTodos.value.unshift({
       // 加随机后缀：纯 Date.now() 在同一毫秒内连建两条会撞 id，
@@ -1623,24 +1641,37 @@ function saveReminder() {
       source: 'manual',
       petId: activePetId() || undefined
     } as Reminder)
-    showToast(say('toast.t084'))
   }
   persistTodos()
   // 只写 localStorage 不会响：必须交给系统调度
   const saved = editingId.value
     ? allTodos.value.find(x => x.id === editingId.value)
     : allTodos.value[0]
-  if (saved) armReminder(saved)
+  /* 成功提示必须等系统闹钟真的排上再弹：先弹「记下了，到点我提醒你」而排程失败，
+     用户会以为提醒设好了（UX 评审阻断 B4）。失败要可见、可重试。 */
+  const isEditRem = !!editingId.value
+  if (saved) {
+    void armReminder(saved).then((ok) => {
+      if (!ok) { showToast(say('gallery.remSaveFail')); return }
+      // 排上了但系统通知被关着：如实说会不响（顶部也有横幅兜底）
+      if (notifyBlocked.value) { showToast(say('remNotify.t01')); return }
+      showToast(say(isEditRem ? 'toast.t055' : 'toast.t084'))
+    })
+  } else {
+    showToast(say(isEditRem ? 'toast.t055' : 'toast.t084'))
+  }
   closeRemForm()
 }
 
-/** 把一条待办真正交给系统调度；插件缺失时排程器内部降级，不抛错 */
-function armReminder(r: Reminder) {
-  if (!r.remindAt) return
-  void scheduleReminder(r).then((notifyId) => {
+/** 把一条待办真正交给系统调度；插件缺失时排程器内部降级，不抛错。
+ *  返回是否排程成功：调用方据此决定提示成功还是失败（不再假成功）。 */
+function armReminder(r: Reminder): Promise<boolean> {
+  if (!r.remindAt) return Promise.resolve(true)
+  return scheduleReminder(r).then((notifyId) => {
     r.notifyId = notifyId
     persistTodos()
-  }).catch(() => { /* 静默 */ })
+    return true
+  }).catch(() => false)
 }
 function doneReminder(r: Reminder) {
   // 重复项不标 done：把时间推到下一个周期，继续留在列表里。
@@ -1737,7 +1768,15 @@ function nextUnfedDoseAt(times: string[], p: Prescription | undefined, now: numb
   return 0
 }
 
-function removeReminder(r: Reminder) {
+async function removeReminder(r: Reminder) {
+  const ok = await dlg.value?.ask({
+    en: t('gallery.delRemTitle'),
+    title: t('gallery.delRemTitle'),
+    content: t('gallery.delRemBody'),
+    confirmText: t('gallery.delRemOk'),
+    cancelText: t('gallery.delRemCancel')
+  })
+  if (!ok) return
   allTodos.value = allTodos.value.filter(x => x.id !== r.id)
   if (r.notifyId) void cancelReminder(r.notifyId).catch(() => {})
   persistTodos()
@@ -1800,6 +1839,8 @@ function playVideo(_v: VideoItem) { showToast(say('toast.t021')) }
 
 /* ===== toast ===== */
 const { text: toastText, show: showToast } = useToast(2000)
+/** 页面内确认弹窗（删待办二次确认） */
+const dlg = ref<InstanceType<typeof AppDialog> | null>(null)
 
 /** 通知权限被拒（或精确闹钟受限）时提醒用户去开，否则提醒永远不响 */
 const notifyBlocked = ref(false)
@@ -1914,7 +1955,7 @@ onShow(() => {
 
 .rec-bar { display: flex; gap: 8rpx; padding: 2rpx 4rpx 12rpx; flex-wrap: wrap; }
 .rec-chip {
-  display: flex; align-items: center; min-height: 40rpx; padding: 8rpx 20rpx;
+  display: flex; align-items: center; min-height: 44px; padding: 0 22rpx;
   border-radius: 999rpx; border: 2rpx solid var(--line);
   font: 400 max(21rpx, 10px)/1 var(--sans); color: var(--muted);
 }
@@ -1942,47 +1983,6 @@ onShow(() => {
 .rec-t { flex: 1; min-width: 0; font: 500 max(24rpx, 11px)/1.3 var(--sans); color: var(--ink); }
 .rec-s { flex: none; font: 400 max(21rpx, 10px)/1.3 var(--sans); color: var(--muted); max-width: 260rpx; }
 
-.seg-bar {
-  display: flex; gap: 8rpx; margin: 4rpx 4rpx 16rpx;
-  padding: 6rpx; border-radius: 999rpx;
-  background: rgba(33, 30, 26, .05);
-}
-.seg-item {
-  flex: 1; display: flex; align-items: center; justify-content: center;
-  min-height: 46.5px; border-radius: 999rpx;
-  font: 500 max(25rpx, 12px)/1 var(--sans); color: var(--muted);
-}
-.seg-item.on { background: var(--paper); color: var(--ink); }
-
-.rec-bar { display: flex; gap: 8rpx; padding: 2rpx 4rpx 12rpx; flex-wrap: wrap; }
-.rec-chip {
-  display: flex; align-items: center; min-height: 40rpx; padding: 8rpx 20rpx;
-  border-radius: 999rpx; border: 2rpx solid var(--line);
-  font: 400 max(21rpx, 10px)/1 var(--sans); color: var(--muted);
-}
-.rec-chip.on { background: var(--rust-soft); border-color: rgba(169,80,47,.28); color: var(--rust-deep); }
-
-.rec-empty { padding: 60rpx 20rpx; display: flex; flex-direction: column; align-items: center; gap: 18rpx; }
-.rec-empty-t { font: 400 max(24rpx, 11px)/1.5 var(--sans); color: var(--faint); }
-.rec-empty-btn {
-  display: flex; align-items: center; min-height: 46.5px; padding: 0 32rpx;
-  border-radius: 999rpx; background: var(--rust); color: #fff;
-  font: 500 max(24rpx, 11px)/1 var(--sans);
-}
-
-.rec-day { margin-top: 6rpx; }
-.rec-day-hd {
-  display: flex; align-items: center; gap: 12rpx;
-  min-height: 46.5px; padding: 0 4rpx;
-  border-bottom: 2rpx solid var(--line);
-}
-.rec-day-t { font: 600 max(24rpx, 11px)/1 var(--sans); color: var(--ink); }
-.rec-day-n { font: 400 max(20rpx, 10px)/1 var(--mono); color: var(--faint); }
-
-.rec-row { display: flex; align-items: baseline; gap: 12rpx; padding: 16rpx 4rpx; border-bottom: 2rpx solid rgba(33,30,26,.05); }
-.rec-time { flex: none; min-width: 72rpx; white-space: nowrap; font: 400 max(21rpx, 10px)/1.3 var(--mono); color: var(--faint); }
-.rec-t { flex: 1; min-width: 0; font: 500 max(24rpx, 11px)/1.3 var(--sans); color: var(--ink); }
-.rec-s { flex: none; font: 400 max(21rpx, 10px)/1.3 var(--sans); color: var(--muted); max-width: 260rpx; }
 
 .relation-bar {
   padding: 10rpx 4rpx 12rpx;
@@ -2021,8 +2021,6 @@ onShow(() => {
    给 flex:none + nowrap，空间不够时让按钮整行换下去，标题不受委屈。 */
 .rx-head .block-title { flex: none; white-space: nowrap; }
 .rx-head .block-en { flex: none; }
-/* 按钮成组：整排同行或整排换行靠右，不会被拆成一边一个 */
-.rx-acts { display: flex; gap: 16rpx; margin-left: auto; flex: none; }
 /* 按钮成组：整排同行或整排换行靠右，不会被拆成一边一个 */
 .rx-acts { display: flex; gap: 16rpx; margin-left: auto; flex: none; }
 /* ===== 两种「新增」共用同一个控件 =====
@@ -2364,7 +2362,7 @@ onShow(() => {
 .rx-del-btn.danger { color: #b04a2a; border-color: rgba(176, 74, 42, .4); background: rgba(176, 74, 42, .07); }
 .rx-ck { flex: none; margin-left: auto; font: 400 max(21rpx, 10px)/1.45 var(--sans); color: var(--faint); white-space: nowrap; }
 /* 待核对：可点，明显区别于已核对；热区撑到 48rpx 高 */
-.rx-ck.todo { color: var(--rust-deep); text-decoration: underline; text-underline-offset: 4rpx; padding: 12rpx 0 12rpx 12rpx; min-height: 44rpx; display: inline-flex; align-items: center; }
+.rx-ck.todo { color: var(--rust-deep); text-decoration: underline; text-underline-offset: 4rpx; padding: 0 0 0 16rpx; min-height: 44px; display: inline-flex; align-items: center; }
 .rx-origin { margin-top: 24rpx; text-align: center; font: 500 max(23rpx, 11px)/1.4 var(--sans); color: var(--rust-deep); }
 .rx-sheet-btn {
   margin-top: 20rpx; min-height: 88rpx; border-radius: 999rpx;
@@ -2893,7 +2891,7 @@ onShow(() => {
 .sheet-btn.primary.off { opacity: .4; }
 .sheet-btn:active { transform: scale(.97); }
 .del-line {
-  margin-top: 22rpx; padding: 10rpx 6rpx; text-align: right;
+  margin-top: 22rpx; padding: 0 6rpx; min-height: 44px; display: flex; align-items: center; justify-content: flex-end;
   font: 500 var(--fs-caption)/1.4 var(--serif);
   letter-spacing: 1rpx;
   color: rgba(33, 30, 26, .42);

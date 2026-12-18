@@ -115,6 +115,16 @@ import { generateOnDevice } from './device-llm'
  *
  * 这条改动是为了让"默认不连云端"成为代码事实，而不是一句文案。
  */
+/**
+ * 生成中的在途请求：用户点「停止」时立刻中断（不等 15/20 秒超时）。
+ * 端侧模型（NativeLLM）无法中断，由调用方用代数号忽略过期结果。
+ */
+let activeAbort: AbortController | null = null
+export function cancelGenerate(): void {
+  try { activeAbort?.abort() } catch { /* 忽略 */ }
+  activeAbort = null
+}
+
 export async function generate(payload: GeneratePayload, maxTokens = 500, forceEngine?: EngineId): Promise<string> {
   const cfg = loadEngine()
   // 混合模式的"补话"需要无视全局引擎：用户可能选了「秒回」，但这句话值得模型说，
@@ -126,6 +136,7 @@ export async function generate(payload: GeneratePayload, maxTokens = 500, forceE
   const tryLocalServer = async (): Promise<string> => {
     if (!isH5()) throw new Error('local engine only available in H5 preview')
     const controller = new AbortController()
+    activeAbort = controller
     const timer = setTimeout(() => controller.abort(), 15000)
     try {
       const resp = await fetch('http://localhost:8788/generate', {
@@ -151,7 +162,10 @@ export async function generate(payload: GeneratePayload, maxTokens = 500, forceE
       const text = data && typeof data.text === 'string' ? data.text : ''
       if (!text) throw new Error('local empty')
       return text
-    } finally { clearTimeout(timer) }
+    } finally {
+      clearTimeout(timer)
+      if (activeAbort === controller) activeAbort = null
+    }
   }
 
   // ① 端侧模型：失败只在 H5 预览里退到开发机，绝不因此联网
@@ -183,6 +197,7 @@ export async function generate(payload: GeneratePayload, maxTokens = 500, forceE
   if (!cfg.apiKey) throw new Error('no api key')
   if (!payload.systemPrompt) throw new Error('cloud needs system prompt')
   const controller = new AbortController()
+  activeAbort = controller
   const timer = setTimeout(() => controller.abort(), 20000)
   try {
     const base = cfg.cloudBase.replace(/\/$/, '')
@@ -222,5 +237,8 @@ export async function generate(payload: GeneratePayload, maxTokens = 500, forceE
       : ''
     if (!text) throw new Error('cloud empty')
     return String(text)
-  } finally { clearTimeout(timer) }
+  } finally {
+    clearTimeout(timer)
+    if (activeAbort === controller) activeAbort = null
+  }
 }

@@ -1064,7 +1064,7 @@
     </view>
 
     <!-- 浮层提示 -->
-    <view class="toast" :class="{ on: !!toastText }"><text>{{ toastText }}</text></view>
+    <view class="toast" :class="{ on: !!toastText }" role="status" aria-live="polite"><text>{{ toastText }}</text></view>
 
     <!-- 自绘确认框：替代 uni.showModal 的系统白底弹窗 -->
     <AppDialog ref="dlg" />
@@ -3270,7 +3270,16 @@ function kindLabel(k: MemoryKind) { return KIND_LABEL[k] || '事件' }
 function onMemoryTap(m: MemoryFact) {
   if (m.kind === 'promise') showToast(say('toast.t052'))
 }
-function removeMemory(id: string) {
+async function removeMemory(id: string) {
+  // 删记忆是不可逆操作，和其它删除一样先二次确认
+  const ok = await dlg.value?.ask({
+    en: t('profile.memDelTitle'),
+    title: t('profile.memDelTitle'),
+    content: t('profile.memDelBody'),
+    confirmText: t('profile.memDelOk'),
+    cancelText: t('profile.memDelCancel')
+  })
+  if (!ok) return
   memories.value = memories.value.filter(m => m.id !== id)
   saveList(pk('cat_memories_v1'), memories.value)
   showToast(say('toast.t081'))
@@ -3944,7 +3953,7 @@ onShow(() => {
 .cost-search-i { font-size: 26rpx; opacity: .5; }
 .cost-search-in { flex: 1; font: 400 max(26rpx,11px)/1 var(--sans); color: var(--ink); }
 .cost-search-x {
-  width: 48rpx; height: 48rpx;
+  width: 88rpx; height: 88rpx; flex: none;
   display: flex; align-items: center; justify-content: center;
   font: 400 28rpx/1 var(--sans); color: var(--faint);
 }
@@ -3959,7 +3968,7 @@ onShow(() => {
 }
 .cost-filter-t { font: 600 max(22rpx,10px)/1 var(--sans); color: var(--rust-deep); }
 .cost-filter-x {
-  width: 48rpx; height: 48rpx;
+  width: 88rpx; height: 88rpx; flex: none;
   display: flex; align-items: center; justify-content: center;
   font: 400 30rpx/1 var(--sans); color: var(--rust-deep);
 }
@@ -5480,7 +5489,7 @@ onShow(() => {
 }
 .viewer-count { font: 600 var(--fs-caption)/1 var(--mono); letter-spacing: 2rpx; color: rgba(247, 243, 236, .8); }
 .viewer-close {
-  width: 72rpx; height: 72rpx;
+  width: 88rpx; height: 88rpx;
   display: flex; align-items: center; justify-content: center;
   border-radius: 50%;
   color: rgba(247, 243, 236, .9); font-size: 32rpx;

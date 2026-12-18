@@ -1,5 +1,5 @@
 <template>
-  <view v-if="visible" class="dl-mask" :class="{ on: shown }" @tap="onCancel" @touchmove.stop.prevent>
+  <view v-if="visible" class="dl-mask" :class="{ on: shown }" @tap="onMaskTap" @touchmove.stop.prevent>
     <view class="dl-card" :class="{ on: shown }" @tap.stop>
       <text v-if="en" class="dl-en">{{ en }}</text>
       <text class="dl-title">{{ title }}</text>
@@ -120,6 +120,11 @@ function prompt(opts: {
 
 function onOk() { settle(true) }
 function onCancel() { settle(false) }
+/** 点遮罩：输入框（prompt）里有字时不当成取消 —— 手滑点歪就丢刚打的字太亏 */
+function onMaskTap() {
+  if (mode.value === 'prompt' && inputVal.value.trim()) return
+  onCancel()
+}
 
 defineExpose({ ask, prompt })
 </script>

@@ -555,8 +555,8 @@ const _unused: Kind[] = []
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .s-clear {
-  width: 72rpx;
-  height: 72rpx;
+  width: 88rpx;
+  height: 88rpx;
   border-radius: 50%;
   text-align: center;
   line-height: 68rpx;
@@ -803,7 +803,9 @@ const _unused: Kind[] = []
 }
 .empty-cta {
   margin-top: 20rpx;
-  padding: 18rpx 40rpx;
+  min-height: 44px;
+  display: inline-flex; align-items: center; justify-content: center;
+  padding: 0 40rpx;
   border-radius: var(--r-pill);
   background: var(--ink);
   color: var(--paper);
@@ -820,6 +822,7 @@ const _unused: Kind[] = []
 .crumb-back {
   font: 500 var(--fs-caption)/1 var(--sans);
   color: var(--rust);
+  min-height: 44px; display: inline-flex; align-items: center;
 }
 .crumb-cur {
   font: 600 var(--fs-sub)/1 var(--sans);

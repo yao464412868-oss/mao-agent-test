@@ -277,6 +277,29 @@ export function localizeStaticChrome() {
       list.forEach((it: any, i: number) => { if (it && TAB_KEYS[i]) it.text = t(TAB_KEYS[i]) })
     }
   } catch { /* 忽略 */ }
+  syncTabBarDom()
+}
+
+/**
+ * 已渲染的 tabBar 文字不会因改 `__uniConfig.tabBar.list[].text` 而自动刷新：
+ * 它的响应式数组包的是原对象（Vue3 浅层改写原对象不触发重渲染），
+ * 且这台 WebView 上 `uni.setTabBarItem` 不存在（实测 typeof undefined，applyChrome 里静默跳过）。
+ * 所以直接把已渲染的 `.uni-tabbar__label` 同步成配置里的文字。
+ * 之后组件若重渲染会从同一份 list 读到新文字，不会被改回去（已实测）。
+ */
+function syncTabBarDom() {
+  try {
+    if (typeof document === 'undefined') return
+    const cfg = (globalThis as any).__uniConfig
+    const list = cfg && cfg.tabBar && cfg.tabBar.list
+    if (!Array.isArray(list) || !list.length) return
+    const nodes: any = document.querySelectorAll('.uni-tabbar__label')
+    if (!nodes || !nodes.length) return
+    list.forEach((it: any, i: number) => {
+      const el: any = nodes[i]
+      if (el && it && it.text && el.textContent !== it.text) el.textContent = it.text
+    })
+  } catch { /* 忽略 */ }
 }
 
 export function applyChrome(route?: string) {

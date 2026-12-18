@@ -786,7 +786,7 @@
     </view>
 
     <!-- 浮层提示（全局 .toast 样式，调用逻辑本页独立） -->
-    <view class="toast" :class="{ on: !!toastText }"><text>{{ toastText }}</text></view>
+    <view class="toast" :class="{ on: !!toastText }" role="status" aria-live="polite"><text>{{ toastText }}</text></view>
 
     <!-- 自绘确认/输入框：替代 uni.showModal 的系统白底弹窗 -->
     <AppDialog ref="dlg" />
@@ -809,6 +809,7 @@ import { useToast } from '../../composables/useToast'
 import { useSheetDrag } from '../../composables/useSheetDrag'
 import { applyChrome, say } from '../../locale'
 import { hasNativeVoice } from '../../services/native-voice'
+import { hasNativeReminder, reminderPermission } from '../../services/native-reminder'
 import {
   OEM_STEPS, hasPowerBridge, oemBrand, batteryState,
   openOemAutoStart, openBatteryOptimizations,
@@ -1636,7 +1637,13 @@ const notifyEnabled = ref(readEchoNotify())
 function toggleNotify() {
   notifyEnabled.value = !notifyEnabled.value
   writeStore(ECHO_NOTIFY_KEY, String(notifyEnabled.value))
-  showToast(notifyEnabled.value ? say('toast.t087') : say('toast.t086'))
+  if (!notifyEnabled.value) { showToast(say('toast.t086')); return }
+  // 打开时先看系统通知权限：被系统关着却只说「已开」是假状态（UX 评审 W2）
+  if (hasNativeReminder() && reminderPermission() === 'denied') {
+    showToast(say('settings.notifyDenied'))
+    return
+  }
+  showToast(say('toast.t087'))
 }
 
 /** 换一只猫：只换人格 id，记忆/照片/提醒都不动。原来藏在"连点猫头 5 次"里，会误触 */
@@ -1950,6 +1957,8 @@ function onLangConfirm(v: string) {
   if (!hit || hit.id === localeNow.value) return
   setLocale(hit.id)
   localeNow.value = hit.id
+  // tabBar / 标题是静态配置，切语言后立刻同步（否则要重载才变，UX 评审实测 WARN）
+  applyChrome()
   // 切换语言后胶囊文字宽窄全变：重算分页条还能不能横滑 / 该不该出箭头
   refreshNavMoreSoon()
   // 给一句确认：语言这种东西切完没有明显反馈，用户会怀疑没生效
@@ -2308,7 +2317,7 @@ onShow(() => {
   display: block;
   margin-top: 6rpx;
   font-size: var(--fs-micro);
-  color: var(--ink-faint);
+  color: var(--faint);
   line-height: 1.5;
 }
 .adv-arrow {
@@ -2323,7 +2332,9 @@ onShow(() => {
 }
 .adv-close {
   font-size: var(--fs-micro);
-  color: var(--ink-faint);
+  color: var(--faint);
+  min-height: 44px; min-width: 44px;
+  display: inline-flex; align-items: center; justify-content: center;
   padding: 4rpx 8rpx;
 }
 
@@ -2357,7 +2368,7 @@ onShow(() => {
   display: block;
   margin-top: 4rpx;
   font-size: var(--fs-micro);
-  color: var(--ink-faint);
+  color: var(--faint);
 }
 
 /* 攻略弹层：正文内部滚动，按钮固定在底部，小屏也不会把「知道了」挤出屏幕 */
@@ -2401,7 +2412,7 @@ onShow(() => {
   margin-top: 28rpx;
   font: 600 var(--fs-micro)/1 var(--mono);
   letter-spacing: 2rpx;
-  color: var(--ink-faint);
+  color: var(--faint);
 }
 .provider-list { display: flex; flex-direction: column; gap: 12rpx; margin-top: 14rpx; }
 .provider-row {
@@ -2430,7 +2441,7 @@ onShow(() => {
   display: block;
   margin-top: 2rpx;
   font: 500 var(--fs-micro)/1.4 var(--mono);
-  color: var(--ink-faint);
+  color: var(--faint);
 }
 .provider-site {
   flex: 0 0 auto;
@@ -2445,7 +2456,7 @@ onShow(() => {
   margin-top: 20rpx;
   font-size: var(--fs-micro);
   line-height: 1.6;
-  color: var(--ink-faint);
+  color: var(--faint);
 }
 .guide-tip {
   display: block;
@@ -2894,7 +2905,9 @@ onShow(() => {
 }
 .fb-copy {
   flex: none;
-  padding: 10rpx 18rpx;
+  min-height: 44px;
+  display: inline-flex; align-items: center; justify-content: center;
+  padding: 0 22rpx;
   border-radius: var(--r-pill);
   background: rgba(169, 80, 47, .12);
   font: 600 var(--fs-micro)/1 var(--serif);

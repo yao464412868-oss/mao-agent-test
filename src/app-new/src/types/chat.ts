@@ -26,4 +26,5 @@ export type Msg = {
   entryId?: string         // 百科待办到点：点气泡可回词条核对
   fromCard?: boolean       // 医嘱卡片引用：气泡标注来源
   pending?: boolean        // 应声阶段：先出一句短的，模型回来替换掉
+  degraded?: boolean       // 模型失败后由规则台词兜底的降级气泡（要可见标识）
 }

@@ -67,6 +67,13 @@
       <view class="eh-go" @tap="focusInput">
         <text>{{$t('chat.t04')}}</text>
       </view>
+      <!-- 空态给 4 条可点的领域示例：首句门槛高，光一个"先说一句"用户不知道能说什么 -->
+      <view class="eh-egs">
+        <text class="eh-egs-t">{{ $t('chat.egTitle') }}</text>
+        <view class="eh-egs-row">
+          <view v-for="(eg, i) in emptyExamples" :key="i" class="eh-eg" @tap="useEmptyExample(eg)" role="button"><text>{{ eg }}</text></view>
+        </view>
+      </view>
       <!-- 重装过的机器：系统不让 App 静默读回卸载前的数据，这里给一个一次点击的入口，
            省得用户翻到设置页最底下才知道能找回。
            注意它必须放在 .empty-hint 外面 —— 那个容器是 pointer-events:none 的纯文字层，
@@ -127,6 +134,8 @@
               </view>
               <view class="byline">
                 <text class="byline-l">{{ m.speakerName || petName }} · {{ m.time }}</text>
+                <!-- 降级可见：只有「模型失败被规则台词兜底」的气泡才标，普通预设/安全话术不标 -->
+                <text v-if="m.degraded && !m.pending" class="byline-tag">{{ $t('chat.localTag') }}</text>
               </view>
               <!-- 医嘱引用：每次引用都带来源，不让模型自由发挥 -->
               <view v-if="m.fromCard" class="card-src"><text>{{$t('chat.t06')}}</text></view>
@@ -172,20 +181,26 @@
         </block>
 
         <!-- 它在想：随聊天流底部出现，回复气泡一出即消失 -->
-        <view v-if="thinking" class="think glass" :class="{ wake: firstWake }" role="status" aria-live="polite">
+        <view v-if="thinking" class="think glass" :class="{ wake: firstWake }">
           <view class="dots" aria-hidden="true">
             <view v-for="n in 3" :key="n" class="dot" :class="'d' + n"></view>
           </view>
-          <view class="think-txt">
+          <view class="think-txt" role="status" aria-live="polite">
             <text>{{ firstWake ? $t('chatIn.t02') : $t('chatIn.t03') }}</text>
             <text v-if="firstWake" class="think-sub">{{ $t('chatIn.t104', [waitSeconds]) }}</text>
           </view>
           <view v-if="firstWake" class="wake-bar"><view class="wake-fill"></view></view>
+          <!-- 生成中可停止：不等 15/20 秒超时（UX 评审阻断项） -->
+          <view class="think-stop" @tap.stop="stopGenerate" role="button" :aria-label="$t('chat.stop')"><text>{{ $t('chat.stop') }}</text></view>
         </view>
 
         <!-- 群聊接话结束：明确告诉用户这一轮说完了，别干等下一只 -->
         <view v-if="roundDone && !thinking" class="round-done" role="status" aria-live="polite">
           <text>{{$t('chat.t12')}}</text>
+        </view>
+        <!-- 用户点了停止：留一行痕，不是一直在「想」 -->
+        <view v-if="stoppedNote && !thinking" class="round-done" role="status" aria-live="polite">
+          <text>{{ $t('chat.stopped') }}</text>
         </view>
 
         <!-- 召唤反馈：贴在回复气泡下方的一行，8 秒后消失 -->
@@ -221,6 +236,7 @@
             class="field"
             :placeholder="groupCats.length > 1 ? $t('chat.phGroup') : $t('chat.phSingle')"
             confirm-type="send"
+            :maxlength="200"
             cursor-spacing="24"
             :focus="inputFocus"
             @focus="onFieldFocus"
@@ -296,6 +312,9 @@
         @tap.stop
       >
         <view class="bm-item" @tap="copyQuote"><text>{{$t('chat.t20')}}</text></view>
+        <!-- 回复质量反馈（只对本机可见，落本地）：补上 AI 对话的赞/踩入口 -->
+        <view class="bm-item" @tap="rateBubble(true)"><text>👍 {{ $t('chat.fbGood') }}</text></view>
+        <view class="bm-item" @tap="rateBubble(false)"><text>👎 {{ $t('chat.fbBad') }}</text></view>
       </view>
     </view>
 
@@ -407,7 +426,7 @@ import ConsentGate from '../../components/consent-gate/consent-gate.vue'
 import AppDialog from '../../components/app-dialog/app-dialog.vue'
 // 只读判定：查今天有没有该喂没喂的药。写入口（打卡）仍在医嘱卡片里，聊天页不碰处方数据
 import { dueDose } from '../../services/prescription'
-import { generate, loadEngine } from '../../services/ai-engine'
+import { generate, loadEngine, cancelGenerate } from '../../services/ai-engine'
 import { buildCloudSystemPrompt, detectOwnerMood, personaBrief } from '../../domain/persona-brief'
 import { generateOnDevice } from '../../services/device-llm'
 
@@ -1048,6 +1067,16 @@ function pickSpeaker(text: string): CatSpeaker {
   return cats[idx]
 }
 const thinking = ref(false)
+/* 生成中可停止：代数号每次 triggerReply 开始 +1、点停止/切页也 +1。
+   在途 await 回来发现号变了就丢弃（不 push、不弹错、不置 aiDown）。 */
+let genSeq = 0
+let wakeTimerRef: any = null
+const stoppedNote = ref(false)
+let stoppedNoteTimer: any = null
+/** 把残留的 pending 归零：应声气泡永远等不到替换时（模型失败兜底为空 / 被停止）不能一直 pending */
+function settlePending() {
+  for (const m of messages.value) { if ((m as any).pending) (m as any).pending = false }
+}
 // 首次唤醒：原生层还没 ready 时，第一句要等模型冷启动 + 全量 prefill，明显更慢。
 // 给用户一个明确预期，而不是一句轻飘飘的"斟酌措辞"。
 const firstWake = ref(false)
@@ -1361,6 +1390,43 @@ function doSwitchPet(id: string) {
 
 /* ---- 空状态唯一动作：把光标送进输入框 ---- */
 const inputFocus = ref(false)
+/** 生成中「停止」：中止在途请求 + 清正在想 + 丢弃过期结果 */
+function stopGenerate() {
+  genSeq++
+  try { cancelGenerate() } catch { /* 忽略 */ }
+  if (wakeTimerRef) { clearInterval(wakeTimerRef); wakeTimerRef = null }
+  thinking.value = false
+  firstWake.value = false
+  waitSeconds.value = 0
+  settlePending()
+  stoppedNote.value = true
+  if (stoppedNoteTimer) clearTimeout(stoppedNoteTimer)
+  stoppedNoteTimer = setTimeout(() => { stoppedNote.value = false; stoppedNoteTimer = null }, 2600)
+}
+
+/** 气泡长按菜单里的回复质量反馈（本机落盘，不影响台词选择） */
+function rateBubble(good: boolean) {
+  const m = menuBubble.value
+  closeMenu()
+  if (!m) return
+  try {
+    const raw = localStorage.getItem('cat_msg_feedback_v1')
+    const map: Record<string, string> = raw ? JSON.parse(raw) : {}
+    map[String(m.id)] = good ? 'good' : 'bad'
+    localStorage.setItem('cat_msg_feedback_v1', JSON.stringify(map))
+  } catch { /* 忽略 */ }
+  showToast(say(good ? 'chat.fbThanksGood' : 'chat.fbThanksBad'))
+}
+
+/** 空态的可点示例（4 条覆盖 待办 / 健康观察 / 记忆问句 / 记账） */
+const emptyExamples = computed(() => [
+  t('chat.eg1'), t('chat.eg2'), t('chat.eg3'), t('chat.eg4')
+])
+function useEmptyExample(text: string) {
+  inputText.value = text
+  nextTick(() => focusInput())
+}
+
 function focusInput() {
   inputFocus.value = true
   // uni 的 :focus 在 H5 上只在首次挂载时认一次，运行中改它不会真的聚焦；
@@ -1606,17 +1672,25 @@ function readComposerValue(): string {
 }
 
 let lastSendAt = 0
+let lastSendRaw = ''
 
 function sendText() {
   // 发送按钮同时绑了 touchstart / touchend / tap（防第一次点击只收起键盘不触发，
   // 见模板注释），一次点按会进来 2~3 次。第一次已经读走文本并 respond；
   // 且输入法组合态下给 input.value 赋空会被浏览器立刻写回组合文本（实测），
-  // 后两次读 DOM 仍能读到同一句 → 会连发两条。350ms 内的重复触发直接忽略。
-  if (Date.now() - lastSendAt < 350) return
+  // 后两次读 DOM 仍能读到同一句 → 会连发两条。
+  // 只忽略「350ms 内且内容相同」的重复；350ms 内真发的第二句（新文字）照发，不再静默吞消息。
   const raw = readComposerValue()
   const t = raw.trim()
   if (!t) return
+  if (Date.now() - lastSendAt < 350 && t === lastSendRaw) return
+  // 这里只收文字：图片/视频 URL 当文字发出去模型也看不懂，先提示去对的地方
+  if (/^https?:\/\/\S+$/i.test(t) && /\.(png|jpe?g|gif|webp|bmp|mp4|mov)(\?|$)/i.test(t)) {
+    showToast(say('chat.imageUrlTip'))
+    return
+  }
   lastSendAt = Date.now()
+  lastSendRaw = t
   inputText.value = ''
   // uni input 的 100ms throttle 可能在发送后把「上一键的全文」尾随 emit 回来，
   // 把刚清空的输入框又填回原文（还会让发送键重新出现）。160ms 内若 v-model
@@ -1890,6 +1964,8 @@ function detectTodo(userText: string) {
     awaitingTimeFor = null
     todoAskTime = false
     rxGuideLine = rxGuideText()
+    // 原句存一下：医嘱页 onLoad 时预填到原文框，用户不用重新敲一遍
+    try { uni.setStorageSync('cat_rx_prefill_v1', q) } catch { /* 忽略 */ }
     return
   }
 
@@ -2417,17 +2493,20 @@ async function generateShortLine(userText: string, speaker: CatSpeaker): Promise
 }
 
 /** 模型回来后把应声那条替换成真话（不新增气泡，避免一条消息冒出两句） */
-function updateCatLine(id: number, text: string, engine: 'ai' | 'local') {
+function updateCatLine(id: number, text: string, engine: 'ai' | 'local', degraded = false) {
   const m = messages.value.find(x => x.id === id)
   if (!m || !text) return
   m.text = '「' + text + '」'
   m.speech = speechOnly(text)
   m.engine = engine
   m.pending = false
+  m.degraded = degraded
 }
 
 async function triggerReply(userText = '') {
   const t0 = Date.now()
+  const mySeq = ++genSeq
+  settlePending()
   // 本轮是不是医嘱指令（detectTodo 刚判的）：同步取走，读完即清，避免串到下一轮
   const rxGuide = rxGuideLine
   rxGuideLine = ''
@@ -2439,6 +2518,7 @@ async function triggerReply(userText = '') {
   const wakeTimer = firstWake.value
     ? setInterval(() => { waitSeconds.value = Math.floor((Date.now() - t0) / 1000) }, 1000)
     : null
+  wakeTimerRef = wakeTimer
   thinking.value = true
   mood.value = nextMood(userText)
   scrollToBottom()
@@ -2447,6 +2527,7 @@ async function triggerReply(userText = '') {
   let engine: 'ai' | 'local' = 'local'
   let fromCard = false
   let hardBlocked = false
+  let degraded = false
   // 群聊：先挑一只猫回应（被 @ 优先，否则轮值）
   let speaker = pickSpeaker(userText)
   // 印象：按事件记一笔。刻意只记明确信号 —— 每句都记会让印象失去分量
@@ -2666,19 +2747,37 @@ async function triggerReply(userText = '') {
     if (canTryAI) {
       // 优先真 AI：await 期间「它在想」保持显示，覆盖模型生成耗时
       line = await generateLineWithAI(userText, speaker)
+      if (mySeq !== genSeq) return
       engine = 'ai'
       aiDown = false
     }
   } catch (e) {
+    // 用户自己按了停止/切页：不是掉线，别置 aiDown 冷却
+    if (mySeq !== genSeq) return
     // 服务未启动 / 网络错 / 超时：静默降级，绝不崩、绝不空屏
     // 安全拦截的话术不能被网络错误清掉
     aiDown = true
     aiRetryAt = Date.now() + 30000
     if (!hardBlocked) {
       line = ''
-      showToast(say('toast.t059'))
+      // 错误分型：本地没启动 / 超时 / 限流 / 网络，不同原因说不同的话
+      degraded = true
+      const em = String((e as any)?.message || e || '')
+      let failKey = 'toast.t059'
+      if (/429|rate limit|too many/i.test(em)) failKey = 'chat.errRate'
+      else if (/abort|timeout/i.test(em)) failKey = 'chat.errTimeout'
+      else if (/cloud HTTP|Failed to fetch|network|Load failed/i.test(em)) failKey = 'chat.errNet'
+      showToast(say(failKey))
     }
   } finally {
+    if (mySeq !== genSeq) {
+      if (wakeTimer) clearInterval(wakeTimer)
+      if (wakeTimerRef === wakeTimer) wakeTimerRef = null
+      thinking.value = false
+      firstWake.value = false
+      waitSeconds.value = 0
+      return
+    }
     // 至少保留一点「它在想」节奏，且一定覆盖 AI 等待时间。
     // 混合模式下已经有应声上屏，不需要再压节奏，否则白等。
     //
@@ -2687,7 +2786,16 @@ async function triggerReply(userText = '') {
     const elapsed = Date.now() - t0
     const rhythm = replyRhythm(line)
     if (!pendingModel && elapsed < rhythm) await new Promise<void>(r => setTimeout(r, rhythm - elapsed))
+    if (mySeq !== genSeq) {
+      if (wakeTimer) clearInterval(wakeTimer)
+      if (wakeTimerRef === wakeTimer) wakeTimerRef = null
+      thinking.value = false
+      firstWake.value = false
+      waitSeconds.value = 0
+      return
+    }
     if (wakeTimer) clearInterval(wakeTimer)
+    if (wakeTimerRef === wakeTimer) wakeTimerRef = null
     thinking.value = false
     firstWake.value = false
 
@@ -2721,7 +2829,17 @@ async function triggerReply(userText = '') {
     const id = ++seq
     // {n} 是"我是谁"那类台词的名字占位，填说话这只猫的名字。
     // 只在这一条链路里填是不够的（气泡还有别的上屏口），但 respond 是主路径。
-    const shown = String(line || '').replace(/\{n\}/g, speaker.name || petName.value || '')
+    let shown = String(line || '').replace(/\{n\}/g, speaker.name || petName.value || '')
+    // AI 生成的回复和上一条猫气泡一字不差 → 换一句库台词，不让复读机出现
+    if (engine === 'ai') {
+      const norm = (x?: string) => String(x || '').replace(/^「|」$/g, '').trim()
+      const lastCat = [...messages.value].reverse().find(x => x.type === 'cat')
+      if (lastCat && norm(lastCat.text) === norm(shown)) {
+        line = pickupLine(userText, speaker)
+        shown = String(line || '').replace(/\{n\}/g, speaker.name || petName.value || '')
+        engine = 'local'
+      }
+    }
     messages.value.push({
       id,
       type: 'cat',
@@ -2737,7 +2855,8 @@ async function triggerReply(userText = '') {
       speakerId: speaker.id,
       speakerName: speaker.name,
       speakerTone: speaker.tone,
-      pending: pendingModel
+      pending: pendingModel,
+      degraded
     })
     // 混合模式：应声已经上屏，模型在后台算真话，回来替换这一条。
     // 失败就保留应声——用户永远看到的是"猫接了话"，不会看到报错或空白。
@@ -2754,20 +2873,24 @@ async function triggerReply(userText = '') {
           const ai = cloudReady
             ? await generateLineWithAI(q, speaker, undefined, undefined, 'cloud')
             : await generateShortLine(q, speaker)
+          if (mySeq !== genSeq) return
           if (ai) {
             updateCatLine(patchId, ai, 'ai')
             aiDown = false
           } else {
-            // 模型回了空 —— 用回声把它换成有接住感的话
+            // 模型回了空 —— 用回声把它换成有接住感的话（降级要标出来）
             const echo = echoLine(q, speaker.persona)
-            if (echo) updateCatLine(patchId, echo, 'local')
+            if (echo) updateCatLine(patchId, echo, 'local', true)
+            else settlePending()
           }
         } catch {
+          if (mySeq !== genSeq) return
           aiDown = true
           aiRetryAt = Date.now() + 30000
           // 失败也争取一下回声：应声「嗯。」→「绿萝？本喵不懂植物。」
           const echo = echoLine(q, speaker.persona)
-          if (echo) updateCatLine(patchId, echo, 'local')
+          if (echo) updateCatLine(patchId, echo, 'local', true)
+          else settlePending()
         }
       })()
     }
@@ -2790,7 +2913,7 @@ async function triggerReply(userText = '') {
       const topic = TopicWordsOf().find((w: string) => userText.includes(w)) || ''
       const rounds = planFollowUps(sceneInfo, groupCats.value.length, !!topic)
       if (rounds > 0) {
-        const startFollow = () => { void runFollowUp(sceneInfo, [speaker], speaker, line, rounds, topic, userText) }
+        const startFollow = () => { if (mySeq !== genSeq) return; void runFollowUp(sceneInfo, [speaker], speaker, line, rounds, topic, userText) }
         // 混合模式：第一只还在等模型出真话，这时候接话会接在"嗯"上，驴唇不对马嘴。
         // 等它的真话落地再接（模型一般 1-3 秒），群聊顺序才自然。
         if (pendingModel) setTimeout(startFollow, 1800)
@@ -2885,6 +3008,7 @@ async function runFollowUp(
 
   let line = ''
   let engine: 'ai' | 'local' = 'ai'
+  let degraded = false
   // 模型确认掉线就直接用本场景的台词池，不把群聊卡在一次注定失败的等待上
   // 收窄后的别名：闭包里 TS 会丢掉 `if (!next)` 的窄化，用它避免类型告警
   const nextCat: CatSpeaker = next
@@ -2922,6 +3046,7 @@ async function runFollowUp(
       console.warn('[follow] 云端接话失败，退回台词库', e)
       line = localLine()
       engine = 'local'
+      degraded = true
     }
   } else if (preferDeepChat()) {
     try {
@@ -2932,6 +3057,7 @@ async function runFollowUp(
       aiRetryAt = Date.now() + 30000
       line = localLine()
       engine = 'local'
+      degraded = true
     }
   } else {
     line = localLine()
@@ -2945,6 +3071,7 @@ async function runFollowUp(
     // 接话的猫继承当前情绪，不再随机跳；群聊里情绪也该是连续的
     emo: mood.value.label,
     engine,
+    degraded,
     // 接话也记一句记忆锚点：群聊里那只话少的猫偶尔提一句旧事，群才有连续感
     memoryHint: Math.random() < 0.3 ? pickMemoryHint(prevLine, next.id) : undefined,
     speakerId: next.id, speakerName: next.name, speakerTone: next.tone
@@ -3020,6 +3147,12 @@ onLoad(() => {
 })
 onHide(() => {
   stopSpeak()
+  // 切走页面：在途生成作废（回来不该突然冒出一条旧回复）
+  genSeq++
+  try { cancelGenerate() } catch { /* 忽略 */ }
+  if (wakeTimerRef) { clearInterval(wakeTimerRef); wakeTimerRef = null }
+  thinking.value = false
+  firstWake.value = false
   // #ifdef H5
   // 离开页面时键盘已经收起：把键盘跟随态复位，别让 tabBar 留在隐藏状态
   kbPx.value = 0
@@ -3401,6 +3534,10 @@ async function warmupBundledModel() {
 watch(() => messages.value.length, () => { nextTick(scrollToBottom) })
 onUnmounted(() => {
   if (proactiveTimer) { clearInterval(proactiveTimer); proactiveTimer = null }
+  if (stoppedNoteTimer) { clearTimeout(stoppedNoteTimer); stoppedNoteTimer = null }
+  genSeq++
+  try { cancelGenerate() } catch { /* 忽略 */ }
+  if (wakeTimerRef) { clearInterval(wakeTimerRef); wakeTimerRef = null }
   stopSpeak()
   hideToast()
   clearTimeout(phaseTimer)
@@ -3642,7 +3779,11 @@ onUnmounted(() => {
 }
 .bk-nag-txt { font: 400 max(23rpx, 11px)/1.3 var(--sans); color: rgba(33, 30, 26, .78); }
 .bk-nag-go { font: 600 max(23rpx, 11px)/1.3 var(--serif); color: var(--rust-deep); }
-.bk-nag-x { margin-left: auto; padding: 4rpx 6rpx; font: 400 max(22rpx, 10px)/1 var(--sans); color: var(--faint); }
+.bk-nag-x {
+  margin-left: auto; min-width: 44px; min-height: 44px;
+  display: inline-flex; align-items: center; justify-content: center;
+  padding: 4rpx 6rpx; font: 400 max(22rpx, 10px)/1 var(--sans); color: var(--faint);
+}
 .bk-nag:active { opacity: .78; }
 
 /* ============ 首次启动提示：贴在舞台下方 ============
@@ -3694,6 +3835,17 @@ onUnmounted(() => {
   box-shadow: 0 14rpx 32rpx rgba(138, 64, 34, .26);
 }
 .eh-go:active { transform: scale(.96); opacity: .86; }
+/* 空态示例：4 条可点短句，点一下填进输入框 */
+.eh-egs { flex: none; display: flex; flex-direction: column; align-items: center; gap: 12rpx; max-width: 92%; }
+.eh-egs-t { font: 600 max(22rpx, 11px)/1.3 var(--sans); color: var(--muted); }
+.eh-egs-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 12rpx; }
+.eh-eg {
+  min-height: 44px; display: inline-flex; align-items: center; padding: 0 24rpx;
+  border-radius: 999rpx; background: rgba(255, 255, 255, .72);
+  border: 2rpx solid var(--line);
+  font: 500 max(24rpx, 11px)/1.3 var(--sans); color: var(--rust-deep);
+}
+.eh-eg:active { opacity: .7; }
 .eh-restore {
   flex: none;
   max-width: 100%;
@@ -3929,6 +4081,7 @@ onUnmounted(() => {
   letter-spacing: 1.6rpx;
   color: var(--tone, var(--muted));
 }
+.byline-tag { flex: none; font: 600 max(20rpx, 10px)/1 var(--mono); letter-spacing: 1rpx; color: var(--faint); }
 .emotion { display: flex; align-items: center; gap: 10rpx; font: 600 var(--fs-micro)/1 var(--sans); color: var(--rust); }
 .emotion-dot { width: 10rpx; height: 10rpx; border-radius: 50%; background: var(--rust); }
 
@@ -3939,7 +4092,9 @@ onUnmounted(() => {
 .memo-src text { font: 500 max(23rpx, 11px)/1.3 var(--sans); color: var(--rust-deep); border-bottom: 2rpx dashed rgba(140,44,26,.4); }
 .rem-actions { display: flex; flex-wrap: wrap; gap: 12rpx; margin-top: 18rpx; }
 .rem-pill {
-  padding: 10rpx 18rpx;
+  min-height: 44px;
+  display: inline-flex; align-items: center;
+  padding: 0 22rpx;
   border-radius: var(--r-pill);
   font: 600 var(--fs-micro)/1 var(--serif);
   letter-spacing: 1rpx;
@@ -3972,8 +4127,9 @@ onUnmounted(() => {
 /* 对话里的「记一笔」建议胶囊。右对齐跟随"我"的气泡，不遮挡台词 */
 .exp-hint {
   align-self: flex-end;
+  min-height: 44px; display: inline-flex; align-items: center;
   margin-top: 8rpx;
-  padding: 10rpx 20rpx;
+  padding: 0 24rpx;
   border-radius: var(--r-pill);
   background: rgba(169, 80, 47, .10);
   border: 2rpx solid rgba(169, 80, 47, .30);
@@ -4014,6 +4170,17 @@ onUnmounted(() => {
 .d2 { animation-delay: .15s; }
 .d3 { animation-delay: .3s; }
 .think-txt { display: flex; flex-direction: column; gap: 6rpx; }
+.think-stop {
+  flex: none; margin-left: 8rpx;
+  min-height: 44px; min-width: 88rpx; padding: 0 24rpx;
+  display: inline-flex; align-items: center; justify-content: center;
+  border-radius: var(--r-pill);
+  border: 2rpx solid rgba(169, 80, 47, .28);
+  background: rgba(255, 255, 255, .62);
+  font: 600 max(23rpx, 11px)/1 var(--sans); letter-spacing: 1rpx; color: var(--rust-deep);
+}
+.think-stop:active { opacity: .7; }
+.think.wake .think-stop { align-self: flex-end; }
 .think-sub { font: 400 max(20rpx, 10px)/1.3 var(--sans, var(--serif)); opacity: .72; }
 /* 首次唤醒：比常规等待更醒目，带一条往复扫描的进度条，避免"像卡死" */
 .think.wake {
@@ -4266,8 +4433,8 @@ onUnmounted(() => {
 /* 两个按钮热区 ≥88×44rpx（取 96×48 留余量） */
 .meofb-yes, .meofb-no {
   min-width: 96rpx;
-  height: 48rpx;
-  padding: 0 18rpx;
+  min-height: 44px;
+  padding: 0 20rpx;
   border-radius: var(--r-pill);
   display: flex;
   align-items: center;
@@ -4309,7 +4476,7 @@ onUnmounted(() => {
 .menu-mask { position: fixed; inset: 0; z-index: 1000; }
 .bubble-menu {
   position: absolute;
-  width: 232rpx;
+  width: 300rpx;
   padding: 12rpx;
   border-radius: var(--r-card-in);
   animation: slide .18s ease both;
