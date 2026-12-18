@@ -1655,16 +1655,23 @@ function doneReminder(r: Reminder) {
       const rx = loadPrescriptions().find(p => p.id === r.rxId)
       if (rx) {
         const at = Date.now()
-        const nextRx = markGiven(rx.id, at)
-        if (nextRx) {
-          marked = true
-          if (curRx.value && curRx.value.id === nextRx.id) {
-            curRx.value = { ...nextRx, givenLog: (nextRx.givenLog || []).slice() }
+        /* 这一顿已经记过（例如刚点过卡片「记一次」）：提示「这顿已经记过了」，只把提醒推进到下一顿，
+           不再覆盖那条记录 —— 原来 ✓ 走的是 markGiven 直写，绕过了 commitGiven 的重复拦截，
+           随后点「撤销」会把当天唯一那条记录也删掉（第 20 轮 iOS major）。 */
+        if (givenSlotTaken(rx, at)) {
+          showToast(say('gallery.slotAlready'))
+        } else {
+          const nextRx = markGiven(rx.id, at)
+          if (nextRx) {
+            marked = true
+            if (curRx.value && curRx.value.id === nextRx.id) {
+              curRx.value = { ...nextRx, givenLog: (nextRx.givenLog || []).slice() }
+            }
+            refreshRx()
+            givenUndo.value = { rxId: nextRx.id, at }
+            if (givenUndoTimer) clearTimeout(givenUndoTimer)
+            givenUndoTimer = setTimeout(() => { givenUndo.value = null }, 8000)
           }
-          refreshRx()
-          givenUndo.value = { rxId: nextRx.id, at }
-          if (givenUndoTimer) clearTimeout(givenUndoTimer)
-          givenUndoTimer = setTimeout(() => { givenUndo.value = null }, 8000)
         }
       }
     }

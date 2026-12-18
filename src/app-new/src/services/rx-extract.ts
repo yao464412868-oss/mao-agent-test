@@ -334,7 +334,15 @@ function splitIntents(line: string): string[] {
  * 让它独立成为一条 watch，才能进护理观察任务。
  */
 function peelWatchClause(line: string): string[] {
-  const parts = line.split(/[，,]/).map(s => s.trim()).filter(Boolean)
+  /* 无逗号也能拆：「连吃7天 停药后观察7天」原来整句粘在用药里，观察期被吞（第 20 轮 iOS major）。
+     在「(停药后|停藥後)?观察/留意…N 天」前切一刀，把它变成独立子句。 */
+  const pre: string[] = []
+  for (const seg of line.split(/[，,]/).map(s => s.trim()).filter(Boolean)) {
+    const chunks = seg.split(/(?=\s*(?:停药后|停藥後|停药|停藥|之后|之後|以后|以後)?\s*(?:观察|觀察|留意|监测|監測)(?:期)?\s*[0-9一二两兩三四五六七八九十]+\s*天)/)
+      .map(s => s.trim()).filter(Boolean)
+    pre.push(...chunks)
+  }
+  const parts = pre
   if (parts.length < 2) return [line]
   const watch: string[] = []
   const rest: string[] = []
@@ -375,6 +383,8 @@ function stripKindWord(line: string, kind: RxKind): string {
             : null
   if (!re) return line
   const stripped = line.replace(re, '').trim()
+  /* 「观察7天」剥完只剩「7天」：太光秃，保留原句「观察7天」让人看得懂 */
+  if (kind === 'watch' && /^[0-9一二两兩三四五六七八九十]+\s*天$/.test(stripped)) return line
   return stripped ? stripped : line
 }
 
@@ -440,10 +450,6 @@ export function extractPrescriptionText(text: string, now = new Date()): RxExtra
     const blockedReason = [dose, freq, days].map(f => (f as any).blockedReason).filter(Boolean).join('；') || undefined
     const watchItems = kind === 'watch' ? pickWatchItems(line) : undefined
 
-    /* 纯「观察期 3 天」是时长说明不是独立条目：拆出来只会变成「观察 · 期」残词，
-       还会和同段带观察项的句子各生成一条「观察期结束」。整句跳过（第 19 轮 iOS major）。 */
-    if (kind === 'watch' && /^\s*(?:观察期|觀察期|观察|觀察)\s*[0-9一二两兩三四五六七八九十]+\s*天?\s*$/.test(line)) continue
-
     out.push({
       kind,
       // 正文剥掉开头与类型标签重复的词；逐字原文放 raw
@@ -468,7 +474,13 @@ export function extractPrescriptionText(text: string, now = new Date()): RxExtra
     })
    }
   }
-  return out
+  /* 纯「观察期 N 天」是时长说明不是独立条目：拆出来只会变成「观察 · 期」残词、并和同段带观察项的
+     句子各生成一条「观察期结束」（第 19 轮 iOS major）。但若整张单只有这一句，保留它。 */
+  /* 只滤掉字面「观察期 N 天」（必须带「期」）：它是时长抬头不是观察内容；
+     「观察 7 天」这种是真正的观察医嘱，必须保留（第 20 轮 iOS 复验：停药后观察7天被吞）。 */
+  const purePeriod = (it: RxExtracted) => it.kind === 'watch'
+    && /^\s*(?:观察期|觀察期)\s*[0-9一二两兩三四五六七八九十]+\s*天?\s*$/.test(String(it.raw || ''))
+  return out.length > 1 ? out.filter(it => !purePeriod(it)) : out
 }
 
 /** 抽取结果能不能直接进表单？——所有项 confirmed=false，永远需要用户核对 */
