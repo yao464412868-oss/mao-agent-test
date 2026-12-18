@@ -24,7 +24,7 @@ import java.io.OutputStream;
  * 是要发给医生或存起来的东西，必须真的落到相册。
  *
  * 走 MediaStore：
- *   - targetSdk 34，API 29+ 用 RELATIVE_PATH 写 Pictures/猫语手记，不需要运行时权限
+ *   - targetSdk 34，API 29+ 用 RELATIVE_PATH 写 Pictures/AI猫记，不需要运行时权限
  *   - 老系统（24–28）退到 EXTERNAL_CONTENT_URI 直插，manifest 里已声明
  *     WRITE_EXTERNAL_STORAGE
  *
@@ -99,7 +99,7 @@ public class SaveBridge {
      * 为什么要存成文件而不是只复制：健康记录导给医生时，一段 CSV 粘到微信
      * 里是一坨文字，医生没法直接打开；存成 .csv 才能在 Excel / WPS 里看。
      *
-     * 走 MediaStore.Files 写「文档/猫语手记」：
+     * 走 MediaStore.Files 写「文档/AI猫记」：
      *   - API 29+ 不需要任何存储权限（分区存储）
      *   - 同名文件先查再覆盖，不会每导一次就堆一份
      *   - 开头补 UTF-8 BOM：没有它，Windows Excel 打开中文是乱码
@@ -120,7 +120,7 @@ public class SaveBridge {
             byte[] bytes = ("\ufeff" + text).getBytes(java.nio.charset.StandardCharsets.UTF_8);
             String mime = title.toLowerCase(java.util.Locale.US).endsWith(".json")
                     ? "application/json" : "text/csv";
-            String rel = Environment.DIRECTORY_DOCUMENTS + "/" + Brand.dir();   // 繁體系統 → 貓語手記，與 PDF 目錄一致
+            String rel = Environment.DIRECTORY_DOCUMENTS + "/" + Brand.dir();   // 繁體系統 → AI貓記，與 PDF 目錄一致
 
             android.content.ContentResolver cr = act.getContentResolver();
             Uri existing = findFile(cr, title, rel);

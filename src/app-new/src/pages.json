@@ -112,7 +112,7 @@
 	],
 	"globalStyle": {
 		"navigationBarTextStyle": "black",
-		"navigationBarTitleText": "猫语手记",
+		"navigationBarTitleText": "AI猫记",
 		"navigationBarBackgroundColor": "#f3eee4",
 		"backgroundColor": "#f3eee4"
 	},

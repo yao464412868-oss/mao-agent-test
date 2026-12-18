@@ -35,7 +35,7 @@ import java.io.OutputStream;
  *   照片），不是可检索文本；真要复制内容，App 里还有"导出 CSV"。图片版 A4
  *   打印出来一样清晰（前端按 2 倍像素比出图）。
  *
- * 存到 Download/猫语手记：
+ * 存到 Download/AI猫记：
  *   医生拿到的是文件不是相册图，放下载目录最符合"我要打印/归档"的预期。
  *   API 29+ 走 MediaStore 免权限；24–28 直写公共下载目录（manifest 已声明权限）。
  */

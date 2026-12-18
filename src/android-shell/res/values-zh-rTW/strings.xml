@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 繁體（台灣）桌面應用名：與 App 內「AI貓記」一致 -->
+    <string name="app_name">AI貓記</string>
+</resources>

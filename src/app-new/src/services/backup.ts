@@ -7,7 +7,7 @@ import { t } from '../locale'
  *   1) 「导出备份 / 导入备份」：给用户一段文本，换手机、重装都能把猫带回来。
  *   2) 误卸载后的自动找回：卸载会连 /data/data 一起清空，所以真正管用的备份
  *      不能放在 App 私有目录——原生壳把快照写到手机公共文档目录
- *      （Documents/猫语手记/maoyan-backup.json），卸载不清理，重装首启自动读回。
+ *      （Documents/AI猫记/maoyan-backup.json），卸载不清理，重装首启自动读回。
  *
  * 快照的口径：所有 `cat_` 前缀的 localStorage 键（猫、聊天、记忆、提醒、打卡、
  * 亲密度、引擎配置……），导出成一段 JSON。引擎 Key 也在里面——它本来就是
@@ -171,7 +171,7 @@ export function restoreFromText(text: string): RestoreResult {
     : { ok: false, count: 0, msg: t('backup.b05') }
 }
 
-/** 恢复前快照：写进 文档/猫语手记/版本/恢复前-*.json，只保留最近 3 份 */
+/** 恢复前快照：写进 文档/AI猫记/版本/恢复前-*.json，只保留最近 3 份 */
 function snapshotBeforeRestore(): void {
   const b = bridge()
   if (!b || typeof b.saveVersioned !== 'function') return
@@ -309,7 +309,7 @@ let timer: any = null
 let suspended = false
 
 /**
- * 每周留一份历史版本（文档/猫语手记/版本/周备份-YYYYMMDD.json，保留 4 份）。
+ * 每周留一份历史版本（文档/AI猫记/版本/周备份-YYYYMMDD.json，保留 4 份）。
  *
  * 为什么要有：主备份是一份滚动覆盖的文件，它只保证"至少有一份最新的"，
  * 一旦某次写进去的已经是坏数据（清空记录、改坏猫名、导入错文件），

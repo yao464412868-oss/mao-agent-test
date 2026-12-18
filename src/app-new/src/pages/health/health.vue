@@ -3652,7 +3652,7 @@ function exportJson() {
  * 导出：优先存成文件，存不了才退回复制。
  *
  * 医生要的是能在 Excel / WPS 里打开的 .csv，不是一段粘在微信里的文字。
- * 所以有原生桥就走 saveText 写进「文档/猫语手记」；没有桥（H5 预览）再退剪贴板。
+ * 所以有原生桥就走 saveText 写进「文档/AI猫记」；没有桥（H5 预览）再退剪贴板。
  */
 function copyOrSave(text: string, name: string, toastKey: string) {
   const bridge = (globalThis as any).NativeSave

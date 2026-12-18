@@ -5,9 +5,9 @@ import java.util.Locale;
 /**
  * 用户可见的目录名 / 备份文件名（导出 PDF、相册、备份目录共用）。
  *
- * 繁体系统下用「貓語手記」，简体下用「猫语手记」：之前写死简体，
- * 繁体用户导出病历看到 Download/猫语手记，与 App 名「貓語手記」、隐私政策
- * 写的「檔案/貓語手記/」都不一致（复验 major）。
+ * 繁体系统下用「AI貓記」，简体下用「AI猫记」：之前写死简体，
+ * 繁体用户导出病历看到 Download/AI猫记，与 App 名「AI貓記」、隐私政策
+ * 写的「檔案/AI貓記/」都不一致（复验 major）。
  */
 final class Brand {
     private Brand() { }
@@ -25,8 +25,8 @@ final class Brand {
         }
     }
 
-    /** 目录名：繁體系統 → 貓語手記，其余 → 猫语手记 */
+    /** 目录名：繁體系統 → AI貓記，其余 → AI猫记 */
     static String dir() {
-        return isHant() ? "貓語手記" : "猫语手记";
+        return isHant() ? "AI貓記" : "AI猫记";
     }
 }
