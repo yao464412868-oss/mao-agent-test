@@ -14,7 +14,7 @@
  */
 import { onUnmounted, ref, type Ref } from 'vue'
 import { say } from '../locale'
-import { addMoment, captureSelfie, captureVideo, isPickCancel } from '../services/moments'
+import { addMoment, captureSelfie, captureVideoWithCamera, isPickCancel } from '../services/moments'
 import { rawSet } from '../services/store'
 import type { Msg } from '../types/chat'
 
@@ -87,7 +87,10 @@ export function useCamera(deps: CameraDeps) {
   async function takeVideo(): Promise<void> {
     deps.closePanel()
     try {
-      const cap = await captureVideo()
+      // 必须走 captureVideoWithCamera（壳里 NativeCam.openVideo → App 内录像页 VideoRecordActivity）。
+      // 原来调 captureVideo()：这套壳里 isH5() 恒真 → pickFileH5('video/*') → 弹系统「文档」选择器
+      // （用户截图反馈：点「录一段」跳到文档页面）。美好瞬间的拍视频早就换成 WithCamera 了，这里漏了。
+      const cap = await captureVideoWithCamera()
       if (!cap) return
       try {
         await addMoment(cap.path, { kind: 'video', duration: cap.duration, line: lastCatLine() })
