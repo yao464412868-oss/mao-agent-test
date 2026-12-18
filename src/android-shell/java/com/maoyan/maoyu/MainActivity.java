@@ -92,6 +92,8 @@ public class MainActivity extends Activity {
     private android.webkit.ValueCallback<android.net.Uri[]> fileCb;
     /** 拍照先插一条空的 MediaStore 记录拿输出 Uri，拍完再从回调里认领 */
     private android.net.Uri pendingCapture;
+    /** 系统相机录视频的输出目标：有些 ROM 录完不回 data Uri，只能靠它 */
+    private android.net.Uri pendingVideoCapture;
     /** 权限还没授完时，等结果回来要不要接着开麦 */
     private boolean asrWanted;
 
@@ -410,6 +412,32 @@ public class MainActivity extends Activity {
          * 录一段：WebView 里 <input type=file> 在部分国产 ROM 上直接没反应（华为实测），
          * 所以走系统相机 ACTION_VIDEO_CAPTURE，录完把文件复制进 cache 以同源 URL 回给页面。
          */
+        /** 权限状态：0=已允许，1=可弹系统授权框，2=被永久拒绝（只能去系统设置开） */
+        @android.webkit.JavascriptInterface
+        public int permState(String kind) {
+            if (Build.VERSION.SDK_INT < 23) return 0;
+            boolean mic = "video".equals(kind);
+            boolean camOk = checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED;
+            boolean micOk = !mic || checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
+            if (camOk && micOk) return 0;
+            boolean rationale = shouldShowRequestPermissionRationale(Manifest.permission.CAMERA)
+                    || (mic && shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO));
+            return rationale ? 1 : 2;
+        }
+
+        /** 跳到本应用的系统设置页，让用户手动允许相机 / 麦克风 */
+        @android.webkit.JavascriptInterface
+        public void openSettings() {
+            try {
+                Intent i = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        Uri.parse("package:" + getPackageName()));
+                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                startActivity(i);
+            } catch (Exception e) {
+                Log.w(TAG, "open settings fail", e);
+            }
+        }
+
         @android.webkit.JavascriptInterface
         public boolean openVideo() {
             runOnUiThread(new Runnable() {
@@ -449,6 +477,9 @@ public class MainActivity extends Activity {
             Intent i = new Intent(android.provider.MediaStore.ACTION_VIDEO_CAPTURE);
             i.putExtra(android.provider.MediaStore.EXTRA_VIDEO_QUALITY, 1);
             i.putExtra(android.provider.MediaStore.EXTRA_DURATION_LIMIT, 60);
+            /* 华为等 ROM 录完返回 RESULT_OK 但 data.getData() 为空 —— 预插一条视频记录当输出目标 */
+            pendingVideoCapture = newVideoTarget();
+            if (pendingVideoCapture != null) i.putExtra(android.provider.MediaStore.EXTRA_OUTPUT, pendingVideoCapture);
             startActivityForResult(i, REQ_VIDEO_CAPTURE);
         } catch (Exception e) {
             Log.w(TAG, "video start fail", e);
@@ -683,6 +714,21 @@ public class MainActivity extends Activity {
         fileCb = null;
     }
 
+    private android.net.Uri newVideoTarget() {
+        try {
+            android.content.ContentValues v = new android.content.ContentValues();
+            v.put(android.provider.MediaStore.Video.Media.DISPLAY_NAME,
+                    "vid_" + System.currentTimeMillis() + ".mp4");
+            v.put(android.provider.MediaStore.Video.Media.MIME_TYPE, "video/mp4");
+            v.put(android.provider.MediaStore.Video.Media.RELATIVE_PATH,
+                    android.os.Environment.DIRECTORY_MOVIES + "/" + Brand.dir());
+            return getContentResolver().insert(
+                    android.provider.MediaStore.Video.Media.EXTERNAL_CONTENT_URI, v);
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
     /** 选备份文件的系统选择器回来的结果，交给备份桥读文本、再回传给 H5 */
     @Override
     protected void onActivityResult(int req, int res, Intent data) {
@@ -693,10 +739,15 @@ public class MainActivity extends Activity {
         }
         if (req == REQ_VIDEO_CAPTURE) {
             Uri src = (res == RESULT_OK && data != null) ? data.getData() : null;
+            if (src == null && res == RESULT_OK) src = pendingVideoCapture;
             if (src == null) {
                 jsCallback("window.__onVideoCancel && window.__onVideoCancel()");
                 return;
             }
+            if (res != RESULT_OK && pendingVideoCapture != null) {
+                try { getContentResolver().delete(pendingVideoCapture, null, null); } catch (Throwable ignored) { }
+            }
+            pendingVideoCapture = null;
             String name = "vid_" + System.currentTimeMillis() + ".mp4";
             long dur = 0;
             try {

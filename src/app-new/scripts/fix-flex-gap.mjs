@@ -53,9 +53,14 @@ for (const f of fs.readdirSync(dir).filter(x => x.endsWith('.css'))) {
     if (row !== null) gRow = row;
     if (col !== null) gCol = col;
     const isColumn = /column/.test(dirv) || COLUMN_SELECTORS.some(re => re.test(rule.selector));
+    let wrap = '';
+    rule.walkDecls(d => { if (d.prop === 'flex-wrap' || d.prop === 'flex-flow') wrap = d.value; });
+    /* 横向不换行的行：row-gap 永远不生效，绝不能补 margin-bottom —— 否则 align-items:stretch 下
+       非最后一个子项会比其它项矮 8px（日程「记医嘱/记观察」两枚药丸不等高，用户实测）。 */
+    const needRow = /wrap/.test(wrap) || isColumn;
     const decls = [];
     if (!isColumn && !isZero(gCol)) decls.push(['margin-right', gCol]);
-    if (!isZero(gRow)) decls.push(['margin-bottom', gRow]);
+    if (needRow && !isZero(gRow)) decls.push(['margin-bottom', gRow]);
     // 无论值是否为零，都把 gap 去掉（避免残留声明误导后人）
     rule.walkDecls(d => {
       if (d.prop === 'gap' || d.prop === 'row-gap' || d.prop === 'column-gap') d.remove();

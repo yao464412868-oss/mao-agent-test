@@ -3042,15 +3042,42 @@ function errText(e: any): string {
   return '这个环境暂时调不起相机'
 }
 
+/** 权限状态：0=可用，1=可弹系统授权框，2=被永久拒绝，要去设置页 */
+function camPermState(kind: 'photo' | 'video'): number {
+  const nc: any = (globalThis as any).NativeCam
+  if (!nc || typeof nc.permState !== 'function') return 0
+  try { return Number(nc.permState(kind)) || 0 } catch { return 0 }
+}
+/** 被永久拒绝时先讲清楚为什么需要权限，再一键跳系统设置；不让用户对着一句「没录成」猜 */
+async function ensureCamPerm(kind: 'photo' | 'video'): Promise<boolean> {
+  if (camPermState(kind) !== 2) return true
+  const go = await dlg.value?.ask({
+    en: 'PERMISSION',
+    title: t('profile.camPermTitle'),
+    content: t('profile.camPermBody'),
+    confirmText: t('profile.camPermGo'),
+    cancelText: t('common.cancel')
+  })
+  if (go) {
+    try { (globalThis as any).NativeCam.openSettings() } catch { /* 浏览器预览没有这个桥 */ }
+  }
+  return false
+}
+
 async function shootPhoto() {
   if (shooting.value) return
   addMenu.value = false
+  if (!(await ensureCamPerm('photo'))) return
   shooting.value = true
   try {
     /* 美好瞬间也走原生相机：WebView 里 uni.chooseMedia 退化成 <input type=file>，
        华为 ROM 上点了直接没反应（用户实测）。 */
     const path = await capturePhotoWithCamera()
-    if (!path) { showToast('没拍成，检查一下相机权限'); return }
+    if (!path) {
+      if (camPermState('photo') !== 0) await ensureCamPerm('photo')
+      else showToast(t('profile.camFailPhoto'))
+      return
+    }
     await pushMoment(await addMoment(path), '📷 已收进美好瞬间')
   } catch (e) {
     showToast(errText(e))
@@ -3062,10 +3089,15 @@ async function shootPhoto() {
 async function shootVideo() {
   if (shooting.value) return
   addMenu.value = false
+  if (!(await ensureCamPerm('video'))) return
   shooting.value = true
   try {
     const cap = await captureVideoWithCamera()
-    if (!cap) { showToast('没录成，检查一下相机和麦克风权限'); return }
+    if (!cap) {
+      if (camPermState('video') !== 0) await ensureCamPerm('video')
+      else showToast(t('profile.camFailVideo'))
+      return
+    }
     await pushMoment(await addMoment(cap.path, { kind: 'video', duration: cap.duration }), '🎬 已收进美好瞬间')
   } catch (e) {
     showToast(errText(e))
