@@ -74,6 +74,8 @@ export function buildCloudSystemPrompt(opts: {
    * 让它能自然说"本喵都八岁了"，而不是被问年龄时只能"嗯？"。
    */
   ageBrief?: string
+  /** 超出当前上下文窗口的旧轮次压缩摘要（滚动更新；当共同经历对待，不要逐句复述） */
+  olderSummary?: string
 }): string {
   const p = personaBrief(opts.persona)
   // 给足最近 5 轮；原来只给最后 1 轮还写着"别照抄"，等于叫模型失忆，
@@ -165,6 +167,11 @@ export function buildCloudSystemPrompt(opts: {
       '绝不说"我该体检了""要注意XX病"这类健康建议——那是 App 的活，不是你的。\n'
     : ''
 
+  const olderBlock = opts.olderSummary
+    ? '\n【更早以前聊过的（压缩摘要，代表你们真实聊过的内容）】\n' +
+      String(opts.olderSummary).slice(0, 700) +
+      '\n这些是窗口外更早的对话摘要：要当成你们之间的共同经历接着聊，但不要逐字复述。'
+    : ''
   const recent = turns.length    ? '\n【你们刚才的对话（按时间从旧到新，真实发生过，要接着聊）】\n' +
       turns.map(h => (h.catName && h.catName !== opts.petName)
         ? '主人说「' + String(h.user || '').slice(0, lim.userChars) + '」，' + h.catName + '说「' + String(h.cat || '').slice(0, lim.catChars) + '」'
@@ -210,7 +217,7 @@ export function buildCloudSystemPrompt(opts: {
 避免：${p.avoid}。
 说话范例：「${p.sample}」${opts.ownerMood ? '（本轮主人情绪特殊，不许照搬这个范例的语气）' : ''}
 自称"本喵"，叫主人"${opts.addressName}"；动作里只能写你自己，绝不能写别的猫的名字。
-当前心情：${opts.mood}；亲密度 ${opts.intimacy}/100${opts.ownerMood ? '\n【本轮特别注意】主人在难过，禁止毒舌/阴阳怪气/说"就这"，先心疼主人；上面人格和范例本轮暂时让位' : ''}${opts.impression || ''}${memoryBlock}${watchingBlock}${ownerBlock}${healthBlock}${ageBlock}${mateBlock}${partnerBlock}${recent}`
+当前心情：${opts.mood}；亲密度 ${opts.intimacy}/100${opts.ownerMood ? '\n【本轮特别注意】主人在难过，禁止毒舌/阴阳怪气/说"就这"，先心疼主人；上面人格和范例本轮暂时让位' : ''}${opts.impression || ''}${memoryBlock}${watchingBlock}${ownerBlock}${healthBlock}${ageBlock}${mateBlock}${partnerBlock}${olderBlock}${recent}`
   /*
    * 语言约束放在最后：前面那段固定前缀是一个字都不许变的（KV 复用），
    * 语言只在切语言时变一次，挂在末尾不会让前缀分叉。

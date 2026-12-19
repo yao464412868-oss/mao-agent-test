@@ -165,6 +165,14 @@
               <view v-if="m.entryId" class="memo-src" @tap.stop="openEntry(m.entryId)">
                 <text>{{$t('chat.t07')}}</text>
               </view>
+              <!-- 误建待办可一键撤销（删提醒 + 取消系统闹钟） -->
+              <view v-if="m.todoId" class="exp-hint" :class="{ undone: m.todoUndone }" @tap.stop="undoTodo(m)" role="button">
+                <text class="exp-hint-t">{{ m.todoUndone ? $t('toast.t050') : $t('chat.todoUndo') }}</text>
+              </view>
+              <!-- 医嘱引导的次级出口：只记个喂药提醒（不记剂量、不入处方卡） -->
+              <view v-if="m.rxAt && !m.rxReminded" class="exp-hint" @tap.stop="makeRxOnlyReminder(m)" role="button">
+                <text class="exp-hint-t">{{ $t('chat.rxOnlyDo') }}</text>
+              </view>
               <!-- 到点提醒：三个玻璃操作胶囊（好了 / 明天吧 / 知道了） -->
               <view v-if="m.actions" class="rem-actions">
                 <view class="rem-pill" @tap.stop="onReminderAction(m, 'done')"><text>{{$t('chat.t08')}}</text></view>
@@ -388,7 +396,7 @@ import {
 } from '../../services/moments'
 import { extractTodoByRules, matchChineseColloquial, looksLikeHealthReport } from '../../services/todo-engine'
 import {
-  loadReminders, saveReminders, scheduleReminder, consumePendingReminderId,
+  loadReminders, saveReminders, scheduleReminder, cancelReminder, formatAt, consumePendingReminderId,
   isExpiredReminder,
   type Reminder
 } from '../../services/reminder-scheduler'
@@ -1690,6 +1698,7 @@ async function clearChat() {
   messages.value = []
   seq = 0
   column = 0
+  try { localStorage.removeItem('cat_chat_summary_v1') } catch { /* 忽略 */ }
   showToast(say('toast.t042'))
 }
 
@@ -1969,7 +1978,7 @@ function respond(userText: string) {
 
 let awaitingTimeFor: string | null = null  // 反问后等待用户补时间的待办标题
 /** 每轮 detectTodo 的返回值：不再用模块级变量（连发两条时会被下一轮覆盖，评审 P1-4） */
-type TodoTurn = { rxGuide?: string; healthGuide?: string; confirmLine?: string; askTime?: boolean }
+type TodoTurn = { rxGuide?: string; healthGuide?: string; confirmLine?: string; askTime?: boolean; todoId?: string; rxAt?: number; rxTimeText?: string }
 
 function createReminder(title: string, originalText: string, timeText: string, remindAt: number) {
   const clean = (title || originalText || '').trim().slice(0, 12)
@@ -2019,6 +2028,53 @@ function createReminder(title: string, originalText: string, timeText: string, r
   // 调度失败不影响对话主流程（插件缺失时内部已自动降级）
   scheduleReminder(r).catch(() => {})
   return r
+}
+
+/** 误建待办的一键撤销：删掉那条提醒 + 取消系统闹钟（气泡下「记错了？撤销」） */
+function undoTodo(m: Msg) {
+  if (!m.todoId || m.todoUndone) return
+  try {
+    const list = loadReminders()
+    const hit = list.find(r => r.id === m.todoId)
+    if (hit) {
+      if (hit.notifyId) cancelReminder(hit.notifyId).catch(() => {})
+      saveReminders(list.filter(r => r.id !== m.todoId))
+    }
+  } catch { /* 忽略 */ }
+  m.todoUndone = true
+  showToast(say('toast.t050'))
+}
+
+/** 医嘱引导的次级出口：只建一条普通用药提醒（不记剂量、不挂处方卡） */
+function makeRxOnlyReminder(m: Msg) {
+  if (!m.rxAt || m.rxReminded) return
+  try {
+    const title = say('chat.rxOnlyTitle')
+    const petId = m.speakerId || activePetId() || undefined
+    const list = loadReminders()
+    const dup = list.find(r => r.title === title && r.status === 'pending' && Math.abs((r.remindAt || 0) - (m.rxAt as number)) < 60000 && (r.petId || '') === (petId || ''))
+    if (!dup) {
+      const r: Reminder = {
+        id: 'r_' + Date.now() + '_' + Math.floor(Math.random() * 10000),
+        title,
+        originalText: '',
+        timeText: formatAt(m.rxAt),
+        remindAt: m.rxAt,
+        createdAt: Date.now(),
+        status: 'pending',
+        repeat: 'none',
+        category: 'medicine',
+        important: false,
+        source: 'manual',
+        petId
+      }
+      list.push(r)
+      saveReminders(list)
+      scheduleReminder(r).catch(() => {})
+    }
+  } catch { /* 忽略 */ }
+  m.rxReminded = true
+  showToast(say('toast.t044'))
 }
 
 /** 这句是不是「医嘱 / 用药 / 复诊」类指令（而不是普通待办或闲聊）。
@@ -2084,7 +2140,10 @@ function detectTodo(userText: string): TodoTurn {
     awaitingTimeFor = null
     // 原句存一下：医嘱页 onLoad 时预填到原文框，用户不用重新敲一遍
     try { uni.setStorageSync('cat_rx_prefill_v1', q) } catch { /* 忽略 */ }
-    return { rxGuide: rxGuideText() }
+    // 句子里解析得出未来时间 → 气泡下给次级出口「只记个提醒（不记剂量）」，尊重只想被提醒的人
+    const when = matchChineseColloquial(q, new Date())
+    const future = when && when.date.getTime() > Date.now() ? when : null
+    return { rxGuide: rxGuideText(), ...(future ? { rxAt: future.date.getTime(), rxTimeText: future.text } : {}) }
   }
 
   // 猫状态不对（蔫 / 只吃几口 / 吐 / 拉稀…）：不建待办，改引导去「记观察」，原句带过去。
@@ -2107,9 +2166,9 @@ function detectTodo(userText: string): TodoTurn {
   if (awaitingTimeFor) {
     const t = matchChineseColloquial(userText, new Date())
     if (t) {
-      createReminder(awaitingTimeFor, userText, t.text, t.date.getTime())
+      const r = createReminder(awaitingTimeFor, userText, t.text, t.date.getTime())
       awaitingTimeFor = null
-      return { confirmLine: '行，我记着了。' }
+      return { confirmLine: '行，我记着了。', todoId: r.id }
     }
     awaitingTimeFor = null
   }
@@ -2121,8 +2180,8 @@ function detectTodo(userText: string): TodoTurn {
     awaitingTimeFor = ex.title
     return { askTime: true }
   }
-  createReminder(ex.title, userText, ex.time_text, ex.remind_at)
-  return { confirmLine: '行，我记着了。' }
+  const r = createReminder(ex.title, userText, ex.time_text, ex.remind_at)
+  return { confirmLine: '行，我记着了。', todoId: r.id }
 }
 
 /** 猫味提醒台词：按隐藏人格选一句，复用猫的语气，不做系统冷通知 */
@@ -2326,18 +2385,38 @@ function onReminderAction(m: Msg, action: ReminderAction) {
  * "哪句是我说的、哪句是别的猫说的" —— 否则它会把自己当成 B，
  * 接着 B 的话往下说，这正是"串味"的另一半原因。
  */
-function buildHistory(): { user: string; cat: string; catName?: string }[] {
+/** 超出上下文窗口的旧对话：滚动压缩摘要（localStorage 持久化；只存最近 12 短句 ≤600 字） */
+const CHAT_SUMMARY_KEY = 'cat_chat_summary_v1'
+type RollingSummary = { lines: string[]; uptoId: number }
+function readRollingSummary(): RollingSummary {
+  try {
+    const raw = localStorage.getItem(CHAT_SUMMARY_KEY)
+    if (!raw) return { lines: [], uptoId: 0 }
+    const j = JSON.parse(raw)
+    return { lines: Array.isArray(j?.lines) ? j.lines.map((x: any) => String(x)).filter(Boolean) : [], uptoId: Number(j?.uptoId) || 0 }
+  } catch { return { lines: [], uptoId: 0 } }
+}
+function writeRollingSummary(v: RollingSummary) {
+  try { localStorage.setItem(CHAT_SUMMARY_KEY, JSON.stringify(v)) } catch { /* 隐私模式忽略 */ }
+}
+/** 一轮旧对话压成一行短摘要（主人 26 字 + 猫 34 字，去掉换行） */
+function digestTurnForSummary(t: { user: string; cat: string }): string {
+  const u = String(t.user || '').replace(/\s+/g, ' ').trim().slice(0, 26)
+  const c = String(t.cat || '').replace(/\s+/g, ' ').trim().slice(0, 34)
+  if (!u && !c) return ''
+  return '主人：' + (u || '…') + ' → 猫：' + (c || '…')
+}
+
+function buildHistory(): { turns: { user: string; cat: string; catName?: string }[]; summary: string } {
   const lim = getContextLimits()
-  // 群聊一轮最多 3–4 条（主人 1 + 2–3 只猫），按轮数×4 往前多取一些原始消息
-  const recent = messages.value
-    .filter(m => m.type === 'me' || m.type === 'cat')
-    .slice(-(lim.rounds * 4))
-  const turns: { user: string; cat: string; catName?: string }[] = []
-  let cur: { user: string; cat: string; catName?: string } = { user: '', cat: '' }
-  for (const m of recent) {
+  type FullTurn = { user: string; cat: string; catName?: string; endId: number }
+  const turnsAll: FullTurn[] = []
+  let cur: FullTurn = { user: '', cat: '', catName: '', endId: 0 }
+  for (const m of messages.value) {
+    if (m.type !== 'me' && m.type !== 'cat') continue
     if (m.type === 'me') {
-      if (cur.user || cur.cat) turns.push(cur)
-      cur = { user: cleanAIText(m.text || ''), cat: '' }
+      if (cur.user || cur.cat) turnsAll.push(cur)
+      cur = { user: cleanAIText(m.text || ''), cat: '', catName: '', endId: m.id }
     } else {
       // 多只猫连着说时，保留每句的作者，用分号串起来（同一条 user 轮次内）
       const who = m.speakerName || petName.value
@@ -2350,27 +2429,48 @@ function buildHistory(): { user: string; cat: string; catName?: string }[] {
         cur.catName = who
       }
     }
+    cur.endId = m.id
   }
-  if (cur.user || cur.cat) turns.push(cur)
+  if (cur.user || cur.cat) turnsAll.push(cur)
+
   // 统一口径（services/chat-limits.ts，设置页可切 标准/深聊/极致）：
   // 最近 lim.rounds 轮 + 单轮字数上限 + 总字数 / token 双预算；从最新一轮往前装，超了丢最旧。
-  const limited = turns.slice(-lim.rounds).map(x => ({
-    user: String(x.user || '').slice(0, lim.userChars),
-    cat: String(x.cat || '').slice(0, lim.catChars),
-    catName: x.catName
-  }))
+  const startIdx = Math.max(0, turnsAll.length - lim.rounds)
   let total = 0, tokens = 0
   const kept: { user: string; cat: string; catName?: string }[] = []
-  for (let i = limited.length - 1; i >= 0; i--) {
-    const it = limited[i]
+  let firstKeptIdx = turnsAll.length
+  for (let i = turnsAll.length - 1; i >= startIdx; i--) {
+    const src = turnsAll[i]
+    const it = {
+      user: String(src.user || '').slice(0, lim.userChars),
+      cat: String(src.cat || '').slice(0, lim.catChars),
+      catName: src.catName
+    }
     const len = it.user.length + it.cat.length
     const tk = estimateTokens(it.user) + estimateTokens(it.cat) + 8
     if (kept.length && (total + len > lim.totalChars || tokens + tk > lim.tokenBudget)) break
     kept.unshift(it)
     total += len
     tokens += tk
+    firstKeptIdx = i
   }
-  return kept
+
+  // 滚动摘要：把被窗口丢掉的旧轮次压成短句持久化（已经压过的 uptoId 之前的轮次不再重复）
+  let summary = ''
+  try {
+    const saved = readRollingSummary()
+    const fresh = turnsAll.slice(0, firstKeptIdx).filter(t => t.endId > saved.uptoId)
+    let lines = saved.lines.slice()
+    if (fresh.length) {
+      const add = fresh.slice(-8).map(t => digestTurnForSummary(t)).filter(Boolean)
+      lines = lines.concat(add)
+      if (lines.length > 12) lines = lines.slice(-12)
+      writeRollingSummary({ lines, uptoId: Math.max(saved.uptoId, ...fresh.map(t => t.endId)) })
+    }
+    summary = lines.slice(-12).join('；')
+    if (summary.length > 600) summary = summary.slice(-600)
+  } catch { summary = '' }
+  return { turns: kept, summary }
 }
 
 /**
@@ -2423,7 +2523,8 @@ async function generateLineWithAI(
   speaker?: CatSpeaker,
   peer?: { name: string; line: string },
   hint?: string,
-  forceEngine?: 'local-device' | 'cloud' | 'local'
+  forceEngine?: 'local-device' | 'cloud' | 'local',
+  onPartial?: (clean: string) => void
 ): Promise<string> {
   // 群聊接话：把上一只猫的话作为"同伴说的"，让这只猫回的是它，而不是主人。
   // 原来 peer 存在时 userText 被整段丢掉 —— 模型只知道"同伴说了什么"，
@@ -2432,7 +2533,9 @@ async function generateLineWithAI(
     ? (userText ? '主人刚才说「' + userText + '」。' : '')
       + peer.name + '接着说「' + peer.line + '」。' + (hint || '你接它一句。')
     : userText
-  const history = buildHistory()
+  const histBuilt = buildHistory()
+  const history = histBuilt.turns
+  const historySummary = histBuilt.summary
   // 云端引擎：历史已经通过标准 messages（user/assistant）带进去了，systemPrompt 里不再重复塞一份，
   // 否则轮数放大后同一段历史要算两遍 token；端侧/本地预览仍放 systemPrompt 里。
   const engNow = forceEngine || loadEngine().engine
@@ -2459,6 +2562,7 @@ async function generateLineWithAI(
     mood: mood.value.label,
     intimacy: readIntimacy(catId),
     history,
+    historySummary,
     memories,
     ownerFacts,
     housemates,
@@ -2470,6 +2574,7 @@ async function generateLineWithAI(
       intimacy: readIntimacy(catId),
       addressName: readAddressName(),
       history: promptHistory,
+      olderSummary: historySummary,
       memories,
       ownerFacts,
       housemates,
@@ -2483,7 +2588,21 @@ async function generateLineWithAI(
       // 自己的年纪：能应「你多大了」，但不许给健康建议
       ageBrief
     })
-  }, REPLY_MAX_TOKENS, forceEngine)
+  }, REPLY_MAX_TOKENS, forceEngine, onPartial ? {
+    // 流式：云端 SSE 每来一段就清洗后回调（节流 60ms / 累计涨 10 字才发一次）——只在气泡里实时显示
+    onDelta: (() => {
+      let lastAt = 0, last = ''
+      return (acc: string) => {
+        const part = cleanAIText(acc).trim()
+        if (!part || part === last) return
+        const now = Date.now()
+        if (now - lastAt < 60 && part.length - last.length < 10) return
+        lastAt = now
+        last = part
+        try { onPartial(part) } catch { /* 忽略 */ }
+      }
+    })()
+  } : undefined)
   const clean = cleanAIText(text)
   if (!clean) throw new Error('AI empty text')
   // 模型偶发吐英文 / 乱码时按脏数据降级到预设台词，不让怪台词进气泡
@@ -2674,6 +2793,9 @@ async function triggerReply(userText = '', turn: TodoTurn = {}) {
   settlePending()
   /* 本轮待办信号来自 detectTodo 的返回值（每轮独立对象，连发不串，评审 P1-4） */
   const turnConfirmLine = turn.confirmLine || ''
+  const turnTodoId = turn.todoId || ''
+  const turnRxAt = turn.rxAt || 0
+  const turnRxTimeText = turn.rxTimeText || ''
   const turnAskTime = !!turn.askTime
   // 本轮是不是医嘱指令（detectTodo 刚判的）
   const rxGuide = turn.rxGuide || ''
@@ -2920,7 +3042,11 @@ async function triggerReply(userText = '', turn: TodoTurn = {}) {
     // 这一句已经被待办链路接走（刚建了提醒）→ 不上模型、不走回声，
     // 因为用户需要的是明确的「收到」，而不是随机抽一句通用台词。
     const worth = !turnConfirmLine && worthModel(userText)
-    if (worth && hasNativeRuntime() && (!aiDown || Date.now() > aiRetryAt)) {
+    // 云端配好了 Key 就能直接「应声 → 后台生成」：不再要求设备有端侧 NativeLLM 桥
+    // （瘦身包 / R8 壳里 NativeLLM 不存在，原来会把云端用户也挡在模型外）
+    const cfgMix = loadEngine()
+    const cloudMixReady = !!cfgMix.apiKey && (cfgMix.engine === 'cloud' || cfgMix.allowCloudFallback)
+    if (worth && (hasNativeRuntime() || cloudMixReady) && (!aiDown || Date.now() > aiRetryAt)) {
       line = ackLine(speaker.persona)
       pendingModel = true
     } else if (turnConfirmLine) {
@@ -2952,10 +3078,29 @@ async function triggerReply(userText = '', turn: TodoTurn = {}) {
   // 否则每条消息都要等一次 15~20 秒的超时才轮到你说话，接话更晚。
   // 到重试时间点再试一次，模型起来了就自动切回真 AI。
   const canTryAI = !!userText && !hardBlocked && !line && (!aiDown || Date.now() > aiRetryAt)
+  /** 深度模式流式：第一段文字回来就先把气泡建出来，后续增量只更新这一条 */
+  let deepStreamId = 0
+  let deepStreamed = ''
   try {
     if (canTryAI) {
-      // 优先真 AI：await 期间「它在想」保持显示，覆盖模型生成耗时
-      line = await generateLineWithAI(userText, speaker)
+      // 优先真 AI：await 期间「它在想」保持显示；云端流式则边收边显示
+      const onDeepPartial = (txt: string) => {
+        if (mySeq !== genSeq || !txt) return
+        deepStreamed = txt
+        const shownTxt = '「' + txt + '」'
+        if (!deepStreamId) {
+          deepStreamId = ++seq
+          messages.value.push({
+            id: deepStreamId, type: 'cat', text: shownTxt, speech: speechOnly(txt), time: now(), col: ++column, emo: mood.value.label,
+            engine: 'ai', speakerId: speaker.id, speakerName: speaker.name, speakerTone: speaker.tone, pending: true
+          })
+          scrollToBottom()
+        } else {
+          const sm = messages.value.find(x => x.id === deepStreamId)
+          if (sm) { sm.text = shownTxt; sm.speech = speechOnly(txt) }
+        }
+      }
+      line = await generateLineWithAI(userText, speaker, undefined, undefined, undefined, onDeepPartial)
       if (mySeq !== genSeq) return
       engine = 'ai'
       aiDown = false
@@ -2977,6 +3122,8 @@ async function triggerReply(userText = '', turn: TodoTurn = {}) {
       else if (/abort|timeout/i.test(em)) failKey = 'chat.errTimeout'
       else if (/cloud HTTP|Failed to fetch|network|Load failed/i.test(em)) failKey = 'chat.errNet'
       showToast(say(failKey))
+      // 流式已经显示了一半：保留已收到的内容并正常收尾，不用兜底台词盖掉
+      if (deepStreamed) { line = deepStreamed; degraded = false }
     }
   } finally {
     if (mySeq !== genSeq) {
@@ -2994,7 +3141,7 @@ async function triggerReply(userText = '', turn: TodoTurn = {}) {
     // 而且熟人之间越聊越快。固定值最容易被察觉成机器。
     const elapsed = Date.now() - t0
     const rhythm = replyRhythm(line)
-    if (!pendingModel && elapsed < rhythm) await new Promise<void>(r => setTimeout(r, rhythm - elapsed))
+    if (!pendingModel && !deepStreamId && elapsed < rhythm) await new Promise<void>(r => setTimeout(r, rhythm - elapsed))
     if (mySeq !== genSeq) {
       if (wakeTimer) clearInterval(wakeTimer)
       if (wakeTimerRef === wakeTimer) wakeTimerRef = null
@@ -3033,40 +3180,61 @@ async function triggerReply(userText = '', turn: TodoTurn = {}) {
       line = softenLine(line, speaker.persona, readIntimacy(speaker.id))
     }
 
-    const id = ++seq
-    // {n} 是"我是谁"那类台词的名字占位，填说话这只猫的名字。
-    // 只在这一条链路里填是不够的（气泡还有别的上屏口），但 respond 是主路径。
-    let shown = String(line || '').replace(/\{n\}/g, speaker.name || petName.value || '')
-    // AI 生成的回复和上一条猫气泡一字不差 → 换一句库台词，不让复读机出现
-    if (engine === 'ai') {
-      const norm = (x?: string) => String(x || '').replace(/^「|」$/g, '').trim()
-      const lastCat = [...messages.value].reverse().find(x => x.type === 'cat')
-      if (lastCat && norm(lastCat.text) === norm(shown)) {
-        line = pickupLine(userText, speaker)
-        shown = String(line || '').replace(/\{n\}/g, speaker.name || petName.value || '')
-        engine = 'local'
+    let id = 0
+    if (deepStreamId) {
+      // 流式气泡已经建好：用最终清洗后的文本收尾，不新增第二条
+      id = deepStreamId
+      const finalLine = String(line || deepStreamed || '').replace(/\{n\}/g, speaker.name || petName.value || '')
+      const m = messages.value.find(x => x.id === id)
+      if (m) {
+        m.text = '「' + finalLine + '」'
+        m.speech = speechOnly(finalLine)
+        m.engine = engine === 'local' ? 'local' : 'ai'
+        m.pending = false
+        m.degraded = degraded
+        m.justUpdated = true
+        setTimeout(() => { const mm = messages.value.find(x => x.id === id); if (mm) mm.justUpdated = false }, 300)
       }
+      line = finalLine
+    } else {
+      id = ++seq
+      // {n} 是"我是谁"那类台词的名字占位，填说话这只猫的名字。
+      // 只在这一条链路里填是不够的（气泡还有别的上屏口），但 respond 是主路径。
+      let shown = String(line || '').replace(/\{n\}/g, speaker.name || petName.value || '')
+      // AI 生成的回复和上一条猫气泡一字不差 → 换一句库台词，不让复读机出现
+      if (engine === 'ai') {
+        const norm = (x?: string) => String(x || '').replace(/^「|」$/g, '').trim()
+        const lastCat = [...messages.value].reverse().find(x => x.type === 'cat')
+        if (lastCat && norm(lastCat.text) === norm(shown)) {
+          line = pickupLine(userText, speaker)
+          shown = String(line || '').replace(/\{n\}/g, speaker.name || petName.value || '')
+          engine = 'local'
+        }
+      }
+      messages.value.push({
+        id,
+        type: 'cat',
+        text: shown,
+        // 动作描写留在气泡上给人看，语音只念纯台词
+        speech: speechOnly(shown),
+        time: now(),
+        col: ++column,
+        emo: mood.value.label,
+        memoryHint: hardBlocked ? undefined : pickMemoryHint(line, speaker.id),
+        wikiCite: wikiCite || undefined,
+        entryId: wikiEntryId || undefined,
+        engine,
+        fromCard,
+        speakerId: speaker.id,
+        speakerName: speaker.name,
+        speakerTone: speaker.tone,
+        pending: pendingModel,
+        degraded,
+        todoId: turnTodoId || undefined,
+        rxAt: turnRxAt || undefined,
+        rxTimeText: turnRxTimeText || undefined
+      })
     }
-    messages.value.push({
-      id,
-      type: 'cat',
-      text: shown,
-      // 动作描写留在气泡上给人看，语音只念纯台词
-      speech: speechOnly(shown),
-      time: now(),
-      col: ++column,
-      emo: mood.value.label,
-      memoryHint: hardBlocked ? undefined : pickMemoryHint(line, speaker.id),
-      wikiCite: wikiCite || undefined,
-      entryId: wikiEntryId || undefined,
-      engine,
-      fromCard,
-      speakerId: speaker.id,
-      speakerName: speaker.name,
-      speakerTone: speaker.tone,
-      pending: pendingModel,
-      degraded
-    })
     // 混合模式：应声已经上屏，模型在后台算真话，回来替换这一条。
     // 失败就保留应声——用户永远看到的是"猫接了话"，不会看到报错或空白。
     if (pendingModel) {
@@ -3077,15 +3245,26 @@ async function triggerReply(userText = '', turn: TodoTurn = {}) {
       // 没配 Key 就退回端侧精简 prompt，断网也不影响。
       const cfgAI = loadEngine()
       const cloudReady = !!cfgAI.apiKey && (cfgAI.engine === 'cloud' || cfgAI.allowCloudFallback)
+      /** 云端流式：应声气泡原地变成实时字幕 */
+      let mixStreamed = ''
+      const onMixPartial = (txt: string) => {
+        if (mySeq !== genSeq || !txt) return
+        mixStreamed = txt
+        const mm = messages.value.find(x => x.id === patchId)
+        if (mm) { mm.text = '「' + txt + '」'; mm.speech = speechOnly(txt); mm.engine = 'ai'; mm.pending = false }
+      }
       void (async () => {
         try {
           const ai = cloudReady
-            ? await generateLineWithAI(q, speaker, undefined, undefined, 'cloud')
+            ? await generateLineWithAI(q, speaker, undefined, undefined, 'cloud', onMixPartial)
             : await generateShortLine(q, speaker)
           if (mySeq !== genSeq) return
           if (ai) {
             updateCatLine(patchId, ai, 'ai')
             aiDown = false
+          } else if (mixStreamed) {
+            // 模型流完了但最终清洗为空（极少见）：保留已显示的流式内容收尾
+            updateCatLine(patchId, mixStreamed, 'ai')
           } else {
             // 模型回了空 —— 用回声把它换成有接住感的话（降级要标出来）
             const echo = echoLine(q, speaker.persona)
@@ -3096,6 +3275,8 @@ async function triggerReply(userText = '', turn: TodoTurn = {}) {
           if (mySeq !== genSeq) return
           aiDown = true
           aiRetryAt = Date.now() + 30000
+          // 流到一半断了：已经显示的内容保留，不再用兜底台词盖掉
+          if (mixStreamed) { updateCatLine(patchId, mixStreamed, 'ai'); return }
           // 失败也争取一下回声：应声「嗯。」→「绿萝？本喵不懂植物。」
           const echo = echoLine(q, speaker.persona)
           if (echo) updateCatLine(patchId, echo, 'local', true)
@@ -4365,6 +4546,7 @@ onUnmounted(() => {
   border: 2rpx solid rgba(169, 80, 47, .30);
 }
 .exp-hint:active { opacity: .7; }
+.exp-hint.undone { opacity: .45; pointer-events: none; }
 .exp-hint-t {
   font: 600 max(24rpx,11px)/1 var(--sans);
   letter-spacing: 1rpx;

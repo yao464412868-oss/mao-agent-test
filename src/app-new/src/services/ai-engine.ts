@@ -97,6 +97,8 @@ export type LocalPayload = {
   housemates?: { name: string; facts: string[]; watching?: string[] }[]
   /** 这一句是在接另一只猫的话 */
   partner?: { name: string; line: string }
+  /** 更早对话的滚动摘要（超出当前上下文窗口的旧轮次压缩） */
+  historySummary?: string
 }
 
 /** 云端需要的完整上下文（云端没有服务端人格卡，prompt 要客户端自己拼） */
@@ -126,7 +128,9 @@ export function cancelGenerate(): void {
   activeAbort = null
 }
 
-export async function generate(payload: GeneratePayload, maxTokens = REPLY_MAX_TOKENS, forceEngine?: EngineId): Promise<string> {
+export async function generate(payload: GeneratePayload, maxTokens = REPLY_MAX_TOKENS, forceEngine?: EngineId, opts?: { onDelta?: (acc: string) => void }): Promise<string> {
+  /** 云端 SSE 流式回调：收到的是累计文本；端侧/本地与失败降级不走它 */
+  const wantStream = typeof opts?.onDelta === 'function'
   const cfg = loadEngine()
   // 混合模式的"补话"需要无视全局引擎：用户可能选了「秒回」，但这句话值得模型说，
   // 这时上层会显式传 forceEngine='local-device'，不能因为全局是 preset 就抛错。
@@ -154,7 +158,8 @@ export async function generate(payload: GeneratePayload, maxTokens = REPLY_MAX_T
           memories: payload.memories || [],
           ownerFacts: payload.ownerFacts || [],
           housemates: payload.housemates || [],
-          partner: payload.partner || null
+          partner: payload.partner || null,
+          summary: payload.historySummary || ''
         }),
         signal: controller.signal
       })
@@ -232,11 +237,53 @@ export async function generate(payload: GeneratePayload, maxTokens = REPLY_MAX_T
           // 标准多轮结构：user/assistant 顺序；历史只在这里带一次（systemPrompt 不再重复塞）
           messages: buildMessages(hist),
           max_tokens: Math.min(maxTokens, REPLY_MAX_TOKENS),
-          temperature: 0.85
+          temperature: 0.85,
+          ...(wantStream ? { stream: true } : {})
         }),
         signal: controller.signal
       })
       if (resp.ok) {
+        const ct = (resp.headers && typeof resp.headers.get === 'function' && resp.headers.get('content-type')) || ''
+        // 流式（SSE）：逐段解析 data: {...choices[0].delta.content}，累计完整文本并回调 onDelta
+        if (wantStream && /event-stream/i.test(ct) && resp.body && typeof resp.body.getReader === 'function') {
+          const reader = resp.body.getReader()
+          const decoder = new TextDecoder()
+          let buf = '', acc = '', sawDone = false
+          const eatLine = (rawLine: string) => {
+            const line = rawLine.replace(/\r$/, '').trim()
+            if (!line || line.startsWith(':') || !line.startsWith('data:')) return
+            const dataStr = line.slice(5).trim()
+            if (dataStr === '[DONE]') { sawDone = true; return }
+            try {
+              const j = JSON.parse(dataStr)
+              const ch = j && j.choices && j.choices[0]
+              const delta = ch && ch.delta ? ch.delta.content : (ch && ch.message ? ch.message.content : '')
+              if (typeof delta === 'string' && delta) {
+                acc += delta
+                if (opts && opts.onDelta) opts.onDelta(acc)
+              }
+            } catch { /* 单行坏数据跳过，不中断整段流 */ }
+          }
+          try {
+            while (!sawDone) {
+              const r = await reader.read()
+              if (r.done) break
+              buf += decoder.decode(r.value, { stream: true })
+              let idx = -1
+              while ((idx = buf.indexOf('\n')) >= 0) {
+                const line = buf.slice(0, idx)
+                buf = buf.slice(idx + 1)
+                eatLine(line)
+                if (sawDone) break
+              }
+            }
+            if (buf.trim()) eatLine(buf)
+          } finally {
+            try { reader.releaseLock() } catch { /* 忽略 */ }
+          }
+          if (!acc) throw new Error('cloud empty')
+          return acc
+        }
         const data = await resp.json()
         const text = data && data.choices && data.choices[0]
           ? data.choices[0].message?.content || ''

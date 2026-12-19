@@ -30,4 +30,9 @@ export type Msg = {
   pending?: boolean        // 应声阶段：先出一句短的，模型回来替换掉
   degraded?: boolean       // 模型失败后由规则台词兜底的降级气泡（要可见标识）
   justUpdated?: boolean    // 应声气泡刚被真话替换：给一个淡入过渡，别硬切
+  todoId?: string          // 本轮创建的提醒 id：气泡下方给「记错了？撤销」胶囊
+  todoUndone?: boolean     // 已撤销该提醒
+  rxAt?: number            // 医嘱引导：可「只记个提醒（不记剂量）」的时间戳
+  rxTimeText?: string      // 医嘱引导：解析出的时间文案
+  rxReminded?: boolean     // 已点过「只记个提醒」
 }
