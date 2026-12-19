@@ -705,6 +705,7 @@ export default {
 
   galleryIn: {
     fromWiki: '来自百科 ›',
+    rxWikiHint: '用药前先看百科：别喂人药 / 怎么喂药',
     tabTodo: '待办',
     tabRecords: '记录',
     recEmpty: '这几天还没有记录',

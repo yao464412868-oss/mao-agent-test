@@ -714,6 +714,7 @@ export default {
 
   galleryIn: {
     fromWiki: '來自百科 ›',
+    rxWikiHint: '用藥前先看百科：別餵人藥 / 怎麼餵藥',
     tabTodo: '待辦',
     tabRecords: '記錄',
     recEmpty: '這幾天還沒有記錄',

@@ -327,6 +327,11 @@
         <text v-if="curRx.confirmedAt" class="rx-sheet-src">{{ $t('galleryIn.t106', [ckTime(curRx)]) }}</text>
         <!-- 措辞跟来源绑定：自录的那张不是"处方原文"，不能这么叫 -->
         <view class="rx-dis">{{ curRx.source === 'photo' ? $t('galleryIn.t03') : $t('galleryIn.t04') }}{{ $t('galleryIn.t109') }}</view>
+        <!-- 93 号：处方 ↔ 误区卡（用药前看百科：别喂人药 / 喂药方法；只给入口，不产用药结论） -->
+        <view v-if="rxHasMed" class="rx-wiki" role="button" @tap="openWikiMisuse">
+          <text class="rx-wiki-t">{{ $t('galleryIn.rxWikiHint') }}</text>
+          <text class="rx-wiki-go" aria-hidden="true">›</text>
+        </view>
         <text v-if="curRx.rawText" class="rx-raw">{{ curRx.rawText }}</text>
         <view v-for="(it, i) in curRx.items" :key="it.id" class="rx-item">
           <text class="rx-kind">{{ kindLabel(it.kind) }}</text>
@@ -829,6 +834,13 @@ function openRx(p: Prescription) {
   pendingUndoAt.value = 0
 }
 function closeRx() { curRx.value = null; rxConfirmDel.value = false; dragY.value = 0 }
+/* 93 号：处方 → 百科误区卡（switchTab 不能带参，用一次性 storage 交给 wiki onShow 消费） */
+function openWikiMisuse() {
+  closeRx()
+  try { uni.setStorageSync('cat_wiki_prefill_q_v1', '猫可以吃人药吗') } catch { /* 忽略 */ }
+  uni.switchTab({ url: '/pages/wiki/wiki', fail: () => {} })
+}
+
 
 /**
  * 在医嘱卡片上直接核对一条（原来自动确认被去掉后，没地方能确认）。
@@ -2317,6 +2329,9 @@ onShow(() => {
 }
 .rx-from-visit:active { opacity: .6; }
 .rx-from-go { flex: none; margin-left: 4rpx; font: 400 var(--caret-size)/1 var(--sans); color: var(--caret); }
+.rx-wiki { display: flex; align-items: center; justify-content: space-between; margin: 14rpx 0 4rpx; padding: 16rpx 20rpx; border-radius: 14rpx; background: rgba(169, 80, 47, .07); border: 2rpx solid rgba(169, 80, 47, .28); }
+.rx-wiki-t { font: 600 max(24rpx, 11px)/1.4 var(--sans); color: var(--rust-deep); }
+.rx-wiki-go { font: 700 30rpx/1 var(--sans); color: var(--rust-deep); }
 .rx-dis {
   /* 原来是一整块淡红底 + 红字，和录入页顶部那条合规声明重复，
      抽屉里读起来像又弹了一次警告。改成一行小字：内容不删，音量降低。 */

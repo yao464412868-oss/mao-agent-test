@@ -534,7 +534,14 @@ function kindOf(e: Entry) {
 
 // 这一页原来只有 onLoad，从别的 tab 切回来不会触发 onLoad，
 // 所以标题得靠 onShow 刷
-onShow(() => { applyChrome(); refreshAgeReco() })
+onShow(() => {
+  applyChrome(); refreshAgeReco()
+  // 93 号：其它模块用 switchTab 过来时的一问（switchTab 不能带 query，用一次性 storage）
+  try {
+    const pq = String(uni.getStorageSync('cat_wiki_prefill_q_v1') || '')
+    if (pq) { uni.removeStorageSync('cat_wiki_prefill_q_v1'); q.value = pq; onInput() }
+  } catch { /* 忽略 */ }
+})
 
 onLoad((opt: any) => {
   uni.setNavigationBarColor({ frontColor: '#000000', backgroundColor: '#f3eee4' })
