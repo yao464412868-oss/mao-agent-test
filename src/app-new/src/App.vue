@@ -10,8 +10,11 @@ import { loadEngine, saveEngine } from "./services/ai-engine";
 import { applyChrome } from "./locale";
 import { installNavBridge } from "./services/nav-state";
 import { installGestureNav } from "./services/gesture-nav";
+import { syncCamPrefs } from "./services/moments";
 
 onLaunch(() => {
+  // 系统相机开关（85 号）：localStorage 里的两个拍照/录像开关同步给原生壳（壳的 prefs 决定走系统相机还是自研）
+  try { syncCamPrefs(); } catch (e) { console.warn('[App] 相机开关同步失败', e); }
   // 启动即与原生闹钟对账：上个版本可能在关机/清数据后留下不一致，
   // 这里按当前提醒列表重排一遍，保证"锁屏也能响"从冷启动就成立。
   try {

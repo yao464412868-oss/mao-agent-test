@@ -60,6 +60,44 @@ const STORE = 'files'
 // 导致相机和 uni.saveFile 全不走、照片在真机直接失效。
 import { isH5 } from './platform'
 
+/* ============ 系统相机开关（85 号方案） ============ */
+/**
+ * 拍照 / 录像是否用手机自带相机（默认都开）。
+ * 存储：localStorage（改成 '0' 才是关）；原生侧 prefs 同步靠 syncCamPrefs()，
+ * 每次启动 App.vue onLaunch 也会再同步一次——壳里两个存储不会自己对齐。
+ */
+export const CAM_SYS_PHOTO_KEY = 'cat_cam_sys_photo_v1'
+export const CAM_SYS_VIDEO_KEY = 'cat_cam_sys_video_v1'
+
+export function camSysPref(kind: 'photo' | 'video'): boolean {
+  try {
+    const st = (globalThis as any).localStorage
+    if (!st) return true
+    return st.getItem(kind === 'photo' ? CAM_SYS_PHOTO_KEY : CAM_SYS_VIDEO_KEY) !== '0'
+  } catch { return true }
+}
+
+export function syncCamPrefs(): void {
+  const nc: any = (globalThis as any).NativeCam
+  if (!nc || typeof nc.setSystemCam !== 'function') return
+  try { nc.setSystemCam(camSysPref('photo'), camSysPref('video')) } catch { /* 忽略 */ }
+}
+
+export function setCamSysPref(kind: 'photo' | 'video', on: boolean): void {
+  try {
+    const st = (globalThis as any).localStorage
+    if (st) st.setItem(kind === 'photo' ? CAM_SYS_PHOTO_KEY : CAM_SYS_VIDEO_KEY, on ? '1' : '0')
+  } catch { /* 忽略 */ }
+  syncCamPrefs()
+}
+
+/** 原生壳是否支持系统相机直调（Android 10+ 免权限 MediaStore 占位；浏览器预览 false） */
+export function sysCameraOk(): boolean {
+  const nc: any = (globalThis as any).NativeCam
+  if (!nc || typeof nc.sysCameraOk !== 'function') return false
+  try { return !!nc.sysCameraOk() } catch { return false }
+}
+
 function store(): Storage | null {
   try { return (globalThis as any).localStorage || null } catch { return null }
 }
@@ -446,18 +484,29 @@ async function nativeVideoShot(): Promise<{ cap: CapturedVideo | null; fellBack:
   const nc = (globalThis as any).NativeCam
   if (!nc || typeof nc.openVideo !== 'function') return { cap: null, fellBack: true }
   let fellBack = false
-  const cap = await new Promise<CapturedVideo | null>((resolve) => {
+  const cap = await new Promise<CapturedVideo | null>((resolve, reject) => {
     const g: any = globalThis
     let settled = false
+    const clean = () => {
+      g.__onVideo = null
+      g.__onVideoCancel = null
+      g.__onVideoErr = null
+    }
     const done = (v: CapturedVideo | null) => {
       if (settled) return
       settled = true
-      g.__onVideo = null
-      g.__onVideoCancel = null
+      clean()
       resolve(v)
     }
     g.__onVideo = (path: string, duration: number) => done(path ? { path, duration: Number(duration) || 0 } : null)
     g.__onVideoCancel = () => done(null)
+    // 系统相机录完回来被原生拦下（超 60 秒 / 超 80MB，原片还在相册）→ 抛给上层弹明确提示，不静默
+    g.__onVideoErr = (code: string) => {
+      if (settled) return
+      settled = true
+      clean()
+      reject(new Error(code === 'too-long' ? 'too-long' : 'too-large'))
+    }
     let ok = false
     try { ok = !!nc.openVideo() } catch { ok = false }
     if (!ok) { fellBack = true; done(null) }

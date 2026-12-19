@@ -25,6 +25,8 @@ export interface CameraDeps {
   showToast: (s: string) => void
   /** 拍照前先收起工具面板——页面自己知道怎么关，别在这里碰 activePanel */
   closePanel: () => void
+  /** 进相机前的统一前置（85 号方案：首次用系统相机弹一次性说明卡）；返回 false 则这次不拍 */
+  beforeCamera?: (kind: 'photo' | 'video') => Promise<boolean>
 }
 
 export function useCamera(deps: CameraDeps) {
@@ -61,8 +63,9 @@ export function useCamera(deps: CameraDeps) {
    * 拍照：壳里走原生前置相机（客户和猫同框），浏览器预览 / 没摄像头时回退系统相机。
    * 以前这里一律走系统相机，默认后置，想拍自己和猫得先翻一次镜头。
    */
-  function takePhoto(): void {
+  async function takePhoto(): Promise<void> {
     deps.closePanel()
+    if (deps.beforeCamera && !(await deps.beforeCamera('photo'))) return
     captureSelfie()
       .then(async (path) => {
         if (!path) return
@@ -86,6 +89,7 @@ export function useCamera(deps: CameraDeps) {
   /** ＋号里的「录一段」：拍视频同样进「美好瞬间」，带上此刻的台词 */
   async function takeVideo(): Promise<void> {
     deps.closePanel()
+    if (deps.beforeCamera && !(await deps.beforeCamera('video'))) return
     try {
       // 必须走 captureVideoWithCamera（壳里 NativeCam.openVideo → App 内录像页 VideoRecordActivity）。
       // 原来调 captureVideo()：这套壳里 isH5() 恒真 → pickFileH5('video/*') → 弹系统「文档」选择器
@@ -102,7 +106,11 @@ export function useCamera(deps: CameraDeps) {
         else if (msg.indexOf('out-of-space') >= 0) deps.showToast(say('toast.t031'))
         else deps.showToast(say('toast.t100'))
       }
-    } catch (err) {
+    } catch (err: any) {
+      // 系统相机回来的视频被原生拦下（超 60 秒 / 超 80MB，原片仍在相册）：弹明确提示，不静默
+      const emsg = String((err && err.message) || '')
+      if (emsg.indexOf('too-long') >= 0) { deps.showToast(say('toast.t079')); return }
+      if (emsg.indexOf('too-large') >= 0) { deps.showToast(say('toast.t080')); return }
       if (isPickCancel(err)) return
       deps.showToast(say('toast.t091'))
     }

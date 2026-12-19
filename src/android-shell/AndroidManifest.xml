@@ -38,6 +38,17 @@
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
 
+    <!-- 系统相机直调（84/85 号方案）：Android 11+ 包可见性，不声明 resolveActivity() 会返回 null，
+         被误判成「这台设备没有相机」而错误回退自研相机 -->
+    <queries>
+        <intent>
+            <action android:name="android.media.action.IMAGE_CAPTURE" />
+        </intent>
+        <intent>
+            <action android:name="android.media.action.VIDEO_CAPTURE" />
+        </intent>
+    </queries>
+
     <!-- 只声明 icon：再给 roundIcon 一个 PNG，系统会当成「旧式图标」，
          在外面套一圈配色圆环（模拟器上实测是黄圈）。自适应图标自己会随
          启动器的形状（圆/方圆/方）裁剪，不需要第二个入口。 -->

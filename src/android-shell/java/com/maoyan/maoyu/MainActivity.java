@@ -4,11 +4,20 @@ import android.Manifest;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
+import android.database.Cursor;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Color;
+import android.graphics.Matrix;
+import android.media.ExifInterface;
+import android.media.MediaMetadataRetriever;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.provider.MediaStore;
+import android.provider.OpenableColumns;
 import android.provider.Settings;
 import android.util.Log;
 import android.view.KeyEvent;
@@ -27,8 +36,11 @@ import android.webkit.JavascriptInterface;
 import android.widget.FrameLayout;
 import android.widget.Toast;
 
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 
@@ -62,6 +74,23 @@ public class MainActivity extends Activity {
      *  「导出备份」卡死无提示（2026-12-19 真机实测）。 */
     private static final int REQ_VIDEO_CAPTURE = 4005;
     private static final int REQ_VIDEO_PERM = 1004;
+    /* ===== 系统相机直调（84/85 号方案）===== */
+    private static final String CAM_PREF = "mao_cam_prefs";
+    private static final String K_SYS_PHOTO = "sys_photo";       // 默认 true
+    private static final String K_SYS_VIDEO = "sys_video";       // 默认 true
+    private static final String K_PEND_PHOTO = "pending_photo_uri";
+    private static final String K_PEND_VIDEO = "pending_video_uri";
+    private static final int SYS_VIDEO_MAX_SEC = 60;
+    private static final long SYS_VIDEO_MAX_BYTES = 80L * 1024 * 1024;
+    private static final int SYS_PHOTO_MAX_EDGE = 2048;
+    private static final int SYS_PHOTO_JPEG_QUALITY = 90;
+    /**
+     * 系统相机直调要的权限请求码（Android 文档：本应用 manifest 声明了 CAMERA 却没授权时，
+     * 起 ACTION_IMAGE_CAPTURE / VIDEO_CAPTURE 会直接 SecurityException → 所以先要自己的 CAMERA；
+     * 实测 VIDEO_CAPTURE 只要 CAMERA，不要 RECORD_AUDIO（模拟器 API36 验证））。
+     */
+    private static final int REQ_SYS_PERM_PHOTO = 1006;
+    private static final int REQ_SYS_PERM_VIDEO = 1007;
     /** 与 tokens.css 的 --paper 一致，避免状态栏出现一条突兀的白边 */
     private static final int PAPER = 0xFFF3EEE4;
     /**
@@ -385,37 +414,32 @@ public class MainActivity extends Activity {
 
         /**
          * 带提示语的拍照。
-         *
-         * 自拍页顶部原本固定写"一起入框"，那是给"和猫同框"用的；
-         * 健康记录里拍便便、伤口时看到这句会莫名其妙。
-         * 提示语由调用方给，这里只负责带过去。
+         * 系统相机开（默认开、Android 10+、能轮到系统相机）→ 走手机自带相机（85 号方案「入口即模式」）；
+         * 关掉 / 低版本 / 无系统相机 → 回自研 SelfieCamera（带提示语、无确认页）。
          */
         @android.webkit.JavascriptInterface
         public boolean openWithHint(String hint) {
             if (!getPackageManager().hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)) return false;
+            if (useSystemPhoto()) {
+                runOnUiThread(new Runnable() {
+                    @Override public void run() { startSystemPhoto(); }
+                });
+                return true;
+            }
             pendingShotHint = hint;
             runOnUiThread(new Runnable() {
-                @Override public void run() {
-                    if (Build.VERSION.SDK_INT >= 23
-                            && checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
-                        requestPermissions(new String[]{Manifest.permission.CAMERA}, REQ_CAMERA);
-                    } else {
-                        startSelfie();
-                    }
-                }
+                @Override public void run() { startSelfieWithPerm(); }
             });
             return true;
         }
 
-        /**
-         * 录一段：WebView 里 <input type=file> 在部分国产 ROM 上直接没反应（华为实测），
-         * 所以走系统相机 ACTION_VIDEO_CAPTURE，录完把文件复制进 cache 以同源 URL 回给页面。
-         */
-        /** 权限状态：0=已允许，1=可弹系统授权框，2=被永久拒绝（只能去系统设置开） */
+        /** 权限状态：0=已允许（系统相机模式不用我们 App 的相机/麦克风权限），1=可弹系统授权框，2=被永久拒绝 */
         @android.webkit.JavascriptInterface
         public int permState(String kind) {
+            boolean video = "video".equals(kind);
+            if (video ? useSystemVideo() : useSystemPhoto()) return 0;
             if (Build.VERSION.SDK_INT < 23) return 0;
-            boolean mic = "video".equals(kind);
+            boolean mic = video;
             boolean camOk = checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED;
             boolean micOk = !mic || checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
             if (camOk && micOk) return 0;
@@ -424,7 +448,7 @@ public class MainActivity extends Activity {
             return rationale ? 1 : 2;
         }
 
-        /** 跳到本应用的系统设置页，让用户手动允许相机 / 麦克风 */
+        /** 跳到本应用的系统设置页，让用户手动允许相机 / 麦克风（仅自研相机回退时需要） */
         @android.webkit.JavascriptInterface
         public void openSettings() {
             try {
@@ -439,23 +463,312 @@ public class MainActivity extends Activity {
 
         @android.webkit.JavascriptInterface
         public boolean openVideo() {
+            if (useSystemVideo()) {
+                runOnUiThread(new Runnable() {
+                    @Override public void run() { startSystemVideo(); }
+                });
+                return true;
+            }
             runOnUiThread(new Runnable() {
-                @Override public void run() {
-                    if (Build.VERSION.SDK_INT >= 23
-                            && (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED
-                            || checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED)) {
-                        requestPermissions(new String[]{Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO}, REQ_VIDEO_PERM);
-                    } else {
-                        startVideo();
-                    }
-                }
+                @Override public void run() { startVideoWithPerm(); }
             });
             return true;
+        }
+
+        /** 设置里「拍照用系统相机 / 录像用系统相机」两个开关（H5 localStorage → 原生持久化） */
+        @android.webkit.JavascriptInterface
+        public void setSystemCam(boolean photoOn, boolean videoOn) {
+            try {
+                camPrefs().edit().putBoolean(K_SYS_PHOTO, photoOn).putBoolean(K_SYS_VIDEO, videoOn).apply();
+            } catch (Throwable ignored) { }
+        }
+
+        /** Android 10+ 才有免权限的 MediaStore 自建条目；低版本自动用自研相机 */
+        @android.webkit.JavascriptInterface
+        public boolean sysCameraOk() {
+            return Build.VERSION.SDK_INT >= 29;
         }
     }
 
     /** 待生效的拍照提示语，权限回调后才真正起相机，所以要先存着 */
     private String pendingShotHint = null;
+
+    /* ==================== 系统相机直调（84/85 号方案） ==================== */
+
+    private SharedPreferences camPrefs() {
+        return getSharedPreferences(CAM_PREF, MODE_PRIVATE);
+    }
+
+    private boolean sysCameraApiOk() {
+        return Build.VERSION.SDK_INT >= 29;
+    }
+
+    /** 拍照走系统相机？Android 10+、开关开（默认开）、系统相机能轮到（Intent 可解析） */
+    private boolean useSystemPhoto() {
+        try {
+            if (!sysCameraApiOk()) return false;
+            if (!camPrefs().getBoolean(K_SYS_PHOTO, true)) return false;
+            return new Intent(MediaStore.ACTION_IMAGE_CAPTURE).resolveActivity(getPackageManager()) != null;
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    /** 录像走系统相机？ */
+    private boolean useSystemVideo() {
+        try {
+            if (!sysCameraApiOk()) return false;
+            if (!camPrefs().getBoolean(K_SYS_VIDEO, true)) return false;
+            return new Intent(MediaStore.ACTION_VIDEO_CAPTURE).resolveActivity(getPackageManager()) != null;
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    private void startSelfieWithPerm() {
+        if (Build.VERSION.SDK_INT >= 23
+                && checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.CAMERA}, REQ_CAMERA);
+        } else {
+            startSelfie();
+        }
+    }
+
+    private void startVideoWithPerm() {
+        if (Build.VERSION.SDK_INT >= 23
+                && (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED
+                || checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED)) {
+            requestPermissions(new String[]{Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO}, REQ_VIDEO_PERM);
+        } else {
+            startVideo();
+        }
+    }
+
+    private void deleteUriQuiet(Uri uri) {
+        if (uri == null) return;
+        try { getContentResolver().delete(uri, null, null); } catch (Throwable ignored) { }
+    }
+
+    private void dropPending(String key, Uri uri) {
+        try { camPrefs().edit().remove(key).apply(); } catch (Throwable ignored) { }
+        deleteUriQuiet(uri);
+    }
+
+    /** 系统拍照：先插一条 MediaStore 图片占位拿 URI，拍完由相机写进这条记录 */
+    private void startSystemPhoto() {
+        // manifest 声明了 CAMERA 就必须自己先拿到，否则起系统相机会 SecurityException（模拟器 API36 实测）+ 文档明示
+        if (Build.VERSION.SDK_INT >= 23
+                && checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.CAMERA}, REQ_SYS_PERM_PHOTO);
+            return;
+        }
+        Uri out = null;
+        try {
+            out = newCaptureTarget();
+            if (out == null) { startSelfieWithPerm(); return; }
+            camPrefs().edit().putString(K_PEND_PHOTO, out.toString()).apply();
+            Intent i = new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
+            i.putExtra(MediaStore.EXTRA_OUTPUT, out);
+            i.putExtra("android.intent.extra.quickCapture", true);
+            i.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            if (i.resolveActivity(getPackageManager()) == null) {
+                dropPending(K_PEND_PHOTO, out);
+                startSelfieWithPerm();
+                return;
+            }
+            startActivityForResult(i, REQ_SELFIE);
+        } catch (Exception e) {
+            Log.w(TAG, "system photo start fail", e);
+            dropPending(K_PEND_PHOTO, out);
+            startSelfieWithPerm();
+        }
+    }
+
+    /** 系统录像：占位 URI + 60 秒时长上限（华为实测 DURATION_LIMIT 有效；SIZE_LIMIT 华为不认，仅例行传） */
+    private void startSystemVideo() {
+        if (Build.VERSION.SDK_INT >= 23
+                && checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.CAMERA}, REQ_SYS_PERM_VIDEO);
+            return;
+        }
+        Uri out = null;
+        try {
+            out = newVideoTarget();
+            if (out == null) { startVideoWithPerm(); return; }
+            camPrefs().edit().putString(K_PEND_VIDEO, out.toString()).apply();
+            Intent i = new Intent(MediaStore.ACTION_VIDEO_CAPTURE);
+            i.putExtra(MediaStore.EXTRA_OUTPUT, out);
+            i.putExtra(MediaStore.EXTRA_DURATION_LIMIT, SYS_VIDEO_MAX_SEC);
+            i.putExtra(MediaStore.EXTRA_SIZE_LIMIT, SYS_VIDEO_MAX_BYTES);
+            i.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            if (i.resolveActivity(getPackageManager()) == null) {
+                dropPending(K_PEND_VIDEO, out);
+                startVideoWithPerm();
+                return;
+            }
+            startActivityForResult(i, REQ_VIDEO_CAPTURE);
+        } catch (Exception e) {
+            Log.w(TAG, "system video start fail", e);
+            dropPending(K_PEND_VIDEO, out);
+            startVideoWithPerm();
+        }
+    }
+
+    /** 系统相机拍完回来：读占位 URI → EXIF 转正 → 采样到长边 2048 / JPEG90 写 cache/shots → 同源 __shot 回调 */
+    private void finishSystemPhoto(int res, Uri uri) {
+        try { camPrefs().edit().remove(K_PEND_PHOTO).apply(); } catch (Throwable ignored) { }
+        try {
+            if (res != RESULT_OK) {
+                deleteUriQuiet(uri);   // 取消：删掉空占位，别在图库留一张打不开的空图
+                jsCallback("window.__onSelfieCancel && window.__onSelfieCancel()");
+                return;
+            }
+            InputStream in = getContentResolver().openInputStream(uri);
+            if (in == null) {
+                deleteUriQuiet(uri);
+                jsCallback("window.__onSelfieCancel && window.__onSelfieCancel()");
+                return;
+            }
+            ByteArrayOutputStream bos = new ByteArrayOutputStream();
+            try {
+                byte[] buf = new byte[65536];
+                int n;
+                while ((n = in.read(buf)) > 0) bos.write(buf, 0, n);
+            } finally { try { in.close(); } catch (Throwable ignored) { } }
+            byte[] data = bos.toByteArray();
+            if (data.length == 0) {
+                deleteUriQuiet(uri);
+                jsCallback("window.__onSelfieCancel && window.__onSelfieCancel()");
+                return;
+            }
+            int orientation = ExifInterface.ORIENTATION_NORMAL;
+            try {
+                ExifInterface ex = new ExifInterface(new ByteArrayInputStream(data));
+                orientation = ex.getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL);
+            } catch (Throwable ignored) { }
+            BitmapFactory.Options o = new BitmapFactory.Options();
+            o.inJustDecodeBounds = true;
+            BitmapFactory.decodeByteArray(data, 0, data.length, o);
+            int sample = 1;
+            int longSide = Math.max(o.outWidth, o.outHeight);
+            while (longSide / sample > SYS_PHOTO_MAX_EDGE) sample *= 2;
+            BitmapFactory.Options o2 = new BitmapFactory.Options();
+            o2.inSampleSize = sample;
+            Bitmap bmp = BitmapFactory.decodeByteArray(data, 0, data.length, o2);
+            File dir = new File(getCacheDir(), "shots");
+            if (!dir.exists()) dir.mkdirs();
+            File out = new File(dir, "shot-" + System.currentTimeMillis() + ".jpg");
+            if (bmp != null) {
+                Bitmap fixed = applyExifOrientation(bmp, orientation);
+                FileOutputStream fos = new FileOutputStream(out);
+                try { fixed.compress(Bitmap.CompressFormat.JPEG, SYS_PHOTO_JPEG_QUALITY, fos); } finally { fos.close(); }
+                if (fixed != bmp) fixed.recycle();
+                bmp.recycle();
+            } else {
+                FileOutputStream fos = new FileOutputStream(out);
+                try { fos.write(data); } finally { fos.close(); }
+            }
+            // 相册里的占位记录保留（原片多一份备份），和自研相机"只进 App"不同
+            jsCallback("window.__onSelfie && window.__onSelfie('" + BASE + SHOT_PREFIX + out.getName() + "')");
+        } catch (Throwable t) {
+            Log.w(TAG, "system photo finish fail", t);
+            jsCallback("window.__onSelfieCancel && window.__onSelfieCancel()");
+        }
+    }
+
+    private Bitmap applyExifOrientation(Bitmap src, int o) {
+        Matrix m = new Matrix();
+        switch (o) {
+            case ExifInterface.ORIENTATION_FLIP_HORIZONTAL: m.setScale(-1, 1); break;
+            case ExifInterface.ORIENTATION_ROTATE_180: m.setRotate(180); break;
+            case ExifInterface.ORIENTATION_FLIP_VERTICAL: m.setScale(1, -1); break;
+            case ExifInterface.ORIENTATION_TRANSPOSE: m.setRotate(90); m.postScale(-1, 1); break;
+            case ExifInterface.ORIENTATION_ROTATE_90: m.setRotate(90); break;
+            case ExifInterface.ORIENTATION_TRANSVERSE: m.setRotate(270); m.postScale(-1, 1); break;
+            case ExifInterface.ORIENTATION_ROTATE_270: m.setRotate(270); break;
+            default: return src;
+        }
+        try {
+            Bitmap r = Bitmap.createBitmap(src, 0, 0, src.getWidth(), src.getHeight(), m, true);
+            if (r != src) src.recycle();
+            return r;
+        } catch (Throwable t) {
+            return src;
+        }
+    }
+
+    /** 系统相机录完回来：时长 >60 秒 / 体积 >80MB 直接拒（原片仍在相册）；正常则拷进 cache/shots → 同源视频回调 */
+    private void finishSystemVideo(int res, Uri uri) {
+        try { camPrefs().edit().remove(K_PEND_VIDEO).apply(); } catch (Throwable ignored) { }
+        try {
+            if (res != RESULT_OK) {
+                deleteUriQuiet(uri);
+                jsCallback("window.__onVideoCancel && window.__onVideoCancel()");
+                return;
+            }
+            long size = -1;
+            Cursor c = null;
+            try {
+                c = getContentResolver().query(uri, new String[]{OpenableColumns.SIZE}, null, null, null);
+                if (c != null && c.moveToFirst()) size = c.getLong(0);
+            } catch (Throwable ignored) { } finally { try { if (c != null) c.close(); } catch (Throwable ignored) { } }
+            if (size == 0) {
+                deleteUriQuiet(uri);
+                jsCallback("window.__onVideoCancel && window.__onVideoCancel()");
+                return;
+            }
+            long durMs = 0;
+            MediaMetadataRetriever mmr = new MediaMetadataRetriever();
+            try {
+                mmr.setDataSource(this, uri);
+                String d = mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION);
+                if (d != null) durMs = Long.parseLong(d);
+            } catch (Throwable ignored) { } finally { try { mmr.release(); } catch (Throwable ignored) { } }
+            if (durMs > (SYS_VIDEO_MAX_SEC + 1L) * 1000L) {
+                jsCallback("window.__onVideoErr && window.__onVideoErr('too-long')");
+                return;
+            }
+            if (size > SYS_VIDEO_MAX_BYTES) {
+                jsCallback("window.__onVideoErr && window.__onVideoErr('too-large')");
+                return;
+            }
+            InputStream in = getContentResolver().openInputStream(uri);
+            if (in == null) {
+                jsCallback("window.__onVideoCancel && window.__onVideoCancel()");
+                return;
+            }
+            File dir = new File(getCacheDir(), "shots");
+            if (!dir.exists()) dir.mkdirs();
+            File out = new File(dir, "vid_" + System.currentTimeMillis() + ".mp4");
+            long copied = 0;
+            boolean tooBig = false;
+            FileOutputStream fos = new FileOutputStream(out);
+            try {
+                byte[] buf = new byte[131072];
+                int n;
+                while ((n = in.read(buf)) > 0) {
+                    copied += n;
+                    if (copied > SYS_VIDEO_MAX_BYTES) { tooBig = true; break; }
+                    fos.write(buf, 0, n);
+                }
+            } finally {
+                try { in.close(); } catch (Throwable ignored) { }
+                try { fos.close(); } catch (Throwable ignored) { }
+            }
+            if (tooBig || copied == 0) {
+                try { out.delete(); } catch (Throwable ignored) { }
+                if (copied == 0) deleteUriQuiet(uri);
+                jsCallback(tooBig ? "window.__onVideoErr && window.__onVideoErr('too-large')"
+                        : "window.__onVideoCancel && window.__onVideoCancel()");
+                return;
+            }
+            long durSec = Math.round(durMs / 1000.0);
+            jsCallback("window.__onVideo && window.__onVideo('" + BASE + VIDEO_PREFIX + out.getName() + "'," + durSec + ")");
+        } catch (Throwable t) {
+            Log.w(TAG, "system video finish fail", t);
+            jsCallback("window.__onVideoCancel && window.__onVideoCancel()");
+        }
+    }
 
     private void startSelfie() {
         try {
@@ -549,7 +862,7 @@ public class MainActivity extends Activity {
         try {
             android.content.ContentValues v = new android.content.ContentValues();
             v.put(android.provider.MediaStore.Images.Media.DISPLAY_NAME,
-                    "rx_" + System.currentTimeMillis() + ".jpg");
+                    Brand.dir() + "_" + System.currentTimeMillis() + ".jpg");
             v.put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/jpeg");
             v.put(android.provider.MediaStore.Images.Media.RELATIVE_PATH,
                     android.os.Environment.DIRECTORY_PICTURES + "/" + Brand.dir());
@@ -591,7 +904,7 @@ public class MainActivity extends Activity {
         try {
             android.content.ContentValues v = new android.content.ContentValues();
             v.put(android.provider.MediaStore.Video.Media.DISPLAY_NAME,
-                    "vid_" + System.currentTimeMillis() + ".mp4");
+                    Brand.dir() + "_" + System.currentTimeMillis() + ".mp4");
             v.put(android.provider.MediaStore.Video.Media.MIME_TYPE, "video/mp4");
             v.put(android.provider.MediaStore.Video.Media.RELATIVE_PATH,
                     android.os.Environment.DIRECTORY_MOVIES + "/" + Brand.dir());
@@ -611,6 +924,10 @@ public class MainActivity extends Activity {
             return;
         }
         if (req == REQ_VIDEO_CAPTURE) {
+            // 系统相机录像回来的（占位 URI 在 prefs 里）；没占位才是自研录像页的结果
+            String pendV = null;
+            try { pendV = camPrefs().getString(K_PEND_VIDEO, null); } catch (Throwable ignored) { }
+            if (pendV != null) { finishSystemVideo(res, Uri.parse(pendV)); return; }
             String path = (res == RESULT_OK && data != null) ? data.getStringExtra(VideoRecordActivity.EXTRA_PATH) : null;
             if (path == null || !(new File(path)).isFile()) {
                 jsCallback("window.__onVideoCancel && window.__onVideoCancel()");
@@ -623,6 +940,10 @@ public class MainActivity extends Activity {
             return;
         }
         if (req == REQ_SELFIE) {
+            // 系统相机拍照回来的（占位 URI 在 prefs 里）；没占位才是自研 SelfieCamera 的结果
+            String pendP = null;
+            try { pendP = camPrefs().getString(K_PEND_PHOTO, null); } catch (Throwable ignored) { }
+            if (pendP != null) { finishSystemPhoto(res, Uri.parse(pendP)); return; }
             if (res == RESULT_OK && data != null) {
                 String path = data.getStringExtra("path");
                 if (path != null) {
@@ -641,6 +962,24 @@ public class MainActivity extends Activity {
     @Override
     public void onRequestPermissionsResult(int code, String[] perms, int[] results) {
         super.onRequestPermissionsResult(code, perms, results);
+        if (code == REQ_SYS_PERM_PHOTO) {
+            boolean ok = results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED;
+            if (ok) startSystemPhoto();
+            else {
+                Toast.makeText(this, "没给相机权限，拍不了", Toast.LENGTH_SHORT).show();
+                jsCallback("window.__onSelfieCancel && window.__onSelfieCancel()");
+            }
+            return;
+        }
+        if (code == REQ_SYS_PERM_VIDEO) {
+            boolean ok = results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED;
+            if (ok) startSystemVideo();
+            else {
+                Toast.makeText(this, "没给相机权限，录不了", Toast.LENGTH_SHORT).show();
+                jsCallback("window.__onVideoCancel && window.__onVideoCancel()");
+            }
+            return;
+        }
         if (code == REQ_CAMERA) {
             boolean ok = results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED;
             if (ok) startSelfie();

@@ -402,6 +402,30 @@
           <text class="row-arrow">›</text>
         </view>
         <view class="storage-note">{{ $t('settings.t101') }}</view>
+
+        <!-- 拍摄来源（85 号）：系统相机画质最好，但华为等会多一步 ✓ 确认、录像 4K 体积大 —— 给两个独立开关，随时可退回 App 内相机 -->
+        <view class="camset">
+          <text class="camset-title">{{ $t('cam.setTitle') }}</text>
+          <view class="set-row">
+            <view class="set-info">
+              <text class="set-name">{{ $t('cam.photoSys') }}</text>
+              <text class="set-sub">{{ $t('cam.photoSysSub') }}</text>
+            </view>
+            <view class="switch" :class="{ on: sysPhotoOn && sysCamOk, dis: !sysCamOk }" @tap="toggleSysPhoto" role="switch" :aria-checked="sysPhotoOn" :aria-label="$t('cam.photoSys')">
+              <view class="switch-dot"></view>
+            </view>
+          </view>
+          <view class="set-row">
+            <view class="set-info">
+              <text class="set-name">{{ $t('cam.videoSys') }}</text>
+              <text class="set-sub">{{ $t('cam.videoSysSub') }}</text>
+            </view>
+            <view class="switch" :class="{ on: sysVideoOn && sysCamOk, dis: !sysCamOk }" @tap="toggleSysVideo" role="switch" :aria-checked="sysVideoOn" :aria-label="$t('cam.videoSys')">
+              <view class="switch-dot"></view>
+            </view>
+          </view>
+          <text v-if="!sysCamOk" class="storage-note">{{ $t('cam.sysUnsupported') }}</text>
+        </view>
       </view>
 
       <!-- ⑤ 备份：卸载会把数据一起清掉，这里给一条回来的路 -->
@@ -891,7 +915,8 @@ import WheelPicker from '../../components/wheel-picker/wheel-picker.vue'
 import { LOCALES, currentLocale, setLocale, t, type LocaleId } from '../../locale'
 import { onLoad, onShow } from '@dcloudio/uni-app'
 import {
-  clearMoments, momentCount, storageInfo, releaseFullImages
+  clearMoments, momentCount, storageInfo, releaseFullImages,
+  camSysPref, setCamSysPref, sysCameraOk
 } from '../../services/moments'
 import { loadPersonaId, rotatePersonaId } from '../../domain/persona'
 import { clearAvatar } from '../../services/avatar'
@@ -903,6 +928,21 @@ import {
 
 /** 主动行为的开关与打扰程度。轻打扰的前提是用户随时能关 */
 const presenceCfg = ref(readPresenceCfg())
+
+/** 85 号：拍照 / 录像是否用手机自带相机（默认都开）；Android 10 以下或浏览器预览开关置灰 */
+const sysCamOk = ref(sysCameraOk())
+const sysPhotoOn = ref(camSysPref('photo'))
+const sysVideoOn = ref(camSysPref('video'))
+function toggleSysPhoto(): void {
+  if (!sysCamOk.value) return
+  sysPhotoOn.value = !sysPhotoOn.value
+  setCamSysPref('photo', sysPhotoOn.value)
+}
+function toggleSysVideo(): void {
+  if (!sysCamOk.value) return
+  sysVideoOn.value = !sysVideoOn.value
+  setCamSysPref('video', sysVideoOn.value)
+}
 const presenceLevels = computed<{ id: PresenceLevel; name: string; desc: string }[]>(() => [
   { id: 'rare', name: t('level.rare'), desc: t('level.rare_d') },
   { id: 'normal', name: t('level.normal'), desc: t('level.normal_d') },
@@ -3011,6 +3051,10 @@ onShow(() => {
 .storage-note {
   padding: 16rpx 0 4rpx; font: 400 max(22rpx, 11px)/1.5 var(--sans); color: var(--faint);
 }
+/* 拍摄来源（85 号）：存储管理卡底部两行开关，上面一道细线把它和存储统计分开 */
+.camset { margin-top: 10rpx; padding-top: 14rpx; border-top: 2rpx solid var(--line); }
+.camset-title { display: block; padding: 4rpx 0 2rpx; font: 600 max(22rpx, 11px)/1.4 var(--mono); letter-spacing: 2rpx; color: var(--muted); }
+.switch.dis { opacity: .38; }
 .compliance-line {
   display: flex;
   align-items: center;

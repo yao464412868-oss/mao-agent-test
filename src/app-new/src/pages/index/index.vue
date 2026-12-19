@@ -268,8 +268,8 @@
         <view v-if="hasText" class="send-btn" @touchstart.stop.prevent="sendText" @touchend.stop.prevent="sendText" @tap="sendText"><text>{{$t('chat.t17')}}</text></view>
         <block v-else>
           <!-- 召唤已收进 ＋ 面板：一排 5 个圆钮会把输入框压到 94px，placeholder 都显示不全 -->
-          <!-- P1-3：拍主子 1 击可达，96rpx 热区 -->
-          <view class="iconbtn" @tap="takePhoto" role="button" :aria-label="$t('a11y.photoTake')"><text aria-hidden="true">📷</text></view>
+          <!-- P1-3：拍主子 1 击可达，96rpx 热区；85 号起支持轻点拍照 / 长按录像 -->
+          <view class="iconbtn" @touchstart="onCamPressStart" @touchmove="onCamPressMove" @touchend="onCamPressEnd" @touchcancel="onCamPressEnd" @tap="onCamTap" role="button" :aria-label="$t('a11y.photoTake')"><text aria-hidden="true">📷</text></view>
           <view class="iconbtn" :class="{ hot: activePanel === 'tools', spin: activePanel === 'tools' }" @tap="togglePanel('tools')" role="button" :aria-label="$t('a11y.moreTools')" :aria-expanded="activePanel === 'tools'"><text aria-hidden="true">＋</text></view>
         </block>
       </view>
@@ -1687,7 +1687,73 @@ const { shotPhoto, closeShot, lastCatLine, takePhoto, takeVideo } = useCamera({
   messages,
   showToast,
   closePanel: () => { activePanel.value = null },
+  beforeCamera: camBefore,
 })
+
+/* ===== 相机入口手势（85 号）：轻点拍照、长按 ≥0.45 秒录像；首次进系统相机弹一次说明卡 ===== */
+const CAM_TIP_KEY = 'cat_cam_tip_v1'
+let camPressTimer: ReturnType<typeof setTimeout> | null = null
+let camPressX = 0
+let camPressY = 0
+let camLongFired = false
+let camSuppressTap = false
+let camTipBusy = false
+
+async function camBefore(kind: 'photo' | 'video'): Promise<boolean> {
+  try { if (localStorage.getItem(CAM_TIP_KEY) === '1') return true } catch { /* 忽略 */ }
+  if (camTipBusy) return false
+  camTipBusy = true
+  let ok = true
+  try {
+    ok = !!(await dlg.value?.ask({
+      title: t('cam.tipTitle'),
+      content: kind === 'photo' ? t('cam.tipPhoto') : t('cam.tipVideo'),
+      confirmText: t('cam.tipGo'),
+      cancelText: t('common.cancel')
+    }))
+  } finally { camTipBusy = false }
+  if (!ok) return false
+  try { localStorage.setItem(CAM_TIP_KEY, '1') } catch { /* 忽略 */ }
+  return true
+}
+
+function clearCamPress(): void {
+  if (camPressTimer) { clearTimeout(camPressTimer); camPressTimer = null }
+}
+
+function onCamPressStart(e: any): void {
+  const p = e && e.touches && e.touches[0]
+  if (!p) return
+  camPressX = Number(p.clientX) || 0
+  camPressY = Number(p.clientY) || 0
+  camLongFired = false
+  clearCamPress()
+  camPressTimer = setTimeout(() => {
+    camPressTimer = null
+    camLongFired = true
+    camSuppressTap = true
+    setTimeout(() => { camSuppressTap = false }, 600)
+    void takeVideo()
+  }, 450)
+}
+
+function onCamPressMove(e: any): void {
+  const p = e && e.touches && e.touches[0]
+  if (!p) return
+  const dx = (Number(p.clientX) || 0) - camPressX
+  const dy = (Number(p.clientY) || 0) - camPressY
+  if (dx * dx + dy * dy > 144) clearCamPress()   // 手指移开 12px：当滑动，不算长按
+}
+
+function onCamPressEnd(): void {
+  clearCamPress()
+}
+
+function onCamTap(): void {
+  if (camLongFired) { camLongFired = false; return }
+  if (camSuppressTap) { camSuppressTap = false; return }
+  void takePhoto()
+}
 
 /* ---- 文字输入与发送 ---- */
 /**
@@ -4280,6 +4346,7 @@ onUnmounted(() => {
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
   box-shadow: inset 0 2rpx 0 rgba(255, 255, 255, .9);
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
 }
 .iconbtn.hot { color: var(--rust); border-color: rgba(169, 80, 47, .45); background: rgba(255, 255, 255, .92); }
 .iconbtn.spin { transform: rotate(45deg); }
