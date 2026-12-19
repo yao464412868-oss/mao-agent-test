@@ -145,6 +145,7 @@
             <text class="fb-b" role="button" @tap="fb(true)">{{ $t('wikiIn.fbYes') }}</text>
             <text class="fb-b" role="button" @tap="fb(false)">{{ $t('wikiIn.fbNo') }}</text>
           </template>
+          <text class="fb-b" role="button" @tap="copyAns">{{ $t('wikiIn.fbCopy') }}</text>
         </view>
         <!-- 93 号：时间表卡 → 显示你家的记录；去档案可记一笔 -->
         <view v-if="recordLine" class="rec-row">
@@ -406,7 +407,12 @@ function onInput() {
       if (prof && typeof (prof as any).weightKg === 'number' && (prof as any).weightKg > 0) weightKg = (prof as any).weightKg
     } catch { /* 无档案 */ }
     answerWiki2(key, { locale: localStorage.getItem('cat_locale_v1') || 'zh-Hans', ageMonths, weightKg })
-      .then(a => { if (seq === answerSeq) answer.value = a; refreshRecordLine() })
+      .then(a => {
+        if (seq !== answerSeq) return
+        answer.value = a; refreshRecordLine()
+        // 完全没答上（无卡无词条）→ 记进本机缺口池
+        if (!a.cards.length && !a.rows.length) collectGap(key)
+      })
       .catch(() => { /* 懒加载失败：保留旧检索结果 */ })
   }
 }
@@ -470,6 +476,38 @@ function fb(helpful: boolean) {
     localStorage.setItem(KEY, JSON.stringify(arr))
   } catch { /* 忽略 */ }
   fbDone.value = true
+}
+/** 93 号 P2：复制这张答案卡（纯文本带走） */
+function copyAns() {
+  const c = answer.value.cards[0]
+  if (!c) return
+  const h = isHant()
+  const lines: string[] = [c.title, c.lead]
+  if (c.now && c.now.length) lines.push((h ? '現在做：' : '现在做：') + c.now.join('；'))
+  if (c.dont && c.dont.length) lines.push((h ? '不要做：' : '不要做：') + c.dont.join('；'))
+  if (c.red && c.red.length) lines.push((h ? '別等：' : '别等：') + c.red.join('；'))
+  const s = c.citations && c.citations[0]
+  if (s) lines.push((h ? '來源：' : '来源：') + (s.org || s.title) + (s.updated ? ' · ' + s.updated : ''))
+  lines.push(h ? '來自 AI貓記 百科 · 科普參考，不作診斷' : '来自 AI猫记 百科 · 科普参考，不作诊断')
+  try {
+    uni.setClipboardData({
+      data: lines.join('\n'),
+      success: () => { uni.showToast({ title: t('wikiIn.fbCopied'), icon: 'none' }) },
+    })
+  } catch { /* 忽略 */ }
+}
+
+/** 93 号 P2：缺口池 —— 没答上的问题只存本机（≤100 条，去重），供后续补内容 */
+function collectGap(text: string) {
+  try {
+    const K = 'cat_wiki_gap_v1'
+    const arr = JSON.parse(localStorage.getItem(K) || '[]')
+    if (!arr.some((x: any) => x && x.q === text)) {
+      arr.push({ q: text, at: Date.now() })
+      while (arr.length > 100) arr.shift()
+      localStorage.setItem(K, JSON.stringify(arr))
+    }
+  } catch { /* 忽略 */ }
 }
 
 async function addTodo(card: AnswerCardType) {

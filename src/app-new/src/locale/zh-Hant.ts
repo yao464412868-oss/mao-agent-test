@@ -780,6 +780,8 @@ export default {
     fbYes: '有用',
     fbNo: '沒用',
     fbDone: '已記下（只存本機）',
+    fbCopy: '複製答案',
+    fbCopied: '已複製答案',
     wizTitle: '沒找到？點一下你說的情況',
     wizBack: '‹ 重選',
     wizAsk: '哪兒？',

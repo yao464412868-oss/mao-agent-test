@@ -771,6 +771,8 @@ export default {
     fbYes: '有用',
     fbNo: '没用',
     fbDone: '已记下（只存本机）',
+    fbCopy: '复制答案',
+    fbCopied: '已复制答案',
     wizTitle: '没找到？点一下你说的情况',
     wizBack: '‹ 重选',
     wizAsk: '哪儿？',
