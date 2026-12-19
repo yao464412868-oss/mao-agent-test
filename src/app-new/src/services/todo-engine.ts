@@ -149,20 +149,30 @@ function matchTimePart(text: string): TimeHit | null {
   }
 
   // 2) 上午/下午/晚上 + 数字点（含“3点半 / 三点十五分”）
-  const clock = /(上午|早上|早晨|中午|下午|傍晚|晚上|夜里|晚)?\s*(\d{1,2}|[零一二三四五六七八九十两]{1,3})\s*[点时](\d{1,2}|[零一二三四五六七八九十两]{1,3})?\s*(分|半)?/.exec(text);
-  if (clock) {
-    let h = parseCNNum(clock[2]);
-    if (h == null) return null;
-    let mi = clock[3] ? (parseCNNum(clock[3]) ?? 0) : 0;
-    if (clock[4] === '半') mi = 30;
-    const period = clock[1];
+  //    「大一点」「有一点」「快一点」「一点点」里的“一点”不是 01:00 —— 逐个匹配并校验上下文，
+  //    不合法就继续找后面的真正时刻（「大一点，明天下午三点提醒我」仍能命中三点）。
+  const clockRe = /(上午|早上|早晨|中午|下午|傍晚|晚上|夜里|晚)?\s*(\d{1,2}|[零一二三四五六七八九十两兩]{1,3})\s*[点时點](\d{1,2}|[零一二三四五六七八九十两兩]{1,3})?\s*(分|半)?/g;
+  const DEG_BEFORE = /[大小多少好差早晚快慢高低远近老新强弱长短轻重深浅贵便宜有太更最这那哪吃喝玩睡走跑拿做买看些]/;
+  let cm: RegExpExecArray | null;
+  while ((cm = clockRe.exec(text))) {
+    const rawNum = cm[2];
+    const period = cm[1] || '';
+    // 「一点」且无时段词：前一字是程度/动词（大一点/有一点/吃一点…）或后面紧跟“点/些/儿” → 不是时刻
+    if (rawNum === '一' && !period) {
+      const before = cm.index > 0 ? text[cm.index - 1] : '';
+      const after = text[cm.index + cm[0].length] || '';
+      if (DEG_BEFORE.test(before) || /[点點些儿兒]/.test(after)) { clockRe.lastIndex = cm.index + 1; continue; }
+    }
+    let h = parseCNNum(rawNum);
+    if (h == null) { clockRe.lastIndex = cm.index + 1; continue; }
+    let mi = cm[3] ? (parseCNNum(cm[3]) ?? 0) : 0;
+    if (cm[4] === '半') mi = 30;
     if ((period === '下午' || period === '傍晚' || period === '晚上' || period === '夜里' || period === '晚') && h < 12) h += 12;
     if (period === '中午' && h < 11) h += 12;
     if (h > 23) h %= 24;
     if (mi > 59) mi = 0;
-    return { hour: h, minute: mi, text: clock[0], index: clock.index };
+    return { hour: h, minute: mi, text: cm[0], index: cm.index };
   }
-
   // 3) 只有时段词 → 合理默认值
   const p = /(上午|早上|早晨|中午|下午|傍晚|晚上|夜里|晚)/.exec(text);
   if (p) {
@@ -267,10 +277,14 @@ function matchRelativeOffset(text: string, now: Date): { date: Date; text: strin
 const TODO_KEYWORDS = [
   '记得', '提醒', '别忘了', '别忘', '待会', '一会儿', '待会儿',
   '周末', '周未', '明天', '后天', '下周', '这周', '本周', '改天',
-  '约了', '要去', '得去', '记得买', '得', '该'
-  // 刻意不放「带它」「给它」：实测「我还给它换了个大盆」会被判成待办，
-  // 猫回「啥时候啊？给个准话。」—— 主人只是在说一件事。
+  '约了', '要去', '得去', '记得买'
 ];
+/**
+ * 「得 / 该」只能在后面紧跟动作时才算待办意图：
+ *   「我得去买猫粮」「该给猫驱虫了」✅；「觉得买什么样的比较好」「记得」的“得”❌
+ * （原来把单字放进 includes 数组，导致「你觉得…」被当成待办反问「啥时候」）
+ */
+const TODO_INTENT_RE = /(?:得|该|該)(?=去|回|给|給|把|买|買|交|做|洗|吃|喂|餵|打|约|約|看|找|办|辦|收拾|准备|準備|换|換|修)/;
 
 /**
  * 这句是不是在说「猫现在状态不对」？（蔫 / 只吃几口 / 吐 / 拉稀 / 躲起来…）
@@ -306,13 +320,23 @@ export function quickScreenTodo(text: string): { likely: boolean; timeHit?: stri
   if (!text) return { likely: false };
   // 症状陈述不是待办（见 looksLikeHealthReport）
   if (looksLikeHealthReport(text)) return { likely: false };
-  const kw = TODO_KEYWORDS.some(k => text.indexOf(k) >= 0);
+  const kw = TODO_KEYWORDS.some(k => text.indexOf(k) >= 0) || TODO_INTENT_RE.test(text);
+  // 明确在要求记提醒：只要有这些词，问句/金额都不拦（「明天三点提醒我交100元电费」仍是待办）
+  // 「记得」后面要跟动作/时间才算要记提醒；「你还记得…吗」是回忆问句，不算
+  const explicitReminder = /提醒|別忘|别忘|闹钟|鬧鐘|叫我|喊我|盯一下|记一下|記一下|记得(?=给|給|买|買|带|帶|交|要|吃|喝|明|后|後|去|回|早上|晚上|下午|上午|中午|周|週|月|点|點)/.test(text);
+  // 咨询/征求意见（「你觉得买什么样的比较好？」「推荐哪款？」）且没有明确提醒意图 → 不是待办
+  const consult = /[?？]|吗|嗎|呢|怎么样|怎麼樣|怎样|怎樣|什么样|什麼樣|哪种|哪種|哪款|哪个|哪個|哪里|哪裡|什么好|什麼好|买什么|買什麼|推荐|推薦|建议|建議|好不好|行不行|值不值|要不要|该不该|該不該|可以吗|可以嗎|怎么选|怎麼選|如何选|如何選/.test(text);
+  if (!explicitReminder && consult) return { likely: false };
+  // 已经发生的消费陈述（「今天花了 89 块买猫粮」）→ 交给记账建议与正常聊天，不进待办
+  const hasMoney = /(?:\d+(?:\.\d+)?|[零一二两兩三四五六七八九十百千万]+)\s*(?:块|塊|元|毛|角|rmb|¥|￥)/i.test(text);
+  const spent = /花了|花掉|付了|支付了|消费了|消費了|支出|刚买|剛買|买了|買了/.test(text);
+  if (!explicitReminder && hasMoney && spent) return { likely: false };
 
   const strongIntent = /记得|提醒|别忘了|别忘|我要|要去|得去|约了/.test(text);
   // 动作表不能只收"买/去/看"这类，还得覆盖日常安排；
   // 但也绝不能宽到「赶」「起」这种 —— 那会把「明天要早起赶飞机」判成待办。
   // 「罐头 / 猫粮」这种名词也不许进来：「今天只吃了几口罐头」会靠它过筛成待办。
-  const action = /买|去|看|洗|打|带|约|交|拿|取|送|寄|喂|换|修|做|办|收拾|遛|剪|医院|开会|上班|上课|面试|见面|聚餐|出差|搬家|体检|挂号|报名|缴费/.test(text);
+  const action = /买|去|看|洗|打|带|约|交|拿|取|送|寄|喂|餵|换|換|修|做|办|辦|收拾|遛|剪|给|給|驱|驅|梳|医院|醫院|开会|開會|上班|上课|上課|面试|面試|见面|見面|聚餐|出差|搬家|体检|體檢|挂号|掛號|报名|報名|缴费|繳費/.test(text);
   const time = matchChineseColloquial(text, new Date());
 
   // 去掉时间后的残余太短（如“明天吧”“知道了”）→ 不是新待办

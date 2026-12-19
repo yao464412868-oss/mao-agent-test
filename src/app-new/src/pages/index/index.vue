@@ -440,8 +440,8 @@ import NearbySheet from '../../components/nearby-sheet/nearby-sheet.vue'
 import { dueDose } from '../../services/prescription'
 import { generate, loadEngine, cancelGenerate } from '../../services/ai-engine'
 import {
-  REPLY_TARGET_MIN, REPLY_TARGET_MAX, REPLY_MAX_TOKENS, REPLY_HARD_CHARS,
-  HISTORY_ROUNDS, HISTORY_USER_CHARS, HISTORY_CAT_CHARS, HISTORY_TOTAL_CHARS
+  REPLY_TARGET_MIN, REPLY_TARGET_MAX, REPLY_LONG_MAX, REPLY_MAX_TOKENS, REPLY_HARD_CHARS, REPLY_MAX_PARAS,
+  getContextLimits, estimateTokens
 } from '../../services/chat-limits'
 import { buildCloudSystemPrompt, detectOwnerMood, personaBrief } from '../../domain/persona-brief'
 import { generateOnDevice } from '../../services/device-llm'
@@ -488,10 +488,15 @@ function loadHistory(): Msg[] {
     })
   } catch { return [] }
 }
+/** 本地最多保留的聊天条数：防止长期聊天把 localStorage 5–10MB 配额撑爆（超出丢最旧） */
+const MAX_STORED_MSGS = 2000
 function saveHistory(list: Msg[]) {
   try {
     const store = (globalThis as any).localStorage
-    if (store) store.setItem(CHAT_KEY, JSON.stringify(list))
+    if (store) {
+      const arr = list.length > MAX_STORED_MSGS ? list.slice(-MAX_STORED_MSGS) : list
+      store.setItem(CHAT_KEY, JSON.stringify(arr))
+    }
   } catch { /* 隐私模式忽略 */ }
 }
 
@@ -768,6 +773,18 @@ const RECALL_TPL: Record<string, string[]> = {
   p006: ['{m}，记着呢——罐头也记着。', '记得，{m}，那天还开了罐头。'],
   p007: ['记得啊，{m}，我还能背呢。', '{m}？这题我会。'],
   p008: ['记得的，{m}。', '嗯，{m}，我一直记着。']
+}
+
+/** 问「还记得…吗」但记忆里确实没有：坦白没听过 + 邀请再说一遍（不嘲讽、不编造） */
+const RECALL_UNKNOWN: Record<string, string[]> = {
+  p001: ['你没跟我说过这个。现在说了，本喵记着。', '不记得，你又没提过。'],
+  p002: ['（歪头）这桩事你没跟本宫说过呀。', '本宫没听过这个，说来听听？'],
+  p003: ['……你没说过这个。', '唔，不记得了。你告诉我嘛。'],
+  p004: ['你没跟我说过这个呀，现在告诉我，我会记住的！', '这个我真不记得了，你再讲一遍好不好？'],
+  p005: ['你没说过。', '不记得。'],
+  p006: ['没听你说过这个。说来听听？', '不记得了，你再说一遍。'],
+  p007: ['这题超纲了，你没跟我说过呀。', '没说过吧？你再讲讲。'],
+  p008: ['你没跟我说过这个呀，现在告诉我，我记着。', '这个我不记得了，你再慢慢说一遍？']
 }
 
 /**
@@ -2310,10 +2327,11 @@ function onReminderAction(m: Msg, action: ReminderAction) {
  * 接着 B 的话往下说，这正是"串味"的另一半原因。
  */
 function buildHistory(): { user: string; cat: string; catName?: string }[] {
+  const lim = getContextLimits()
   // 群聊一轮最多 3–4 条（主人 1 + 2–3 只猫），按轮数×4 往前多取一些原始消息
   const recent = messages.value
     .filter(m => m.type === 'me' || m.type === 'cat')
-    .slice(-(HISTORY_ROUNDS * 4))
+    .slice(-(lim.rounds * 4))
   const turns: { user: string; cat: string; catName?: string }[] = []
   let cur: { user: string; cat: string; catName?: string } = { user: '', cat: '' }
   for (const m of recent) {
@@ -2334,27 +2352,29 @@ function buildHistory(): { user: string; cat: string; catName?: string }[] {
     }
   }
   if (cur.user || cur.cat) turns.push(cur)
-  // 统一口径（services/chat-limits.ts）：最近 HISTORY_ROUNDS 轮、单轮字数上限 + 总字数预算；
-  // 从最新一轮往前装，超预算就丢最旧的 —— 便宜模型不会超窗、费用/延迟不会随聊天记录无限涨。
-  const limited = turns.slice(-HISTORY_ROUNDS).map(x => ({
-    user: String(x.user || '').slice(0, HISTORY_USER_CHARS),
-    cat: String(x.cat || '').slice(0, HISTORY_CAT_CHARS),
+  // 统一口径（services/chat-limits.ts，设置页可切 标准/深聊/极致）：
+  // 最近 lim.rounds 轮 + 单轮字数上限 + 总字数 / token 双预算；从最新一轮往前装，超了丢最旧。
+  const limited = turns.slice(-lim.rounds).map(x => ({
+    user: String(x.user || '').slice(0, lim.userChars),
+    cat: String(x.cat || '').slice(0, lim.catChars),
     catName: x.catName
   }))
-  let total = 0
+  let total = 0, tokens = 0
   const kept: { user: string; cat: string; catName?: string }[] = []
   for (let i = limited.length - 1; i >= 0; i--) {
     const it = limited[i]
     const len = it.user.length + it.cat.length
-    if (kept.length && total + len > HISTORY_TOTAL_CHARS) break
+    const tk = estimateTokens(it.user) + estimateTokens(it.cat) + 8
+    if (kept.length && (total + len > lim.totalChars || tokens + tk > lim.tokenBudget)) break
     kept.unshift(it)
     total += len
+    tokens += tk
   }
   return kept
 }
 
 /**
- * 台词清洗：去思考标签 / 压空白 / 去首尾引号 / 限长 REPLY_HARD_CHARS 字（chat-limits.ts）。
+ * 台词清洗：去思考标签 / 压段内空白 / 去首尾引号 / 最多 3 段 / 限长 REPLY_HARD_CHARS 字（chat-limits.ts）。
  *
  * 动作描写（如「（耳朵抖抖）」）不再粗暴删掉——那是人格的一部分，
  * SillyTavern / Character.ai 都把动作当作角色表达保留。
@@ -2370,8 +2390,11 @@ function cleanAIText(raw: any): string {
   s = s.replace(/[；;]\s*\[[^\]]{1,8}\][\s\S]*$/, '')
   s = s.replace(/\[[^\]]{1,8}\][^，。！？]{0,30}$/, '')
   s = stripInternalMarks(s)
-  s = s.replace(/\s+/g, ' ').trim()
-  s = s.replace(/^[「『"'“”]+/, '').replace(/[」』"'“”]+$/, '')
+  // 允许最多 REPLY_MAX_PARAS 段（换行分开的小点/两句话）：段内多余空白压成单空格，空行去掉
+  const paras = s.split(/\r?\n/).map(x => x.replace(/\s+/g, ' ').trim()).filter(Boolean)
+  s = paras.slice(0, REPLY_MAX_PARAS).join('\n')
+  // 首尾引号逐段清（模型有时每个小点都加引号）
+  s = s.split('\n').map(x => x.replace(/^[「『"'“”]+/, '').replace(/[」』"'“”]+$/, '').trim()).filter(Boolean).join('\n')
   return s.slice(0, REPLY_HARD_CHARS).trim()
 }
 
@@ -2615,12 +2638,12 @@ async function generateShortLine(userText: string, speaker: CatSpeaker): Promise
   const ageShort = ageShortOf(speaker?.id || activePetId() || 'legacy')
   const sys = '你是' + speaker.name + '，一只猫。你的性格：' + p.voice + '。'
     + (ageShort ? '你今年' + ageShort + '。' : '')
-    + '说话用一到两个短句，' + REPLY_TARGET_MIN + '-' + REPLY_TARGET_MAX + ' 字，用你自己的语气，像真猫说话。'
+    + '说话用一到两个短句，' + REPLY_TARGET_MIN + '-' + REPLY_TARGET_MAX + ' 字；认真问建议时可以讲到 ' + REPLY_LONG_MAX + ' 字，用你自己的语气，像真猫说话。'
     + (hist ? '\n\n之前的对话：\n' + hist : '')
   const text = await generateOnDevice({
     systemPrompt: sys,
     userText: '\n主人：' + userText + '\n你：',
-    maxTokens: 100,
+    maxTokens: 180,
     temperature: 1.0
   })
   const clean = cleanAIText(text)
@@ -2737,17 +2760,17 @@ async function triggerReply(userText = '', turn: TodoTurn = {}) {
     return false
   }
   const guard = classifyRxIntent(userText)
+  /** 急症要跳的分诊卡：等安全回复气泡真正上屏后再跳（原来 900ms 定时抢在气泡节奏前触发，
+   *  onHide 把在途回复作废 → 返回聊天这条用户消息永远没有猫回复）。 */
+  let urgentJump: string | null = null
   if (guard.intercepted && guard.reply) {
     line = guard.reply
     hardBlocked = true
     // 93 号：急症直开对应分诊卡（不再跳 42 条列表让用户自己找）
     if (guard.reason === 'emergency' && guard.urgentHit) {
       const hit = guard.urgentHit
-      setTimeout(() => {
-        const id = hit.entryId || 'urinary_obstruction'
-        const q = '?id=' + encodeURIComponent(id) + '&from=chat-urgent' + (hit.cardId ? '&card=' + encodeURIComponent(hit.cardId) : '')
-        uni.navigateTo({ url: '/pages/wiki/detail' + q, fail: () => {} })
-      }, 900)
+      const id = hit.entryId || 'urinary_obstruction'
+      urgentJump = '?id=' + encodeURIComponent(id) + '&from=chat-urgent' + (hit.cardId ? '&card=' + encodeURIComponent(hit.cardId) : '')
     }
   } else if (await tryWikiLite(userText)) {
     // line / wikiCite / wikiEntryId / hardBlocked 已在 tryWikiLite 里设好
@@ -2821,6 +2844,20 @@ async function triggerReply(userText = '', turn: TodoTurn = {}) {
   if (!hardBlocked && !line && userText) {
     const own = answerOwnerFact(userText, speaker)
     if (own) line = own
+  }
+
+  // ③-recall：问「还记得…吗」——有这只猫的记忆就用它口气说事实；没记过就坦白说没听过，
+  // 不再掉进通用 recall 台词池（新用户第一句「你还记得它怕打雷吗」回「这种事也值得问？」太伤人）。
+  if (!hardBlocked && !line && userText && /还记得|還記得|記不記得|记不记得|记得.{0,14}[吗嗎]|記得.{0,14}[嗎嗎]|说过|說過|上次说|上次說|之前说|之前說/.test(userText)) {
+    const catId = speaker?.id || activePetId() || 'legacy'
+    const mems = searchMemories(catId, userText, 1)
+    const p = (speaker?.persona || personaId) as string
+    if (mems.length) {
+      line = pickLine(RECALL_TPL[p] || RECALL_TPL.p001, 'recall:' + p).replace(/\{m\}/g, mems[0].slice(0, 24))
+    } else {
+      line = pickLine(RECALL_UNKNOWN[p] || RECALL_UNKNOWN.p001, 'recall0:' + p)
+    }
+    hardBlocked = true
   }
 
   // ④ 主人倾诉难过 → 本地确定性共情台词，不进模型。
@@ -3075,6 +3112,16 @@ async function triggerReply(userText = '', turn: TodoTurn = {}) {
     // 声源仍是 tts-server（神经网络音色），连不上才回落到系统语音。
     scrollToBottom()
 
+    // 急症：安全回复气泡已经 push 并上屏，再稍等片刻翻到分诊详情；返回聊天能看到这条回复
+    if (urgentJump) {
+      const target = urgentJump
+      urgentJump = null
+      setTimeout(() => {
+        if (mySeq !== genSeq) return
+        try { uni.navigateTo({ url: '/pages/wiki/detail' + target, fail: () => {} }) } catch { /* 忽略 */ }
+      }, 420)
+    }
+
     // 群聊接力：这一轮该不该有第二只猫开口，由场景决定 ——
     // 主人骂猫时一定有人出来劝架（这是"群"的关键时刻，不能靠运气）；
     // 普通闲聊则按时冷时热抽，避免三只猫同时抢麦。
@@ -3113,7 +3160,7 @@ function replyRhythm(line: string): number {
   const t = String(line || '')
   // 字数只算台词本身：动作描写"（甩甩尾巴）"不算在说话里，但它需要额外时间
   const bare = t.replace(/（[^）]*）/g, '').replace(/[「」\s]/g, '')
-  let base = bare.length <= 8 ? 620 : bare.length <= 16 ? 900 : bare.length <= 40 ? 1150 : 1400
+  let base = bare.length <= 8 ? 620 : bare.length <= 16 ? 900 : bare.length <= 40 ? 1150 : bare.length <= 100 ? 1400 : 1600
   // 带动作的：它得先把爪子抬起来
   if (/（[^）]*）/.test(t)) base += 260
   // 刚聊过（60 秒内）：熟人越聊越快
@@ -4246,7 +4293,7 @@ onUnmounted(() => {
 }
 
 /* 气泡内部结构 */
-.quote { display: block; font: 600 var(--fs-sub)/1.7 var(--serif); letter-spacing: 1rpx; }
+.quote { display: block; font: 600 var(--fs-sub)/1.7 var(--serif); letter-spacing: 1rpx; white-space: pre-wrap; }
 /* 动作是舞台提示，不是台词：小一号、淡一档、不抢行 */
 .q-act { font-size: .9em; font-weight: 400; color: rgba(33, 30, 26, .46); }
 .byline {

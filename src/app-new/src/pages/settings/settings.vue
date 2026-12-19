@@ -205,6 +205,18 @@
               <view class="switch-dot"></view>
             </view>
           </view>
+
+          <!-- 上下文长度：三档预设（改 chat-limits.ts 的口径，下一次聊天立即生效） -->
+          <view class="ctx-box">
+            <text class="api-label">{{$t('settings.ctxTitle')}}</text>
+            <view class="ctx-opts">
+              <view v-for="op in CTX_OPTS" :key="op.id" class="ctx-opt" :class="{ on: ctxPreset === op.id }" @tap="chooseCtx(op.id)" role="radio" :aria-checked="ctxPreset === op.id">
+                <text class="ctx-name">{{$t(op.lk)}}</text>
+                <text class="ctx-sub">{{$t(op.sk)}}</text>
+              </view>
+            </view>
+            <text class="note">{{$t('settings.ctxNote')}}</text>
+          </view>
         </view>
         </block>
       </view>
@@ -1470,6 +1482,7 @@ function archiveCurrent() {
 
 /* ===== ① 对话引擎 ===== */
 import { loadEngine, saveEngine, type EngineId } from '../../services/ai-engine'
+import { getContextPreset, setContextPreset, type ContextPreset } from '../../services/chat-limits'
 import { isH5 } from '../../services/platform'
 import { WIKI2_VERSION } from '../../services/wiki2/repo'
 
@@ -1479,6 +1492,18 @@ const apiKey = ref(initialEngine.apiKey)
 const cloudBase = ref(initialEngine.cloudBase)
 const cloudModel = ref(initialEngine.model)
 const allowCloudFallback = ref(initialEngine.allowCloudFallback)
+/** 聊天上下文长度档位（services/chat-limits.ts）：标准 / 深聊 / 极致 */
+const ctxPreset = ref<ContextPreset>(getContextPreset())
+const CTX_OPTS: { id: ContextPreset; lk: string; sk: string }[] = [
+  { id: 'standard', lk: 'settings.ctxStd', sk: 'settings.ctxStdSub' },
+  { id: 'deep', lk: 'settings.ctxDeep', sk: 'settings.ctxDeepSub' },
+  { id: 'extreme', lk: 'settings.ctxExtreme', sk: 'settings.ctxExtremeSub' }
+]
+function chooseCtx(id: ContextPreset) {
+  ctxPreset.value = id
+  setContextPreset(id)
+  showToast(say('toast.t036'))
+}
 /** 进阶设置默认收起：默认版只给"本机模型"，不逼用户配 Key */
 const advanced = ref(initialEngine.engine === 'cloud' || initialEngine.engine === 'preset' || !!initialEngine.apiKey)
 
@@ -2858,6 +2883,19 @@ onShow(() => {
   padding-top: 24rpx;
   border-top: 2rpx solid var(--line);
 }
+/* 上下文长度三档 */
+.ctx-box { margin-top: 16rpx; padding-top: 14rpx; border-top: 2rpx solid var(--line-soft); }
+.ctx-opts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10rpx; margin: 12rpx 0 10rpx; }
+.ctx-opt {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  min-height: 84rpx; padding: 10rpx 6rpx; box-sizing: border-box; text-align: center;
+  border-radius: 18rpx; border: 2rpx solid var(--line); background: rgba(255,255,255,.55);
+}
+.ctx-opt.on { border-color: var(--rust); background: var(--rust-soft); }
+.ctx-name { font: 600 max(24rpx, 12px)/1.2 var(--sans); color: var(--ink); }
+.ctx-opt.on .ctx-name { color: var(--rust-deep); }
+.ctx-sub { margin-top: 4rpx; font: 400 max(20rpx, 11px)/1.25 var(--mono); color: var(--faint); white-space: nowrap; }
+
 .api-label {
   display: block;
   font: 600 var(--fs-micro)/1 var(--mono);

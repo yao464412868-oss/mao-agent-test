@@ -105,7 +105,7 @@ export type CloudPayload = LocalPayload & { systemPrompt: string }
 export type GeneratePayload = LocalPayload & { systemPrompt?: string }
 
 import { generateOnDevice } from './device-llm'
-import { REPLY_MAX_TOKENS, HISTORY_USER_CHARS, HISTORY_CAT_CHARS } from './chat-limits'
+import { REPLY_MAX_TOKENS, getContextLimits } from './chat-limits'
 
 /**
  * 按当前引擎路由生成。
@@ -179,7 +179,7 @@ export async function generate(payload: GeneratePayload, maxTokens = REPLY_MAX_T
           userText: payload.userText,
           // 端侧别放开了生成：模拟器上 20 个字要 100 秒，真机也要十几秒。
           // 猫台词本来就是一句话，60 tokens 足够，等得久比说得短更伤体验。
-          maxTokens: Math.min(maxTokens, 120)
+          maxTokens: Math.min(maxTokens, 200)
         })
       } catch (e) {
         console.warn('[engine] 端侧模型不可用，尝试本机服务', e)
@@ -202,44 +202,62 @@ export async function generate(payload: GeneratePayload, maxTokens = REPLY_MAX_T
   const timer = setTimeout(() => controller.abort(), 20000)
   try {
     const base = cfg.cloudBase.replace(/\/$/, '')
-    const resp = await fetch(base + '/chat/completions', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: 'Bearer ' + cfg.apiKey
-      },
-      body: JSON.stringify({
-        model: cfg.model,
-        // 把最近几轮真按 user/assistant 顺序放进 messages。
-        // 原来只有 system + 当前一句，system 里那点历史描述模型常常当背景忽略，
-        // 所以每句都像新话题。走标准多轮结构，模型才会真的接着聊。
-        messages: [
-          { role: 'system', content: payload.systemPrompt },
-          // 多轮历史：条数 / 总字数已在 buildHistory() 按 HISTORY_ROUNDS / HISTORY_TOTAL_CHARS 裁好；
-          // 这里逐条按单轮字数上限兜底截断，不再写死只带 5 轮
-          ...(Array.isArray(payload.history) ? payload.history.flatMap((h: any) => [
-            { role: 'user', content: String(h.user || '').slice(0, HISTORY_USER_CHARS) },
-            {
-              role: 'assistant',
-              // 别的猫说的话要标上名字，否则模型会当成"我自己说过的"
-              content: ((h.catName && h.catName !== payload.petName ? '（' + h.catName + '）' : '') +
-                String(h.cat || '')).slice(0, HISTORY_CAT_CHARS)
-            }
-          ]).filter((m: any) => m.content) : []),
-          { role: 'user', content: payload.userText }
-        ],
-        max_tokens: Math.min(maxTokens, REPLY_MAX_TOKENS),
-        temperature: 0.85
-      }),
-      signal: controller.signal
-    })
-    if (!resp.ok) throw new Error('cloud HTTP ' + resp.status)
-    const data = await resp.json()
-    const text = data && data.choices && data.choices[0]
-      ? data.choices[0].message?.content || ''
-      : ''
-    if (!text) throw new Error('cloud empty')
-    return String(text)
+    const lim = getContextLimits()
+    const sysPrompt = payload.systemPrompt
+    const userNow = String(payload.userText || '')
+    // 多轮历史：条数 / 总字数已在 buildHistory() 按当前上下文档位裁好；这里按单轮上限兜底截断
+    const buildMessages = (hist: any[]) => [
+      { role: 'system', content: sysPrompt },
+      ...(Array.isArray(hist) ? hist.flatMap((h: any) => [
+        { role: 'user', content: String(h.user || '').slice(0, lim.userChars) },
+        {
+          role: 'assistant',
+          // 别的猫说的话要标上名字，否则模型会当成"我自己说过的"
+          content: ((h.catName && h.catName !== payload.petName ? '（' + h.catName + '）' : '') +
+            String(h.cat || '')).slice(0, lim.catChars)
+        }
+      ]).filter((m: any) => m.content) : []),
+      { role: 'user', content: userNow }
+    ]
+    let hist: any[] = Array.isArray(payload.history) ? payload.history.slice() : []
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const resp = await fetch(base + '/chat/completions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: 'Bearer ' + cfg.apiKey
+        },
+        body: JSON.stringify({
+          model: cfg.model,
+          // 标准多轮结构：user/assistant 顺序；历史只在这里带一次（systemPrompt 不再重复塞）
+          messages: buildMessages(hist),
+          max_tokens: Math.min(maxTokens, REPLY_MAX_TOKENS),
+          temperature: 0.85
+        }),
+        signal: controller.signal
+      })
+      if (resp.ok) {
+        const data = await resp.json()
+        const text = data && data.choices && data.choices[0]
+          ? data.choices[0].message?.content || ''
+          : ''
+        if (!text) throw new Error('cloud empty')
+        return String(text)
+      }
+      // 上下文超窗（不同服务商 400/413/422，code=context_length_exceeded 等）：
+      // 第一次自动丢掉最旧一半历史重试一次，避免深聊档在小窗口模型上直接报错。
+      let errTxt = ''
+      try { errTxt = await resp.text() } catch { /* 忽略 */ }
+      const overflow = (resp.status === 400 || resp.status === 413 || resp.status === 422) &&
+        /context_length_exceeded|maximum context length|too many tokens|context window|reduce the length|prompt is too long|input length|max_tokens/i.test(errTxt)
+      if (attempt === 0 && overflow && hist.length > 2) {
+        console.warn('[engine] 云端上下文超限，丢一半历史重试', hist.length)
+        hist = hist.slice(Math.ceil(hist.length / 2))
+        continue
+      }
+      throw new Error('cloud HTTP ' + resp.status)
+    }
+    throw new Error('cloud HTTP retry exhausted')
   } finally {
     clearTimeout(timer)
     if (activeAbort === controller) activeAbort = null
