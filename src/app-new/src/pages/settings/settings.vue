@@ -3005,7 +3005,7 @@ onShow(() => {
 }
 .voice-head {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   margin-bottom: 16rpx;
 }
@@ -3169,6 +3169,7 @@ onShow(() => {
 .sheet-line { font: 500 var(--fs-caption)/1.6 var(--serif); color: var(--ink); }
 .sheet-actions { display: flex; gap: 16rpx; margin-top: 32rpx; }
 .sheet-btn {
+  box-sizing: border-box;
   flex: 1;
   min-height: var(--tap-primary);
   display: inline-flex;
@@ -3181,7 +3182,7 @@ onShow(() => {
 .sheet-btn.ghost {
   color: var(--muted);
   background: rgba(255, 255, 255, .6);
-  border: 2rpx solid var(--line);
+  box-shadow: inset 0 0 0 2rpx var(--line);
 }
 .sheet-btn.primary { color: var(--paper); background: var(--rust); }
 .sheet-btn:active { transform: scale(.97); }
@@ -3225,6 +3226,7 @@ onShow(() => {
 .pet-empty { padding: 28rpx; text-align: center; font: 400 max(24rpx, 11px)/1.5 var(--sans); color: var(--faint); }
 .pet-add-row { display: flex; gap: 12rpx; margin-top: 20rpx; }
 .pet-input {
+  box-sizing: border-box;
   flex: 1; min-height: 80rpx; padding: 0 20rpx; border-radius: 999rpx;
   border: 2rpx solid var(--line); background: rgba(255,255,255,.7);
   font: 400 max(26rpx, 11px)/1 var(--sans); color: var(--ink);

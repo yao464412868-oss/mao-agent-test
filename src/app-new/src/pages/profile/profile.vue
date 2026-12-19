@@ -3559,6 +3559,7 @@ onShow(() => {
 .cat-card.on .cat-flag { color: var(--rust-deep); }
 .add-cat-bar { flex: none; display: flex; align-items: center; gap: 12rpx; padding: 0 28rpx 10rpx; }
 .add-cat-input {
+  box-sizing: border-box;
   flex: 1; min-height: 64rpx; padding: 0 18rpx; border-radius: 999rpx;
   border: 2rpx solid var(--line); background: rgba(255,255,255,.8);
   font: 400 max(24rpx, 11px)/1 var(--sans); color: var(--ink);
@@ -4344,7 +4345,7 @@ onShow(() => {
   box-shadow: inset 0 0 0 2rpx rgba(169, 80, 47, .18);
 }
 .rem-main { display: flex; align-items: center; gap: 12rpx; min-height: var(--tap-secondary); }
-.rem-icon { flex: none; font-size: var(--fs-sub); line-height: 1; }
+.rem-icon { flex: none; width: 48rpx; height: 48rpx; display: inline-flex; align-items: center; justify-content: center; font-size: var(--fs-sub); line-height: 1; }
 .rem-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4rpx; }
 .rem-title-row { display: flex; align-items: center; gap: 8rpx; }
 .rem-star { flex: none; font-size: var(--fs-micro); color: var(--rust); line-height: 1; }
@@ -4789,11 +4790,12 @@ onShow(() => {
 .care-pick-cell.pad { opacity: 0; }
 .care-pick-foot { display: flex; gap: 16rpx; margin-top: 20rpx; }
 .care-pick-btn {
+  box-sizing: border-box;
   flex: 1; min-height: 48px; display: flex; align-items: center; justify-content: center;
   border-radius: 999rpx; background: var(--rust); color: #fff;
   font: 600 max(24rpx,11px)/1 var(--sans);
 }
-.care-pick-btn.ghost { background: transparent; border: 2rpx solid var(--line); color: var(--muted); }
+.care-pick-btn.ghost { background: transparent; box-shadow: inset 0 0 0 2rpx var(--line); color: var(--muted); }
 .care-pick-btn:active { transform: scale(.985); }
 .care-l { flex: 1; display: flex; flex-direction: column; gap: 2rpx; min-width: 0; }
 .care-name { font: 500 max(24rpx, 11px)/1.2 var(--sans); color: var(--ink); flex: none; }
@@ -5248,14 +5250,14 @@ onShow(() => {
 }
 .sheet-btns { display: flex; gap: 20rpx; margin-top: 36rpx; }
 .sheet-btn {
-  flex: 1; height: 92rpx; border-radius: 46rpx;
+  box-sizing: border-box; flex: 1 1 0; min-width: 0; height: 92rpx; border-radius: 46rpx;
   display: flex; align-items: center; justify-content: center;
   font: 600 max(30rpx, 12px)/1 var(--sans); letter-spacing: 1rpx;
 }
-.sheet-btn.ghost { background: transparent; border: 2rpx solid rgba(180,71,31,.45); color: var(--rust); }
+.sheet-btn.ghost { background: transparent; box-shadow: inset 0 0 0 2rpx rgba(180,71,31,.45); color: var(--rust); }
 .sheet-btn.solid { background: var(--rust); color: #FFFCF6; }
 /* 「送它走」刻意不填色：它不该比「再想想」更吸引手指 */
-.sheet-btn.leave { background: transparent; border: 2rpx solid rgba(33,30,26,.22); color: rgba(33,30,26,.6); }
+.sheet-btn.leave { background: transparent; box-shadow: inset 0 0 0 2rpx rgba(33,30,26,.22); color: rgba(33,30,26,.6); }
 .leave-body {
   display: block; margin-top: 14rpx;
   font: 400 max(27rpx, 12px)/1.7 var(--sans); color: rgba(33,30,26,.78);
@@ -5301,6 +5303,7 @@ onShow(() => {
   backdrop-filter: blur(8px);
 }
 .sheet-btn {
+  box-sizing: border-box;
   flex: 1;
   min-height: var(--tap-primary);
   display: inline-flex;
@@ -5313,7 +5316,7 @@ onShow(() => {
 .sheet-btn.ghost {
   color: var(--muted);
   background: rgba(255, 255, 255, .6);
-  border: 2rpx solid var(--line);
+  box-shadow: inset 0 0 0 2rpx var(--line);
 }
 .sheet-btn.primary { color: var(--paper); background: var(--rust); }
 /* 事项还没写：按钮淡下去，明确告诉人"这一步还没完成" */
@@ -5504,7 +5507,7 @@ onShow(() => {
   display: flex; align-items: center; justify-content: center;
   background: linear-gradient(160deg, rgba(246, 236, 220, .9), rgba(232, 218, 196, .9));
 }
-.mo-ph-icon { font-size: 64rpx; opacity: .55; }
+.mo-ph-icon { width: 68rpx; height: 68rpx; display: inline-flex; align-items: center; justify-content: center; font-size: 64rpx; line-height: 1; opacity: .55; }
 .mo-play {
   position: absolute; left: 50%; top: 50%;
   width: 72rpx; height: 72rpx; margin: -36rpx 0 0 -36rpx;
@@ -5581,6 +5584,7 @@ onShow(() => {
 .vf-line { font: 400 var(--fs-body)/1.5 var(--serif); color: rgba(247, 243, 236, .92); }
 .vf-actions { display: flex; gap: 16rpx; margin-top: 10rpx; }
 .vf-btn {
+  box-sizing: border-box;
   flex: 1; min-height: var(--tap-primary);
   display: inline-flex; align-items: center; justify-content: center;
   border-radius: var(--r-pill);

@@ -74,6 +74,32 @@ try { bootBackup() } catch (e) { console.warn('[backup] boot failed', e) }
 
 try { localizeStaticChrome() } catch (e) { console.warn('[chrome] init failed', e) }
 
+// #ifdef H5
+/**
+ * 旧 WebView（Chrome < 84 / iOS < 14.5）不支持 flex 容器的 gap。
+ * 构建脚本 scripts/fix-flex-gap.mjs 会把 margin 模拟规则只生成在 .legacy-flexgap 前缀下：
+ * 现代内核直接用原生 gap（不会出现 margin 回退导致的胶囊不等高/整行偏移）；
+ * 只有这里判定为旧内核才加类，启用 margin 回退。
+ * 注意不能用 CSS.supports('gap', '1px') 判断：旧机上 grid gap 也算支持，会误报 true。
+ */
+(function markLegacyFlexGap(): void {
+  try {
+    const ua = navigator.userAgent || '';
+    let legacy = false;
+    const cm = ua.match(/(?:Chrome|CriOS)\/(\d+)/);
+    if (cm && !/Edg\/|OPR\/|Firefox\//.test(ua) && Number(cm[1]) < 84) legacy = true;
+    if (/iPhone|iPad|iPod/.test(ua)) {
+      const om = ua.match(/OS (\d+)[_.](\d+)/);
+      if (om) {
+        const ver = Number(om[1]) + Number(om[2]) / 10;
+        if (ver < 14.5) legacy = true;
+      }
+    }
+    if (legacy) document.documentElement.classList.add('legacy-flexgap');
+  } catch { /* 忽略 */ }
+})();
+// #endif
+
 export function createApp() {
   const app = createSSRApp(App);
   // 多语言：语言在创建时就定了（存储值优先，其次系统语言），

@@ -678,7 +678,7 @@ const _unused: Kind[] = []
 .hh-go-i { flex: none; font-size: var(--caret-size); line-height: 1; color: var(--caret); }
 .chips {
   /* 200% 字号下 4 个胶囊一排放不下，横滑看不出能滑（「农民揣」被挤到屏外）→ 直接换行 */
-  display: flex; flex-wrap: wrap; gap: 10rpx;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10rpx;
 }
 .chips::-webkit-scrollbar { display: none; }
 /* 药丸画在里面的 text 上，外层 .chip 是 88rpx 高的隐形热区：
@@ -689,8 +689,8 @@ const _unused: Kind[] = []
   font: 400 max(24rpx, 11px)/1.3 var(--sans); color: rgba(33, 30, 26, .86);
 }
 .chip text {
-  display: inline-flex; align-items: center;
-  min-height: 60rpx; padding: 0 18rpx; border-radius: 999rpx;
+  display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box;
+  min-height: 60rpx; padding: 0 20rpx; border-radius: 999rpx; line-height: 1.2; white-space: nowrap;
   background: rgba(255, 255, 255, .92); border: 2rpx solid var(--line);
 }
 
@@ -1113,8 +1113,15 @@ const _unused: Kind[] = []
 .ans-act.primary { background: var(--rust); color: #fff; border-color: var(--rust); }
 /* 93 号：速查入口 / 需求 chips / 反馈 / 空态向导 */
 .quick { margin: 18rpx 0 6rpx; }
-.qk-bar { display: flex; flex-wrap: wrap; gap: 12rpx; }
-.qk-btn { padding: 12rpx 22rpx; border-radius: 999rpx; border: 2rpx solid var(--line); background: rgba(255,255,255,.6); font: 600 max(24rpx, 11px)/1 var(--sans); color: var(--ink); }
+.qk-bar { display: flex; flex-wrap: nowrap; align-items: stretch; gap: 12rpx; }
+/* 三个速查入口等宽等高：原来按字数各自撑宽，换行容器里的 gap 回退还会让末项更高（用户截图） */
+.qk-btn {
+  flex: 1 1 0; min-width: 0; min-height: 64rpx; box-sizing: border-box;
+  display: inline-flex; align-items: center; justify-content: center;
+  padding: 12rpx 8rpx; border-radius: 999rpx; border: 2rpx solid var(--line);
+  background: rgba(255,255,255,.6); font: 600 max(24rpx, 11px)/1.15 var(--sans); color: var(--ink);
+  text-align: center; white-space: nowrap;
+}
 .qk-btn.on { background: var(--rust); color: #fff; border-color: var(--rust); }
 .qk-panel { margin-top: 14rpx; padding: 18rpx 20rpx; border-radius: 16rpx; background: rgba(255,255,255,.62); border: 2rpx solid var(--line); }
 .qk-h { display: block; font: 600 max(22rpx, 11px)/1.3 var(--sans); color: var(--muted); margin-bottom: 10rpx; }

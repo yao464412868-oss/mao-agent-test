@@ -3981,6 +3981,7 @@ function openDanger(d: DangerSignal) {
   background: var(--paper);
 }
 .seg-item {
+  box-sizing: border-box;
   flex: 1; min-height: 46.5px;
   display: flex; align-items: center; justify-content: center;
   border-radius: var(--r-pill);
@@ -4052,26 +4053,31 @@ function openDanger(d: DangerSignal) {
 }
 .daily-row { display: flex; align-items: center; gap: 16rpx; padding: 4rpx 0; }
 .daily-label { width: 96rpx; font: 400 max(24rpx, 12px)/1.3 var(--sans); color: var(--muted); flex: none; }
-.daily-opts { display: flex; gap: 16rpx; flex-wrap: wrap; }
+/* 每行选项等宽均分整行：原来按文字长短各自撑宽，同排出现圆/长蛋/竖蛋三种形状（用户截图）；
+   现在每行每格等宽、等高、文字居中，三选一行与四选一行各自成整齐栅格。 */
+.daily-opts { flex: 1; min-width: 0; display: flex; gap: 12rpx; flex-wrap: nowrap; align-items: stretch; }
 .daily-opt {
   /* 46.5px：实测渲染 48dp，对齐 Material 触控下限（原来只有 26.7dp）。
      这四行每天点 4 次，点错会把错误数值写进健康记录、还会印进给兽医的 PDF。 */
-  min-height: 46.5px; display: inline-flex; align-items: center;
-  padding: 0 22rpx; border-radius: var(--r-pill);
+  flex: 1 1 0; min-width: 0; min-height: 46.5px; box-sizing: border-box;
+  display: inline-flex; align-items: center; justify-content: center;
+  padding: 6rpx 6rpx; border-radius: var(--r-pill);
   border: 2rpx solid var(--line); background: rgba(255,255,255,.5);
-  font: 400 max(24rpx, 12px)/1 var(--sans); color: var(--muted);
+  font: 400 max(24rpx, 12px)/1.15 var(--sans); color: var(--muted);
+  text-align: center; white-space: normal; word-break: keep-all;
 }
 .daily-opt.on { background: var(--rust); border-color: var(--rust); color: #fff; }
 .daily-done { padding-top: 12rpx; font: 400 max(20rpx, 11px)/1.4 var(--sans); color: var(--faint); }
 
-.sym-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16rpx; }
+.sym-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16rpx; }
 .sym-chip {
-  display: flex; flex-direction: column; align-items: center; gap: 8rpx;
+  min-width: 0; box-sizing: border-box;
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 8rpx;
   padding: 20rpx 8rpx; border-radius: var(--r-card-in);
   border: 2rpx solid var(--line); background: rgba(255,255,255,.5);
 }
 .sym-chip.on { border-color: var(--rust); background: var(--rust-soft); }
-.sym-icon { font-size: 40rpx; }
+.sym-icon { width: 44rpx; height: 44rpx; display: inline-flex; align-items: center; justify-content: center; font-size: 40rpx; line-height: 1; }
 .sym-name { font: 400 max(22rpx, 12px)/1.2 var(--sans); color: var(--muted); text-align: center; }
 
 /* 补记时间：一行「什么时候   现在 ›」。
@@ -4094,7 +4100,7 @@ function openDanger(d: DangerSignal) {
   border-radius: var(--r-card); border: 2rpx dashed var(--line);
 }
 .shot-card:active { transform: scale(.99); }
-.shot-icon { font-size: 36rpx; }
+.shot-icon { flex: none; width: 44rpx; height: 44rpx; display: inline-flex; align-items: center; justify-content: center; font-size: 36rpx; line-height: 1; }
 .shot-l { flex: 1; min-width: 0; }
 .shot-t { display: block; font: 500 max(26rpx, 11px)/1.3 var(--sans); color: var(--ink); }
 .shot-s { display: block; margin-top: 2rpx; font: 400 max(20rpx, 11px)/1.4 var(--sans); color: var(--faint); }
@@ -4155,10 +4161,11 @@ function openDanger(d: DangerSignal) {
 .edit-cancel { margin-top: 12rpx; text-align: center; }
 .edit-cancel text { font: 400 max(22rpx, 11px)/1.4 var(--sans); color: var(--faint); }
 .photo-btn, .save-btn {
+  box-sizing: border-box;
   flex: 1; height: var(--tap-secondary); display: flex; align-items: center; justify-content: center;
   border-radius: var(--r-pill); font: 500 max(26rpx, 11px)/1 var(--serif);
 }
-.photo-btn { border: 2rpx solid var(--line); color: var(--muted); }
+.photo-btn { box-shadow: inset 0 0 0 2rpx var(--line); color: var(--muted); }
 .save-btn { background: var(--rust); color: #fff; }
 
 /* ===== 体检结果：录入 + 趋势提示 ===== */
@@ -4222,11 +4229,12 @@ function openDanger(d: DangerSignal) {
 
 .lab-acts { display: flex; gap: 12rpx; margin-top: 12rpx; }
 .lab-btn {
+  box-sizing: border-box;
   flex: 1; min-height: 46px; display: flex; align-items: center; justify-content: center;
   border-radius: var(--r-pill);
   font: 500 max(24rpx, 11px)/1 var(--serif);
 }
-.lab-btn.ghost { border: 2rpx solid var(--line); color: var(--muted); background: transparent; }
+.lab-btn.ghost { box-shadow: inset 0 0 0 2rpx var(--line); color: var(--muted); background: transparent; }
 .lab-btn.solid { background: var(--rust); color: #fff; }
 .lab-btn:active { transform: scale(.98); }
 .lab-note {
@@ -4405,11 +4413,12 @@ function openDanger(d: DangerSignal) {
 
 .lab-acts { display: flex; gap: 12rpx; margin-top: 12rpx; }
 .lab-btn {
+  box-sizing: border-box;
   flex: 1; min-height: 46px; display: flex; align-items: center; justify-content: center;
   border-radius: var(--r-pill);
   font: 500 max(24rpx, 11px)/1 var(--serif);
 }
-.lab-btn.ghost { border: 2rpx solid var(--line); color: var(--muted); background: transparent; }
+.lab-btn.ghost { box-shadow: inset 0 0 0 2rpx var(--line); color: var(--muted); background: transparent; }
 .lab-btn.solid { background: var(--rust); color: #fff; }
 .lab-btn:active { transform: scale(.98); }
 .lab-note {
@@ -4903,6 +4912,7 @@ function openDanger(d: DangerSignal) {
 }
 .rep-actions { display: flex; gap: 16rpx; }
 .rep-btn {
+  box-sizing: border-box;
   flex: 1; height: var(--tap-secondary); display: flex; align-items: center; justify-content: center;
   border-radius: var(--r-pill); background: var(--rust); color: #fff; font: 500 max(26rpx, 11px)/1 var(--serif);
 }

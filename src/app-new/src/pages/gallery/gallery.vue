@@ -2008,6 +2008,7 @@ onShow(() => {
   background: rgba(33, 30, 26, .05);
 }
 .seg-item {
+  box-sizing: border-box;
   flex: 1; display: flex; align-items: center; justify-content: center;
   min-height: 46.5px; border-radius: 999rpx;
   font: 500 max(25rpx, 12px)/1 var(--sans); color: var(--muted);
@@ -2395,6 +2396,7 @@ onShow(() => {
 .rx-auto-go { margin-left: 10rpx; color: var(--rust-deep); border-bottom: 1rpx solid rgba(140,74,52,.4); }
 .rx-acts { display: flex; align-items: stretch; gap: 16rpx; margin-top: 26rpx; }
 .rx-act {
+  box-sizing: border-box;
   flex: 1; min-height: 88rpx;
   display: flex; align-items: center; justify-content: center;
   border-radius: var(--r-pill);
@@ -2416,6 +2418,7 @@ onShow(() => {
 .rx-del-confirm > text { font: 500 max(22rpx, 11px)/1.5 var(--sans); color: var(--rust-deep); text-align: center; }
 .rx-del-acts { display: flex; gap: 16rpx; }
 .rx-del-btn {
+  box-sizing: border-box;
   flex: 1; min-height: 88rpx;
   display: flex; align-items: center; justify-content: center;
   border-radius: var(--r-pill);
@@ -2562,6 +2565,7 @@ onShow(() => {
 .rx-undo-t { display: block; font: 400 max(21rpx, 11px)/1.4 var(--sans); color: var(--rust-deep); }
 .rx-undo-btns { display: flex; gap: 12rpx; margin-top: 10rpx; }
 .rx-undo-btn {
+  box-sizing: border-box;
   flex: 1; min-height: 42px; display: flex; align-items: center; justify-content: center;
   border-radius: var(--r-pill); background: rgba(255,255,255,.75);
   border: 2rpx solid var(--line);
@@ -2801,13 +2805,13 @@ onShow(() => {
   box-shadow: inset 0 0 0 2rpx rgba(169, 80, 47, .18);
 }
 .rem-main { display: flex; align-items: center; gap: 12rpx; min-height: var(--tap-secondary); }
-.rem-icon { flex: none; font-size: var(--fs-sub); line-height: 1; }
+.rem-icon { flex: none; width: 48rpx; height: 48rpx; display: inline-flex; align-items: center; justify-content: center; font-size: var(--fs-sub); line-height: 1; }
 /* flex-basis 140px + row 可换行：200% 字号下时间/勾选框放不下时自动换到下一行，
    文字列拿到整行宽，药名不再被压成竖排/把英文单词断成三行（复验 major）。 */
 .rem-body { flex: 1 1 140px; min-width: 0; display: flex; flex-direction: column; gap: 4rpx; }
 .rem-title-row { display: flex; align-items: center; gap: 8rpx; }
 /* rust 压在 rust-soft 底上只有 4.12:1，11px 元信息要到 4.5，换 rust-deep */
-.rem-star { flex: none; font-size: var(--fs-micro); color: var(--rust-deep); line-height: 1; }
+.rem-star { flex: none; width: 24rpx; display: inline-flex; align-items: center; justify-content: center; font-size: var(--fs-micro); color: var(--rust-deep); line-height: 1; }
 .rem-title {
   flex: 1; min-width: 0;
   font: 600 var(--fs-body)/1.3 var(--serif);
@@ -2820,10 +2824,11 @@ onShow(() => {
 .rem-meta { display: flex; flex-wrap: nowrap; gap: 8rpx; overflow: hidden; }
 .rem-wiki { display: inline-block; margin-top: 6rpx; font: 600 max(20rpx, 11px)/1.2 var(--sans); color: var(--rust-deep); }
 .rem-tag {
-  font: 500 max(20rpx, 11px)/1 var(--mono);
+  display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box;
+  min-height: 38rpx; padding: 4rpx 14rpx;
+  font: 500 max(20rpx, 11px)/1.15 var(--mono);
   letter-spacing: 1rpx;
   color: var(--rust);
-  padding: 4rpx 10rpx;
   border-radius: var(--r-pill);
   background: rgba(255, 255, 255, .55);
   border: 1rpx solid rgba(169, 80, 47, .18);
@@ -2952,13 +2957,14 @@ onShow(() => {
   border-top: 2rpx solid var(--line);
 }
 .sheet-btn {
+  box-sizing: border-box;
   flex: 1; min-height: var(--tap-primary);
   display: inline-flex; align-items: center; justify-content: center;
   border-radius: var(--r-pill);
   font: 600 var(--fs-body)/1 var(--serif);
   letter-spacing: 2rpx;
 }
-.sheet-btn.ghost { color: var(--muted); background: rgba(255, 255, 255, .6); border: 2rpx solid var(--line); }
+.sheet-btn.ghost { color: var(--muted); background: rgba(255, 255, 255, .6); box-shadow: inset 0 0 0 2rpx var(--line); }
 .sheet-btn.primary { color: var(--paper); background: var(--rust); }
 .sheet-btn.primary.off { opacity: .4; }
 .sheet-off-hint { display: block; flex: 0 0 auto; text-align: center; padding: 6rpx 24rpx 0; font: 500 max(22rpx, 11px)/1.4 var(--sans); color: var(--muted); }

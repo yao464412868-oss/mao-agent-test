@@ -245,7 +245,8 @@ defineExpose({ ask, prompt })
   margin-top: 30rpx;
 }
 .dl-btn {
-  flex: 1;
+  box-sizing: border-box;
+  flex: 1 1 0; min-width: 0; padding: 8rpx 12rpx; line-height: 1.15;
   min-height: 88rpx;
   border-radius: 999rpx;
   display: flex;
@@ -255,9 +256,9 @@ defineExpose({ ask, prompt })
   letter-spacing: 1rpx;
 }
 .dl-btn.ghost {
-  flex: 0 0 200rpx;
+  flex: 1 1 0; min-width: 0;
   color: var(--muted);
-  border: 2rpx solid var(--line);
+  box-shadow: inset 0 0 0 2rpx var(--line);
   background: rgba(255, 255, 255, .5);
 }
 .dl-btn.primary,
@@ -267,9 +268,9 @@ defineExpose({ ask, prompt })
 }
 /* 危险确认：确认项降为描边红字，取消项（.safe）占主位 */
 .dl-btn.danger {
-  flex: 0 0 200rpx;
+  flex: 1 1 0; min-width: 0;
   color: var(--rust-deep);
-  border: 2rpx solid rgba(169, 80, 47, .45);
+  box-shadow: inset 0 0 0 2rpx rgba(169, 80, 47, .45);
   background: rgba(255, 255, 255, .5);
 }
 .dl-btn:active { opacity: .82; }

@@ -1284,6 +1284,7 @@ onLoad(async (q: any) => {
 .src-switch { display: flex; gap: 12rpx; margin: 16rpx 0 10rpx; }
 /* 触区统一 88rpx = 44px：原来 28~39px，手指点偏就漏 */
 .seg {
+  box-sizing: border-box;
   flex: 1; min-height: 88rpx; display: flex; align-items: center; justify-content: center;
   padding: 0 16rpx; text-align: center; border-radius: 999rpx;
   /* 未选中的那个原来用 --line(.12) 描边，白底白边看着像纯文字，
@@ -1343,17 +1344,18 @@ onLoad(async (q: any) => {
   font: 400 max(26rpx, 11px)/1.6 var(--sans); color: var(--ink);
 }
 .field-note { display: block; margin-top: 10rpx; font: 400 max(21rpx, 11px)/1.4 var(--sans); color: var(--faint); }
-/* 两个按钮一排，放不下就各占一整行：200% 字号下原来「按原文自动拆条」被挤成竖排单字、
-   「粘贴」独占一大条。允许折行 + 不折字，两个按钮各自完整可读、可点。 */
-.paste-row { display: flex; flex-wrap: wrap; align-items: center; gap: 14rpx; margin-top: 14rpx; }
+/* 两个按钮一排、等宽等高：原来主按钮 flex:1 1 auto 吃满剩余宽度、次要按钮固定 120px，宽窄悬殊（用户截图）。
+   字号放大时按钮内文字自动折行，两枚仍各占一半、同高对齐；主/次只靠底色描边字色区分。 */
+.paste-row { display: flex; flex-wrap: nowrap; align-items: stretch; gap: 14rpx; margin-top: 14rpx; }
 .paste-btn {
-  flex: 1 1 auto; min-height: 88rpx; display: inline-flex; align-items: center; justify-content: center;
-  padding: 10rpx 18rpx; border-radius: 999rpx; white-space: nowrap;
+  flex: 1 1 0; min-width: 0; min-height: 88rpx; box-sizing: border-box;
+  display: inline-flex; align-items: center; justify-content: center;
+  padding: 10rpx 14rpx; border-radius: 999rpx; text-align: center;
   background: var(--rust-soft); border: 2rpx solid rgba(169,80,47,.26);
 }
-.paste-btn text, .paste-btn { font: 500 max(23rpx, 11px)/1 var(--sans); color: var(--rust-deep); }
-/* 次要入口（读剪贴板）比主入口轻一档，别两个按钮抢注意力 */
-.paste-btn.ghost { flex: 0 0 auto; min-width: 180rpx; background: rgba(255,255,255,.7); border-color: var(--line); color: var(--muted); }
+.paste-btn text, .paste-btn { font: 500 max(23rpx, 11px)/1.25 var(--sans); color: var(--rust-deep); }
+/* 次要入口（读剪贴板）比主入口轻一档：只降视觉权重，不改宽度比例 */
+.paste-btn.ghost { background: rgba(255,255,255,.7); border-color: var(--line); color: var(--muted); }
 .paste-tip { display: block; margin-top: 10rpx; font: 400 max(21rpx, 11px)/1.4 var(--sans); color: var(--faint); }
 .item { border-bottom: 2rpx solid var(--line-soft); }
 .item.ok { background: rgba(169, 80, 47, .04); }
