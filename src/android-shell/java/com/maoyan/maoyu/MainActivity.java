@@ -82,6 +82,8 @@ public class MainActivity extends Activity {
     private static final String K_PEND_VIDEO = "pending_video_uri";
     /** 系统相机期间本进程被系统回收、回来时页面是全新的一次启动：结果先存这里，由首页启动后来取 */
     private static final String K_CAM_RESULT = "cam_result";
+    /** 系统相机返回“取消”但占位里其实有内容（未点 ✓ 就返回）：不删，存这里等用户选 保存/不要了 */
+    private static final String K_CAM_RECOVER = "cam_recover";
     private static final int SYS_VIDEO_MAX_SEC = 60;
     private static final long SYS_VIDEO_MAX_BYTES = 80L * 1024 * 1024;
     private static final int SYS_PHOTO_MAX_EDGE = 2048;
@@ -502,6 +504,78 @@ public class MainActivity extends Activity {
                 return "";
             }
         }
+
+        /** 取消未点 ✓ 但占位里有内容时的恢复类型："photo" / "video" / ""；占位已不在则顺手清掉 */
+        @android.webkit.JavascriptInterface
+        public String camRecoverKind() {
+            try {
+                String r = camPrefs().getString(K_CAM_RECOVER, "");
+                if (r == null || r.length() == 0) return "";
+                org.json.JSONObject o = new org.json.JSONObject(r);
+                String k = o.optString("k", "");
+                Uri uri = Uri.parse(o.optString("uri", ""));
+                if (uri == null || !probeNonEmpty(uri)) {
+                    clearCamRecover();
+                    deleteUriQuiet(uri);
+                    return "";
+                }
+                return k;
+            } catch (Throwable t) {
+                return "";
+            }
+        }
+
+        /**
+         * 用户选择「保存」：把占位里的内容按与点 ✓ 完全相同的处理收下。
+         * mode=live：页面还在，处理完回调原 __onSelfie/__onVideo/__onVideoErr；
+         * mode=late：进程被回收后的新页面，处理完存 cam_result 并通知 __onCamRecoverReady 取走补录。
+         */
+        @android.webkit.JavascriptInterface
+        public void keepCamUnsaved(final String mode, final String kindArg) {
+            runOnUiThread(new Runnable() {
+                @Override public void run() {
+                    if (camRecoverBusy) return;
+                    camRecoverBusy = true;
+                    boolean live = "live".equals(mode);
+                    String k = kindArg == null ? "" : kindArg;
+                    try {
+                        String r = camPrefs().getString(K_CAM_RECOVER, "");
+                        org.json.JSONObject o = new org.json.JSONObject(r);
+                        Uri uri = Uri.parse(o.optString("uri", ""));
+                        if (k.length() == 0) k = o.optString("k", "");
+                        Log.i(TAG, "keepCamUnsaved mode=" + mode + " k=" + k + " uri=" + uri);
+                        if ("photo".equals(k)) {
+                            processSystemPhoto(uri, live);
+                        } else if ("video".equals(k)) {
+                            processSystemVideo(uri, live);
+                        } else if (live) {
+                            deliverKeepFailCancel(k);
+                        }
+                        if (!live) jsCallback("window.__onCamRecoverReady && window.__onCamRecoverReady()");
+                    } catch (Throwable t) {
+                        Log.w(TAG, "keepCamUnsaved fail", t);
+                        if (live) deliverKeepFailCancel(k);
+                    } finally {
+                        clearCamRecover();
+                        camRecoverBusy = false;
+                    }
+                }
+            });
+        }
+
+        /** 用户选择「不要了」：删占位（连带相册文件）并清恢复状态 */
+        @android.webkit.JavascriptInterface
+        public void dropCamUnsaved() {
+            runOnUiThread(new Runnable() {
+                @Override public void run() {
+                    try {
+                        Uri uri = camRecoverUri();
+                        clearCamRecover();
+                        deleteUriQuiet(uri);
+                    } catch (Throwable ignored) { }
+                }
+            });
+        }
     }
 
     /** 待生效的拍照提示语，权限回调后才真正起相机，所以要先存着 */
@@ -513,6 +587,8 @@ public class MainActivity extends Activity {
      * 所以改存到 prefs，由首页启动后 takeCamResult() 取走补录（真机实测踩过：录完 3 秒视频没进瞬间）。
      */
     private boolean camArmed = false;
+    /** keepCamUnsaved 防重入（JS 桥可能被连点） */
+    private boolean camRecoverBusy = false;
 
     /* ==================== 系统相机直调（84/85 号方案） ==================== */
 
@@ -652,21 +728,87 @@ public class MainActivity extends Activity {
         } catch (Throwable ignored) { }
     }
 
-    /** 系统相机拍完回来：读占位 URI → EXIF 转正 → 采样到长边 2048 / JPEG90 写 cache/shots → 同源 __shot 回调 */
+    /** 占位 URI 里是否真有内容：只信读流（华为返回结果时 MediaStore 的 SIZE 恒为 NULL/0） */
+    private boolean probeNonEmpty(Uri uri) {
+        if (uri == null) return false;
+        InputStream in = null;
+        try {
+            in = getContentResolver().openInputStream(uri);
+            if (in == null) return false;
+            byte[] b = new byte[16];
+            return in.read(b) > 0;
+        } catch (Throwable t) {
+            return false;
+        } finally {
+            try { if (in != null) in.close(); } catch (Throwable ignored) { }
+        }
+    }
+
+    /** 取消但占位有内容：先不删，存下恢复状态（live=当前页面/Activity 还在） */
+    private void saveCamRecover(String kind, Uri uri, boolean live) {
+        try {
+            org.json.JSONObject o = new org.json.JSONObject();
+            o.put("k", kind);
+            o.put("uri", uri.toString());
+            o.put("live", live);
+            o.put("at", System.currentTimeMillis());
+            camPrefs().edit().putString(K_CAM_RECOVER, o.toString()).apply();
+            Log.i(TAG, "saveCamRecover " + kind + " live=" + live);
+        } catch (Throwable ignored) { }
+    }
+
+    private Uri camRecoverUri() {
+        try {
+            String r = camPrefs().getString(K_CAM_RECOVER, "");
+            if (r == null || r.length() == 0) return null;
+            return Uri.parse(new org.json.JSONObject(r).optString("uri", ""));
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    private void clearCamRecover() {
+        try { camPrefs().edit().remove(K_CAM_RECOVER).apply(); } catch (Throwable ignored) { }
+    }
+
+    /** keep 处理意外失败时，live 的原 Promise 也要有回调收尾（不能挂死） */
+    private void deliverKeepFailCancel(String kind) {
+        if ("photo".equals(kind)) jsCallback("window.__onSelfieCancel && window.__onSelfieCancel()");
+        else jsCallback("window.__onVideoCancel && window.__onVideoCancel()");
+    }
+
+    /** 系统相机拍照返回（取消但占位有内容时保留占位、交给保存/不要了弹窗） */
     private void finishSystemPhoto(int res, Uri uri) {
         final boolean armed = camArmed;
         camArmed = false;
         try { camPrefs().edit().remove(K_PEND_PHOTO).apply(); } catch (Throwable ignored) { }
+        Log.i(TAG, "sysPhoto res=" + res + " uri=" + uri + " armed=" + armed);
         try {
-            if (res != RESULT_OK) {
-                deleteUriQuiet(uri);   // 取消：删掉空占位，别在图库留一张打不开的空图
-                jsCallback("window.__onSelfieCancel && window.__onSelfieCancel()");
+            if (res == RESULT_OK) { processSystemPhoto(uri, armed); return; }
+            if (probeNonEmpty(uri)) {
+                saveCamRecover("photo", uri, armed);
+                if (armed) jsCallback("window.__onSelfieCancel && window.__onSelfieCancel()");
+            } else {
+                deleteUriQuiet(uri);
+                if (armed) jsCallback("window.__onSelfieCancel && window.__onSelfieCancel()");
+            }
+        } catch (Throwable t) {
+            Log.w(TAG, "system photo finish fail", t);
+            if (armed) jsCallback("window.__onSelfieCancel && window.__onSelfieCancel()");
+        }
+    }
+
+    /** 占位 → EXIF 转正 → 采样到长边 2048 / JPEG90 写 cache/shots → 同源 __shot 回调（live）或存 cam_result（late） */
+    private void processSystemPhoto(Uri uri, boolean live) {
+        try {
+            if (uri == null) {
+                if (live) jsCallback("window.__onSelfieCancel && window.__onSelfieCancel()");
                 return;
             }
             InputStream in = getContentResolver().openInputStream(uri);
             if (in == null) {
                 deleteUriQuiet(uri);
-                jsCallback("window.__onSelfieCancel && window.__onSelfieCancel()");
+                if (live) jsCallback("window.__onSelfieCancel && window.__onSelfieCancel()");
                 return;
             }
             ByteArrayOutputStream bos = new ByteArrayOutputStream();
@@ -678,7 +820,7 @@ public class MainActivity extends Activity {
             byte[] data = bos.toByteArray();
             if (data.length == 0) {
                 deleteUriQuiet(uri);
-                jsCallback("window.__onSelfieCancel && window.__onSelfieCancel()");
+                if (live) jsCallback("window.__onSelfieCancel && window.__onSelfieCancel()");
                 return;
             }
             int orientation = ExifInterface.ORIENTATION_NORMAL;
@@ -710,11 +852,11 @@ public class MainActivity extends Activity {
             }
             // 相册里的占位记录保留（原片多一份备份），和自研相机"只进 App"不同
             String shotUrl = BASE + SHOT_PREFIX + out.getName();
-            if (armed) jsCallback("window.__onSelfie && window.__onSelfie('" + shotUrl + "')");
+            if (live) jsCallback("window.__onSelfie && window.__onSelfie('" + shotUrl + "')");
             else stashCamResult("photo", shotUrl, 0, null);
         } catch (Throwable t) {
-            Log.w(TAG, "system photo finish fail", t);
-            jsCallback("window.__onSelfieCancel && window.__onSelfieCancel()");
+            Log.w(TAG, "system photo process fail", t);
+            if (live) jsCallback("window.__onSelfieCancel && window.__onSelfieCancel()");
         }
     }
 
@@ -739,16 +881,32 @@ public class MainActivity extends Activity {
         }
     }
 
-    /** 系统相机录完回来：时长 >60 秒 / 体积 >80MB 直接拒（原片仍在相册）；正常则拷进 cache/shots → 同源视频回调 */
+    /** 系统相机录像返回（取消但占位有内容时保留占位、交给保存/不要了弹窗） */
     private void finishSystemVideo(int res, Uri uri) {
         final boolean armed = camArmed;
         camArmed = false;
         try { camPrefs().edit().remove(K_PEND_VIDEO).apply(); } catch (Throwable ignored) { }
         Log.i(TAG, "sysVideo res=" + res + " uri=" + uri + " armed=" + armed);
         try {
-            if (res != RESULT_OK) {
+            if (res == RESULT_OK) { processSystemVideo(uri, armed); return; }
+            if (probeNonEmpty(uri)) {
+                saveCamRecover("video", uri, armed);
+                if (armed) jsCallback("window.__onVideoCancel && window.__onVideoCancel()");
+            } else {
                 deleteUriQuiet(uri);
-                jsCallback("window.__onVideoCancel && window.__onVideoCancel()");
+                if (armed) jsCallback("window.__onVideoCancel && window.__onVideoCancel()");
+            }
+        } catch (Throwable t) {
+            Log.w(TAG, "system video finish fail", t);
+            if (armed) jsCallback("window.__onVideoCancel && window.__onVideoCancel()");
+        }
+    }
+
+    /** 占位视频校验：时长 >60s / 体积 >80MB 拒收（保留相册原片）；durMs<=0 损坏拒收并删占位；正常拷 cache/shots → 回调或 stash */
+    private void processSystemVideo(Uri uri, boolean live) {
+        try {
+            if (uri == null) {
+                if (live) jsCallback("window.__onVideoCancel && window.__onVideoCancel()");
                 return;
             }
             long size = -1;
@@ -757,7 +915,7 @@ public class MainActivity extends Activity {
                 c = getContentResolver().query(uri, new String[]{OpenableColumns.SIZE}, null, null, null);
                 if (c != null && c.moveToFirst()) size = c.getLong(0);
             } catch (Throwable ignored) { } finally { try { if (c != null) c.close(); } catch (Throwable ignored) { } }
-            Log.i(TAG, "sysVideo size=" + size);
+            Log.i(TAG, "sysVideo size=" + size + " live=" + live);
             if (size == 0) {
                 // 有的 ROM 返回结果时 MediaStore 的 SIZE 还没回填，先真读一遍，读不到才当空文件删
                 long probe = 0;
@@ -767,7 +925,7 @@ public class MainActivity extends Activity {
                 Log.i(TAG, "sysVideo size0 probe=" + probe);
                 if (probe == 0) {
                     deleteUriQuiet(uri);
-                    jsCallback("window.__onVideoCancel && window.__onVideoCancel()");
+                    if (live) jsCallback("window.__onVideoCancel && window.__onVideoCancel()");
                     return;
                 }
                 size = probe;
@@ -780,19 +938,26 @@ public class MainActivity extends Activity {
                 if (d != null) durMs = Long.parseLong(d);
             } catch (Throwable ignored) { } finally { try { mmr.release(); } catch (Throwable ignored) { } }
             Log.i(TAG, "sysVideo durMs=" + durMs);
+            if (durMs <= 0) {
+                // 没录完整/损坏的视频（如未 finalize 的 mp4）不能收进瞬间
+                deleteUriQuiet(uri);
+                if (live) jsCallback("window.__onVideoErr && window.__onVideoErr('broken')");
+                else stashCamResult("err", null, 0, "broken");
+                return;
+            }
             if (durMs > (SYS_VIDEO_MAX_SEC + 1L) * 1000L) {
-                if (armed) jsCallback("window.__onVideoErr && window.__onVideoErr('too-long')");
+                if (live) jsCallback("window.__onVideoErr && window.__onVideoErr('too-long')");
                 else stashCamResult("err", null, 0, "too-long");
                 return;
             }
             if (size > SYS_VIDEO_MAX_BYTES) {
-                if (armed) jsCallback("window.__onVideoErr && window.__onVideoErr('too-large')");
+                if (live) jsCallback("window.__onVideoErr && window.__onVideoErr('too-large')");
                 else stashCamResult("err", null, 0, "too-large");
                 return;
             }
             InputStream in = getContentResolver().openInputStream(uri);
             if (in == null) {
-                if (armed) jsCallback("window.__onVideoCancel && window.__onVideoCancel()");
+                if (live) jsCallback("window.__onVideoCancel && window.__onVideoCancel()");
                 return;
             }
             File dir = new File(getCacheDir(), "shots");
@@ -817,18 +982,18 @@ public class MainActivity extends Activity {
             if (tooBig || copied == 0) {
                 try { out.delete(); } catch (Throwable ignored) { }
                 if (copied == 0) deleteUriQuiet(uri);
-                if (armed) jsCallback(tooBig ? "window.__onVideoErr && window.__onVideoErr('too-large')"
+                if (live) jsCallback(tooBig ? "window.__onVideoErr && window.__onVideoErr('too-large')"
                         : "window.__onVideoCancel && window.__onVideoCancel()");
                 else if (tooBig) stashCamResult("err", null, 0, "too-large");
                 return;
             }
             long durSec = Math.round(durMs / 1000.0);
             String vidUrl = BASE + VIDEO_PREFIX + out.getName();
-            if (armed) jsCallback("window.__onVideo && window.__onVideo('" + vidUrl + "'," + durSec + ")");
+            if (live) jsCallback("window.__onVideo && window.__onVideo('" + vidUrl + "'," + durSec + ")");
             else stashCamResult("video", vidUrl, durSec, null);
         } catch (Throwable t) {
-            Log.w(TAG, "system video finish fail", t);
-            if (armed) jsCallback("window.__onVideoCancel && window.__onVideoCancel()");
+            Log.w(TAG, "system video process fail", t);
+            if (live) jsCallback("window.__onVideoCancel && window.__onVideoCancel()");
         }
     }
 

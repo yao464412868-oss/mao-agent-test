@@ -868,6 +868,7 @@
 
     <!-- 自绘确认框：系统 showModal 的白底 + 系统蓝按钮和米纸界面不搭 -->
     <AppDialog ref="dlg" />
+    <CamUnsavedDialog page="health" />
 
     <!-- 摘要预览 -->
     <!-- 换一只：自绘面板，不用系统下拉菜单（那个在壳里点了会静默关闭）。
@@ -961,6 +962,7 @@ import { exportHealthPdf, shareHealthPdf } from '../../services/health-pdf'
 import { dialPhone, prettyPhone, looksLikePhone } from '../../services/phone'
 // isH5 不再用于导出判断（Android App 也是 H5 构建）
 import AppDialog from '../../components/app-dialog/app-dialog.vue'
+import CamUnsavedDialog from '../../components/cam-unsaved-dialog/cam-unsaved-dialog.vue'
 import SparkLine from '../../components/spark-line/spark-line.vue'
 import { pickPhoto, addMoment, resolveFull, resolveThumb, listMoments, capturePhotoWithCamera } from '../../services/moments'
 

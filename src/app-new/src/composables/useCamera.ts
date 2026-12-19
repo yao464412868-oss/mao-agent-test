@@ -14,7 +14,7 @@
  */
 import { onUnmounted, ref, type Ref } from 'vue'
 import { say } from '../locale'
-import { addMoment, captureSelfie, captureVideoWithCamera, isPickCancel } from '../services/moments'
+import { addMoment, captureSelfie, captureVideoWithCamera, isPickCancel, camLpTipDue, markCamLpUsed } from '../services/moments'
 import { rawSet } from '../services/store'
 import type { Msg } from '../types/chat'
 
@@ -75,6 +75,11 @@ export function useCamera(deps: CameraDeps) {
         try {
           await addMoment(path, { line: lastCatLine(), keepSource: true })
           deps.showToast(say('toast.t107'))
+          // 首次拍照成功后再教一次长按录像（只出一次；不和上一条 toast 抢，2.3 秒后接上）
+          if (camLpTipDue()) {
+            markCamLpUsed()
+            setTimeout(() => { try { deps.showToast(say('cam.lpTip')) } catch { /* 忽略 */ } }, 2300)
+          }
         } catch {
           deps.showToast(say('toast.t106'))
         }
@@ -103,6 +108,7 @@ export function useCamera(deps: CameraDeps) {
         const msg = String((e && e.message) || '')
         if (msg.indexOf('too-long') >= 0) deps.showToast(say('toast.t079'))
         else if (msg.indexOf('too-large') >= 0) deps.showToast(say('toast.t080'))
+        else if (msg.indexOf('broken') >= 0) deps.showToast(say('cam.videoBroken'))
         else if (msg.indexOf('out-of-space') >= 0) deps.showToast(say('toast.t031'))
         else deps.showToast(say('toast.t100'))
       }
@@ -111,6 +117,7 @@ export function useCamera(deps: CameraDeps) {
       const emsg = String((err && err.message) || '')
       if (emsg.indexOf('too-long') >= 0) { deps.showToast(say('toast.t079')); return }
       if (emsg.indexOf('too-large') >= 0) { deps.showToast(say('toast.t080')); return }
+      if (emsg.indexOf('broken') >= 0) { deps.showToast(say('cam.videoBroken')); return }
       if (isPickCancel(err)) return
       deps.showToast(say('toast.t091'))
     }

@@ -63,6 +63,8 @@ const prefix = ref('')
 const hint = ref('')
 /** 危险操作确认（删除/清空）：把视觉主位留给「取消」，确认项降为描边红字 */
 const danger = ref(false)
+/** 锁定弹窗：点遮罩不关闭（只能点按钮；用于首次说明卡与相机保存保护，防松手/连滑误触） */
+const locked = ref(false)
 
 let resolveFn: ((v: any) => void) | null = null
 
@@ -82,9 +84,11 @@ function ask(opts: {
   confirmText?: string
   cancelText?: string
   danger?: boolean
+  locked?: boolean
 }) {
   mode.value = 'ask'
   danger.value = !!opts.danger
+  locked.value = !!opts.locked
   en.value = opts.en || ''
   title.value = opts.title
   content.value = opts.content || ''
@@ -107,6 +111,7 @@ function prompt(opts: {
   hint?: string
 }) {
   mode.value = 'prompt'
+  locked.value = false
   en.value = opts.en || ''
   title.value = opts.title
   content.value = ''
@@ -128,6 +133,7 @@ function onOk() { settle(true) }
 function onCancel() { settle(false) }
 /** 点遮罩：输入框（prompt）里有字时不当成取消 —— 手滑点歪就丢刚打的字太亏 */
 function onMaskTap() {
+  if (locked.value) return
   if (mode.value === 'prompt' && inputVal.value.trim()) return
   onCancel()
 }
@@ -152,6 +158,8 @@ defineExpose({ ask, prompt })
 
 .dl-card {
   width: 100%;
+  max-height: 82vh;
+  overflow-y: auto;
   max-width: 600rpx;
   padding: 36rpx 36rpx 28rpx;
   box-sizing: border-box;

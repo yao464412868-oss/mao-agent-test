@@ -376,7 +376,11 @@ async function nativeCameraShot(hint?: string): Promise<{ url: string | null; fe
       resolve(v)
     }
     g.__onSelfie = (u: string) => done(u || null)
-    g.__onSelfieCancel = () => done(null)
+    // 取消但占位里已有内容（没点 ✓ 就返回）：先问「保存 / 不要了」，不直接 resolve null
+    g.__onSelfieCancel = () => {
+      if (camRecoverKind() === 'photo') { void handleUnsavedLive('photo', done); return }
+      done(null)
+    }
 
     let ok = false
     try {
@@ -499,13 +503,16 @@ async function nativeVideoShot(): Promise<{ cap: CapturedVideo | null; fellBack:
       resolve(v)
     }
     g.__onVideo = (path: string, duration: number) => done(path ? { path, duration: Number(duration) || 0 } : null)
-    g.__onVideoCancel = () => done(null)
-    // 系统相机录完回来被原生拦下（超 60 秒 / 超 80MB，原片还在相册）→ 抛给上层弹明确提示，不静默
+    g.__onVideoCancel = () => {
+      if (camRecoverKind() === 'video') { void handleUnsavedLive('video', done); return }
+      done(null)
+    }
+    // 系统相机录完回来被原生拦下（超 60 秒 / 超 80MB / 没录完整，前两种原片还在相册）→ 抛给上层弹明确提示，不静默
     g.__onVideoErr = (code: string) => {
       if (settled) return
       settled = true
       clean()
-      reject(new Error(code === 'too-long' ? 'too-long' : 'too-large'))
+      reject(new Error(code === 'too-long' ? 'too-long' : code === 'broken' ? 'broken' : 'too-large'))
     }
     let ok = false
     try { ok = !!nc.openVideo() } catch { ok = false }
@@ -539,10 +546,105 @@ export function takeLateCamResult(): LateCamResult | null {
   return null
 }
 
+/* ============ 未点 ✓ 返回的保存保护（88 号） ============ */
+export type UnsavedCamKind = 'photo' | 'video'
+type UnsavedHandler = (kind: UnsavedCamKind) => Promise<boolean>
+
+const unsavedCamHandlers = new Map<string, UnsavedHandler>()
+let camRecoverBootChecked = false
+
+/**
+ * 当前在哪一页（uni-app H5 的 getCurrentPages 在 WebView 里是 undefined，只能看 hash）：
+ * 对话 "#/"、档案 "#/pages/profile/profile"、健康 "#/pages/health/health"。
+ */
+function currentPageKey(): string {
+  try {
+    const h = String((globalThis as any).location && (globalThis as any).location.hash || '')
+    if (h.indexOf('pages/profile/profile') >= 0) return 'profile'
+    if (h.indexOf('pages/health/') >= 0) return 'health'
+    if (h === '' || h === '#' || h === '#/' || h.indexOf('pages/index/') >= 0) return 'index'
+    return ''
+  } catch { return '' }
+}
+
+/**
+ * 由三页（对话/档案/健康）各自挂载的弹窗组件按固定 page 名注册：
+ * tab 页在 uni-app 里会留在内存里，不能只存“最后一个注册的组件”，
+ * 否则从档案切回对话后，弹窗会开到隐藏的档案页 DOM 里看不见。
+ */
+export function registerUnsavedCamHandler(page: string, h: UnsavedHandler): () => void {
+  if (!page) return () => { }
+  unsavedCamHandlers.set(page, h)
+  return () => { if (unsavedCamHandlers.get(page) === h) unsavedCamHandlers.delete(page) }
+}
+
+/** 原生是否留着「取消但占位有内容」的待决定项（live / late 都用它判断）；占位已不在会自动返回空 */
+export function camRecoverKind(): string {
+  const nc = (globalThis as any).NativeCam
+  if (!nc || typeof nc.camRecoverKind !== 'function') return ''
+  try { return String(nc.camRecoverKind() || '') } catch { return '' }
+}
+
+async function askUnsaved(kind: UnsavedCamKind): Promise<boolean> {
+  const key = currentPageKey()
+  let h: UnsavedHandler | undefined = key ? unsavedCamHandlers.get(key) : undefined
+  if (!h && unsavedCamHandlers.size === 1) {
+    for (const v of unsavedCamHandlers.values()) h = v
+  }
+  if (!h) return false
+  try { return !!(await h(kind)) } catch { return false }
+}
+
+function keepCamUnsaved(mode: 'live' | 'late', kind: UnsavedCamKind): void {
+  const nc = (globalThis as any).NativeCam
+  try { if (nc && typeof nc.keepCamUnsaved === 'function') nc.keepCamUnsaved(mode, kind) } catch { /* 忽略 */ }
+}
+
+function dropCamUnsaved(): void {
+  const nc = (globalThis as any).NativeCam
+  try { if (nc && typeof nc.dropCamUnsaved === 'function') nc.dropCamUnsaved() } catch { /* 忽略 */ }
+}
+
+/** 取消但占位有内容、页面还活着：弹保存窗；保存走原生原回调（原 Promise 自然 resolve），不要了才 resolve null */
+async function handleUnsavedLive(kind: UnsavedCamKind, done: (v: any) => void): Promise<void> {
+  const save = await askUnsaved(kind)
+  if (!save) { dropCamUnsaved(); done(null); return }
+  keepCamUnsaved('live', kind)
+}
+
+/** 进程被回收后的新页面：启动时查一次未决的取消保护（每个 JS 上下文只查一次，避免与 live 路径重复弹） */
+export function checkCamRecoverOnce(): void {
+  if (camRecoverBootChecked) return
+  camRecoverBootChecked = true
+  const k = camRecoverKind()
+  if (k !== 'photo' && k !== 'video') return
+  setTimeout(() => {
+    const k2 = camRecoverKind()
+    if (k2 !== 'photo' && k2 !== 'video') return
+    void (async () => {
+      const save = await askUnsaved(k2)
+      if (!save) { dropCamUnsaved(); return }
+      keepCamUnsaved('late', k2)
+    })()
+  }, 300)
+}
+
+/** 长按录像的一次性小提示：只在对话页首次拍照成功后出现一次；用过录像后也不再出 */
+const CAM_LP_TIP_KEY = 'cat_cam_lp_tip_v1'
+export function camLpTipDue(): boolean {
+  try { return localStorage.getItem(CAM_LP_TIP_KEY) !== '1' } catch { return false }
+}
+export function markCamLpUsed(): void {
+  try { localStorage.setItem(CAM_LP_TIP_KEY, '1') } catch { /* 忽略 */ }
+}
+
 /** 录一段视频：壳里优先原生相机，浏览器预览退文件选择；取消返回 null */
 export async function captureVideoWithCamera(): Promise<CapturedVideo | null> {
   const r = await nativeVideoShot()
-  if (!r.fellBack) return r.cap
+  if (!r.fellBack) {
+    if (r.cap) markCamLpUsed()
+    return r.cap
+  }
   return captureVideo()
 }
 

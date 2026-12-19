@@ -4,6 +4,7 @@
     <ConsentGate v-if="needConsent" @agree="onAgree" />
     <!-- 自绘确认/输入框：替代 uni.showModal 的系统白底弹窗 -->
     <AppDialog ref="dlg" />
+    <CamUnsavedDialog page="index" />
     <!-- 面对面传备份面板（新手机从旧手机接过来） -->
     <NearbySheet v-model:open="nearbyOpen" initial-role="recv" @fallback="onNearbyFallbackHome" />
     <!-- ============ ① 取景画面：铺满整屏，全程静止 ============
@@ -377,7 +378,10 @@ import { unlockAudio } from '../../services/tts'
 import {
   prepareBundledModel, hasNativeRuntime, findInstalledModel, isDeviceWoken, BUNDLED_MODEL_FLAG
 } from '../../services/device-llm'
-import { captureSelfie, captureVideo, isPickCancel, addMoment, takeLateCamResult } from '../../services/moments'
+import {
+  captureSelfie, captureVideo, isPickCancel, addMoment, takeLateCamResult,
+  checkCamRecoverOnce, markCamLpUsed
+} from '../../services/moments'
 import { extractTodoByRules, matchChineseColloquial, looksLikeHealthReport } from '../../services/todo-engine'
 import {
   loadReminders, saveReminders, scheduleReminder, consumePendingReminderId,
@@ -425,6 +429,7 @@ import { pickQuirk, quirksOf, quirkByTopic, quirkTpls, quirkReplys } from '../..
 import ConsentGate from '../../components/consent-gate/consent-gate.vue'
 // 自绘确认框：系统 showModal 的白底 + 系统蓝按钮和这套米纸界面不搭
 import AppDialog from '../../components/app-dialog/app-dialog.vue'
+import CamUnsavedDialog from '../../components/cam-unsaved-dialog/cam-unsaved-dialog.vue'
 // 面对面传备份（新手机首页提示点进来 → 接收态）
 import NearbySheet from '../../components/nearby-sheet/nearby-sheet.vue'
 // 只读判定：查今天有没有该喂没喂的药。写入口（打卡）仍在医嘱卡片里，聊天页不碰处方数据
@@ -1709,7 +1714,8 @@ async function camBefore(kind: 'photo' | 'video'): Promise<boolean> {
       title: t('cam.tipTitle'),
       content: kind === 'photo' ? t('cam.tipPhoto') : t('cam.tipVideo'),
       confirmText: t('cam.tipGo'),
-      cancelText: t('common.cancel')
+      cancelText: t('cam.tipCancel'),
+      locked: true
     }))
   } finally { camTipBusy = false }
   if (!ok) return false
@@ -1763,13 +1769,16 @@ async function applyLateCamResult(): Promise<void> {
   const r = takeLateCamResult()
   if (!r) return
   if (r.k === 'err') {
-    showToast(say(r.c === 'too-long' ? 'toast.t079' : 'toast.t080'))
+    if (r.c === 'too-long') showToast(say('toast.t079'))
+    else if (r.c === 'broken') showToast(say('cam.videoBroken'))
+    else showToast(say('toast.t080'))
     return
   }
   const path = String(r.p || '')
   if (!path) return
   try {
     if (r.k === 'video') {
+      markCamLpUsed()
       await addMoment(path, { kind: 'video', duration: Number(r.d) || 0, line: lastCatLine() })
       showToast(say('toast.t105'))
     } else {
@@ -1786,6 +1795,13 @@ async function applyLateCamResult(): Promise<void> {
     else showToast(say('toast.t100'))
   }
 }
+
+/* 88 号：进程被回收后回来的「保存/不要了」恢复；late 保存完成由原生通知后消费 cam_result。
+   每次 JS 上下文只查一次（防止页面还活着时与 live 弹窗重复）。 */
+onMounted(() => {
+  ;(globalThis as any).__onCamRecoverReady = () => { void applyLateCamResult() }
+  checkCamRecoverOnce()
+})
 
 /* ---- 文字输入与发送 ---- */
 /**

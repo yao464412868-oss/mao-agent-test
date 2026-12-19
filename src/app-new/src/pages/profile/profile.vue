@@ -1068,6 +1068,7 @@
 
     <!-- 自绘确认框：替代 uni.showModal 的系统白底弹窗 -->
     <AppDialog ref="dlg" />
+    <CamUnsavedDialog page="profile" />
 
     <!-- 当天明细：点日历格子弹出 -->
     <view v-if="dayDetail" class="day-mask" @tap="dayDetail = null" role="dialog" aria-modal="true">
@@ -1176,6 +1177,7 @@ import { applyChrome, say, t } from '../../locale'
 import { ref, reactive, computed, nextTick, onUnmounted } from 'vue'
 // 自绘确认框：系统 showModal 的白底和这套米纸界面不搭
 import AppDialog from '../../components/app-dialog/app-dialog.vue'
+import CamUnsavedDialog from '../../components/cam-unsaved-dialog/cam-unsaved-dialog.vue'
 import { onLoad, onShow } from '@dcloudio/uni-app'
 import {
   getBestSound, loadCatProfile, saveCatProfile, profileHint, resolveAgeView, pendingMilestone, markMilestone, stageOfYears,
@@ -3040,6 +3042,7 @@ function errText(e: any): string {
   const msg = String((e && e.message) || '')
   if (msg.indexOf('too-long') >= 0) return '视频超过 60 秒，先剪短些'
   if (msg.indexOf('too-large') >= 0) return '视频超过 80MB，太大了'
+  if (msg.indexOf('broken') >= 0) return '视频没录完整，没有保存'
   if (msg.indexOf('out-of-space') >= 0) return '存储空间不够，删几个旧的再试'
   return '这个环境暂时调不起相机'
 }
