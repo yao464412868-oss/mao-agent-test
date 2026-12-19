@@ -854,7 +854,6 @@ public class NativeNearby {
     private void connectAndReceive(final Req rq) {
         Socket c = null;
         FileOutputStream fos = null;
-        InputStream cis = null;
         try {
             c = new Socket();
             c.connect(new InetSocketAddress(rq.ip, rq.tcp), 10000);
@@ -883,30 +882,59 @@ public class NativeNearby {
             SecretKey key = deriveKey(rq.code, rq.nonceR, rq.nonceS);
             Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
             cipher.init(Cipher.DECRYPT_MODE, key, new GCMParameterSpec(128, new byte[12]));
-            cis = new CipherInputStream(new BufferedInputStream(in, 262144), cipher);
-
+            // 不用 CipherInputStream：GCM 解密要读到 EOF 才校验 tag，而发送方发完在等 ack（不关连接）→ 互等死锁（模拟器实测）。
+            // 按 go.bytes 精确读「密文 total 字节 + 16 字节 tag」，流式 update 出明文，最后 doFinal(tag) 校验。
             File tmp = rTmp != null ? rTmp : new File(ctx.getCacheDir(), "nearby_in.zip");
             rTmp = tmp;
             fos = new FileOutputStream(tmp);
             MessageDigest md = MessageDigest.getInstance("SHA-256");
             byte[] buf = new byte[65536];
-            int n;
-            long got = 0, lastEm = 0;
-            while ((n = cis.read(buf)) > 0) {
-                got += n;
-                if (got > total) throw new IOException("too much");
-                fos.write(buf, 0, n);
-                md.update(buf, 0, n);
-                long now = SystemClock.elapsedRealtime();
-                if (now - lastEm > 200 || got >= total) {
-                    lastEm = now;
-                    emitProgress("recv", "receiving", got, total);
+            byte[] tag = new byte[16];
+            long cipherFed = 0, readEnc = 0, got = 0, tagGot = 0, lastEm = 0;
+            long encTotal = total + 16;
+            while (readEnc < encTotal) {
+                int want = (int) Math.min(buf.length, encTotal - readEnc);
+                int r = in.read(buf, 0, want);
+                if (r < 0) throw new IOException("partial");
+                readEnc += r;
+                int off = 0;
+                if (cipherFed < total) {
+                    int dataLen = (int) Math.min(r, total - cipherFed);
+                    byte[] plain = cipher.update(buf, 0, dataLen);
+                    cipherFed += dataLen;
+                    off = dataLen;
+                    if (plain != null && plain.length > 0) {
+                        fos.write(plain);
+                        md.update(plain);
+                        got += plain.length;
+                        if (got > total) throw new IOException("too much");
+                        long now = SystemClock.elapsedRealtime();
+                        if (now - lastEm > 200 || got >= total) {
+                            lastEm = now;
+                            emitProgress("recv", "receiving", got, total);
+                        }
+                    }
+                }
+                if (off < r) {
+                    int nTag = r - off;
+                    if (tagGot + nTag > 16) throw new IOException("too much");
+                    System.arraycopy(buf, off, tag, (int) tagGot, nTag);
+                    tagGot += nTag;
                 }
             }
+            if (cipherFed != total || tagGot != 16) throw new IOException("partial");
+            byte[] fin = cipher.doFinal(tag);
+            if (fin != null && fin.length > 0) {
+                fos.write(fin);
+                md.update(fin);
+                got += fin.length;
+            }
+            if (got != total) throw new IOException("partial");
+            long nowEnd = SystemClock.elapsedRealtime();
+            if (nowEnd - lastEm > 200 || got >= total) emitProgress("recv", "receiving", got, total);
             fos.flush();
             fos.close();
             fos = null;
-            if (got != total) throw new IOException("partial");
             boolean shaOk = hex(md.digest()).equalsIgnoreCase(shaWant);
             try {
                 JSONObject ack = new JSONObject();
@@ -932,7 +960,6 @@ public class NativeNearby {
         } catch (Throwable t) {
             Log.w(TAG, "connectAndReceive end", t);
             try { if (fos != null) fos.close(); } catch (Throwable ignored) { }
-            try { if (cis != null) cis.close(); } catch (Throwable ignored) { }
             try { if (c != null) c.close(); } catch (Throwable ignored) { }
             rClient = null;
             boolean mine;
