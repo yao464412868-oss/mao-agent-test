@@ -5,88 +5,362 @@
   "note": "正常值/时间表原型示意，doctorOk=false 表示待执业兽医签字；上线前需对照权威源逐项核对",
   "tables": [
     {
-      "id": "water", "kind": "norm", "title": "猫一天喝多少水",
+      "id": "water",
+      "kind": "norm",
+      "title": "猫一天喝多少水",
       "lead": "40–60 ml/kg/天（4kg ≈ 160–240 ml）。超过 100 ml/kg 或突然猛喝 → 查（肾/甲亢/糖尿病）。",
-      "cols": ["指标", "正常范围", "何时看医生"],
-      "rows": [["饮水", "40–60 ml/kg/天", ">100 ml/kg 或突然猛喝"], ["尿", "2–4 次/天", "蹲很久尿不出＝急"]],
-      "source": "Cornell Feline Health Center", "updated": "2026-12-20", "doctorOk": false
+      "cols": [
+        "指标",
+        "正常范围",
+        "何时看医生"
+      ],
+      "rows": [
+        [
+          "饮水",
+          "40–60 ml/kg/天",
+          ">100 ml/kg 或突然猛喝"
+        ],
+        [
+          "尿",
+          "2–4 次/天",
+          "蹲很久尿不出＝急"
+        ]
+      ],
+      "source": "Cornell Feline Health Center",
+      "updated": "2026-12-20",
+      "doctorOk": false
     },
     {
-      "id": "poop", "kind": "norm", "title": "猫一天拉几次",
+      "id": "poop",
+      "kind": "norm",
+      "title": "猫一天拉几次",
       "lead": "成猫 1–2 次/天；超过 3 天不拉→便秘；一天 4 次以上水样→就医。",
-      "cols": ["指标", "正常范围", "何时看医生"],
-      "rows": [["便次", "1–2 次/天", ">3 天不拉 / 4 次水样"], ["形状", "成条、微干", "水样/带血"]],
-      "source": "International Cat Care", "updated": "2026-12-20", "doctorOk": false
+      "cols": [
+        "指标",
+        "正常范围",
+        "何时看医生"
+      ],
+      "rows": [
+        [
+          "便次",
+          "1–2 次/天",
+          ">3 天不拉 / 4 次水样"
+        ],
+        [
+          "形状",
+          "成条、微干",
+          "水样/带血"
+        ]
+      ],
+      "source": "International Cat Care",
+      "updated": "2026-12-20",
+      "doctorOk": false
     },
     {
-      "id": "temp", "kind": "norm", "title": "猫的正常体温",
+      "id": "temp",
+      "kind": "norm",
+      "title": "猫的正常体温",
       "lead": "肛温 37.5–39.2℃；≥39.5℃ 算发烧，<37℃ 低体温（幼猫 <35℃ 危重）。",
-      "cols": ["指标", "正常范围", "何时看医生"],
-      "rows": [["肛温", "37.5–39.2℃", "≥39.5℃ 或 <37℃"]],
-      "source": "MSD Veterinary Manual", "updated": "2026-12-20", "doctorOk": false
+      "cols": [
+        "指标",
+        "正常范围",
+        "何时看医生"
+      ],
+      "rows": [
+        [
+          "肛温",
+          "37.5–39.2℃",
+          "≥39.5℃ 或 <37℃"
+        ]
+      ],
+      "source": "MSD Veterinary Manual",
+      "updated": "2026-12-20",
+      "doctorOk": false
     },
     {
-      "id": "sleep", "kind": "norm", "title": "猫一天睡多久",
+      "id": "sleep",
+      "kind": "norm",
+      "title": "猫一天睡多久",
       "lead": "成猫 12–16 小时/天（幼猫更久）；睡得多正常，突然嗜睡+不吃要查。",
-      "cols": ["指标", "正常范围", "何时看医生"],
-      "rows": [["睡眠", "12–16 小时/天", "突然嗜睡+不吃"]],
-      "source": "International Cat Care", "updated": "2026-12-20", "doctorOk": false
+      "cols": [
+        "指标",
+        "正常范围",
+        "何时看医生"
+      ],
+      "rows": [
+        [
+          "睡眠",
+          "12–16 小时/天",
+          "突然嗜睡+不吃"
+        ]
+      ],
+      "source": "International Cat Care",
+      "updated": "2026-12-20",
+      "doctorOk": false
     },
     {
-      "id": "breath", "kind": "norm", "title": "猫的正常呼吸",
+      "id": "breath",
+      "kind": "norm",
+      "title": "猫的正常呼吸",
       "lead": "睡时 16–30 次/分；>40 或张嘴呼吸→急诊。",
-      "cols": ["指标", "正常范围", "何时看医生"],
-      "rows": [["呼吸（睡时）", "16–30 次/分", ">40 或张嘴呼吸＝急"]],
-      "source": "International Cat Care", "updated": "2026-12-20", "doctorOk": false
+      "cols": [
+        "指标",
+        "正常范围",
+        "何时看医生"
+      ],
+      "rows": [
+        [
+          "呼吸（睡时）",
+          "16–30 次/分",
+          ">40 或张嘴呼吸＝急"
+        ]
+      ],
+      "source": "International Cat Care",
+      "updated": "2026-12-20",
+      "doctorOk": false
     },
     {
-      "id": "adult", "kind": "timeline", "title": "猫多大算成年",
+      "id": "adult",
+      "kind": "timeline",
+      "title": "猫多大算成年",
       "lead": "12 个月成年；3–6 月换牙；6 月龄左右可绝育；7 岁成熟、10 岁老年。",
-      "cols": ["年龄", "里程碑"],
-      "rows": [["3–6 月", "换牙"], ["6–8 周", "首针疫苗"], ["6 月龄", "可绝育"], ["12 月龄", "成年"], ["7 岁", "成熟"], ["10 岁", "老年"]],
-      "source": "AAFP / International Cat Care", "updated": "2026-12-20", "doctorOk": false
+      "cols": [
+        "年龄",
+        "里程碑"
+      ],
+      "rows": [
+        [
+          "3–6 月",
+          "换牙"
+        ],
+        [
+          "6–8 周",
+          "首针疫苗"
+        ],
+        [
+          "6 月龄",
+          "可绝育"
+        ],
+        [
+          "12 月龄",
+          "成年"
+        ],
+        [
+          "7 岁",
+          "成熟"
+        ],
+        [
+          "10 岁",
+          "老年"
+        ]
+      ],
+      "source": "AAFP / International Cat Care",
+      "updated": "2026-12-20",
+      "doctorOk": false
     },
     {
-      "id": "vaccine", "kind": "timeline", "title": "猫几月打疫苗",
+      "id": "vaccine",
+      "kind": "timeline",
+      "title": "猫几月打疫苗",
       "lead": "首针 6–8 周（猫三联，2–3 针间隔 3–4 周）+ 狂犬 3 月龄；之后按医生建议加强。",
-      "cols": ["年龄", "事项"],
-      "rows": [["6–8 周", "猫三联第 1 针"], ["10–12 周", "第 2 针"], ["16 周", "第 3 针（按疫苗说明）"], ["3 月龄", "狂犬"]],
-      "source": "AAFP", "updated": "2026-12-20", "doctorOk": false
+      "cols": [
+        "年龄",
+        "事项"
+      ],
+      "rows": [
+        [
+          "6–8 周",
+          "猫三联第 1 针"
+        ],
+        [
+          "10–12 周",
+          "第 2 针"
+        ],
+        [
+          "16 周",
+          "第 3 针（按疫苗说明）"
+        ],
+        [
+          "3 月龄",
+          "狂犬"
+        ]
+      ],
+      "source": "AAFP",
+      "updated": "2026-12-20",
+      "doctorOk": false
     },
     {
-      "id": "deworm", "kind": "timeline", "title": "猫多久驱虫",
+      "id": "deworm",
+      "kind": "timeline",
+      "title": "猫多久驱虫",
       "lead": "体外每月 1 次；体内成猫每 3 个月 1 次（幼猫 2 周龄起至 6 月每月 1 次，按产品说明）。",
-      "cols": ["类型", "频率"],
-      "rows": [["体外", "每月 1 次"], ["体内（成猫）", "每 3 个月"], ["体内（幼猫）", "2 周龄起至 6 月每月"]],
-      "source": "PDSA / AAFP", "updated": "2026-12-20", "doctorOk": false
+      "cols": [
+        "类型",
+        "频率"
+      ],
+      "rows": [
+        [
+          "体外",
+          "每月 1 次"
+        ],
+        [
+          "体内（成猫）",
+          "每 3 个月"
+        ],
+        [
+          "体内（幼猫）",
+          "2 周龄起至 6 月每月"
+        ]
+      ],
+      "source": "PDSA / AAFP",
+      "updated": "2026-12-20",
+      "doctorOk": false
     },
     {
-      "id": "neuter", "kind": "timeline", "title": "猫多大做绝育",
+      "id": "neuter",
+      "kind": "timeline",
+      "title": "猫多大做绝育",
       "lead": "6 月龄左右、体重与疫苗达标后；术前禁食按医院交代。",
-      "cols": ["项目", "建议"],
-      "rows": [["年龄", "6 月龄左右"], ["条件", "体重达标、疫苗齐全"]],
-      "source": "International Cat Care", "updated": "2026-12-20", "doctorOk": false
+      "cols": [
+        "项目",
+        "建议"
+      ],
+      "rows": [
+        [
+          "年龄",
+          "6 月龄左右"
+        ],
+        [
+          "条件",
+          "体重达标、疫苗齐全"
+        ]
+      ],
+      "source": "International Cat Care",
+      "updated": "2026-12-20",
+      "doctorOk": false
     },
     {
-      "id": "bath", "kind": "timeline", "title": "猫多久洗一次澡",
+      "id": "bath",
+      "kind": "timeline",
+      "title": "猫多久洗一次澡",
       "lead": "猫会自己清洁，不需要频繁洗；一般 1–3 个月或脏了再洗；3 月龄前/没打疫苗别洗。",
-      "cols": ["情况", "建议"],
-      "rows": [["成猫", "1–3 个月或脏了再洗"], ["幼猫", "3 月龄前别洗"], ["疫苗", "打完观察一周再洗"]],
-      "source": "International Cat Care", "updated": "2026-12-20", "doctorOk": false
+      "cols": [
+        "情况",
+        "建议"
+      ],
+      "rows": [
+        [
+          "成猫",
+          "1–3 个月或脏了再洗"
+        ],
+        [
+          "幼猫",
+          "3 月龄前别洗"
+        ],
+        [
+          "疫苗",
+          "打完观察一周再洗"
+        ]
+      ],
+      "source": "International Cat Care",
+      "updated": "2026-12-20",
+      "doctorOk": false
     },
     {
-      "id": "nail", "kind": "timeline", "title": "猫多久剪指甲",
+      "id": "nail",
+      "kind": "timeline",
+      "title": "猫多久剪指甲",
       "lead": "一般 2–3 周一次；只剪透明尖，避开血线。",
-      "cols": ["项目", "建议"],
-      "rows": [["频率", "2–3 周一次"], ["方法", "只剪透明尖"]],
-      "source": "International Cat Care", "updated": "2026-12-20", "doctorOk": false
+      "cols": [
+        "项目",
+        "建议"
+      ],
+      "rows": [
+        [
+          "频率",
+          "2–3 周一次"
+        ],
+        [
+          "方法",
+          "只剪透明尖"
+        ]
+      ],
+      "source": "International Cat Care",
+      "updated": "2026-12-20",
+      "doctorOk": false
     },
     {
-      "id": "lifespan", "kind": "timeline", "title": "猫的寿命多长",
+      "id": "lifespan",
+      "kind": "timeline",
+      "title": "猫的寿命多长",
       "lead": "室内猫 12–20 年（个别 20+）；7 岁成熟、10 岁老年，体检加频。",
-      "cols": ["阶段", "年龄"],
-      "rows": [["成年", "12 月龄"], ["成熟", "7 岁"], ["老年", "10 岁"], ["室内寿命", "12–20 年"]],
-      "source": "Cornell Feline Health Center", "updated": "2026-12-20", "doctorOk": false
+      "cols": [
+        "阶段",
+        "年龄"
+      ],
+      "rows": [
+        [
+          "成年",
+          "12 月龄"
+        ],
+        [
+          "成熟",
+          "7 岁"
+        ],
+        [
+          "老年",
+          "10 岁"
+        ],
+        [
+          "室内寿命",
+          "12–20 年"
+        ]
+      ],
+      "source": "Cornell Feline Health Center",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "id": "heart",
+      "kind": "norm",
+      "title": "猫心跳多少正常",
+      "lead": "成猫静息心率约 120–220 次/分；心跳特别快/特别慢＋精神差 → 就医。",
+      "cols": [
+        "项目",
+        "正常范围",
+        "何时看医生"
+      ],
+      "rows": [
+        [
+          "心率（静息）",
+          "120–220 次/分",
+          "明显过快/过慢＋精神差"
+        ]
+      ],
+      "source": "MSD Veterinary Manual",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "id": "urine",
+      "kind": "norm",
+      "title": "猫一天尿几次",
+      "lead": "成猫 2–4 次/天（2–3 个尿团）；突然变多/变少、尿不出 → 查。",
+      "cols": [
+        "项目",
+        "正常范围",
+        "何时看医生"
+      ],
+      "rows": [
+        [
+          "排尿次数",
+          "2–4 次/天",
+          "滴尿/尿不出＝急"
+        ]
+      ],
+      "source": "Cornell Feline Health Center",
+      "updated": "2026-12-20",
+      "doctorOk": false
     }
   ]
 }

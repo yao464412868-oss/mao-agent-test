@@ -19,7 +19,7 @@ const L1_WORDS = [
   '张嘴呼吸', '张嘴喘', '呼吸急', '喘不上', '呼吸困难', '舌头发紫', '一直喘',
   '抽搐', '抽风', '痉挛', '昏迷', '站不起来', '突然站不起来', '突然瘫', '后腿瘫', '瘫倒',
   '巧克力', '百合', '老鼠药', '感冒药', '扑热息痛', '对乙酰氨基酚', '布洛芬', '阿司匹林', '人用药',
-  '吃了线', '吃了线头', '吞了线', '误食线', '误食', '中毒', '误服',
+  '吃了线', '吃了线头', '吞了线', '误食线', '吃到线', '吞了线', '酒精', '消毒液', '昏过去', '误食', '中毒', '误服',
   '中暑', '烫伤', '大量出血', '吐血', '拉血', '便血', '鼻孔出血',
   '猫瘟', '瘟热', '蓄脓', '积脓', '失温', '体温过低', '生不出', '难产'
 ]
@@ -28,12 +28,13 @@ const L1_WORDS = [
 const CARD_MAP: Array<{ words: string[]; entryId?: string; cardId?: string; reason: string }> = [
   { words: ['尿不出', '尿不出来', '尿闭', '一滴都', '憋尿', '没有尿', '一天没尿', '蹲不出'], entryId: 'urinary_obstruction', cardId: 't_urine', reason: 'urine' },
   { words: ['张嘴呼吸', '张嘴喘', '呼吸急', '喘不上', '呼吸困难', '舌头发紫', '一直喘'], entryId: 'breathing_difficulty', cardId: 't_breath', reason: 'breath' },
-  { words: ['抽搐', '抽风', '痉挛', '昏迷'], cardId: 't_seizure', reason: 'seizure' },
+  { words: ['抽搐', '抽风', '痉挛', '昏迷', '一直抽', '昏过去'], cardId: 't_seizure', reason: 'seizure' },
   { words: ['站不起来', '突然站不起来', '突然瘫', '后腿瘫', '瘫倒'], entryId: 'sudden_unsteady', cardId: 't_unsteady', reason: 'unsteady' },
   { words: ['巧克力', '可可'], entryId: 'chocolate', cardId: 't_choc', reason: 'chocolate' },
+  { words: ['酒精', '消毒液', '漂白水', '洗洁精'], cardId: 't_poison', reason: 'poison' },
   { words: ['百合'], entryId: 'lily_poisoning', cardId: 't_lily', reason: 'lily' },
-  { words: ['吃了线', '吃了线头', '吞了线', '误食线'], cardId: 't_line', reason: 'line' },
-  { words: ['感冒药', '扑热息痛', '对乙酰氨基酚', '布洛芬', '阿司匹林', '人用药'], entryId: 'paracetamol_poisoning', cardId: 't_medicine', reason: 'medicine' },
+  { words: ['吃了线', '吃了线头', '吞了线', '误食线', '吃到线', '吞了线'], cardId: 't_line', reason: 'line' },
+  { words: ['感冒药', '扑热息痛', '对乙酰氨基酚', '布洛芬', '阿司匹林', '人用药', '误食人药', '吃人药'], entryId: 'paracetamol_poisoning', cardId: 't_medicine', reason: 'medicine' },
   { words: ['中暑'], cardId: 't_heat', reason: 'heat' },
   { words: ['吐血', '拉血', '便血', '大量出血', '鼻孔出血'], cardId: 't_vomit', reason: 'bleed' },
   { words: ['猫瘟', '瘟热'], entryId: 'fip', reason: 'fip' },

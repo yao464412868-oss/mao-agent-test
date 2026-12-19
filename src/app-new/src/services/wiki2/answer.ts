@@ -346,7 +346,12 @@ export async function answerWiki(q: string, ctx?: { petId?: string; ageMonths?: 
   // 词条兜底：只有 wiki 页会走到这里（787KB 词条库不进 chat 首屏）
   if (!cards.length) {
     const wiki = await import('../wiki')
-    const hits = wiki.filterHits(wiki.search(q, 8), 62)
+    let hits = wiki.filterHits(wiki.search(q, 8), 62)
+    // syn 里「口语 → 词条」的提示（intent entry/gap 带 entryId）：搜索没命中/命中弱时，用提示直接出速答卡
+    const hinted = lite && (lite.kind === 'entry' || lite.kind === 'gap') && lite.entryId ? wiki.getEntry(lite.entryId) : null
+    if (hinted) {
+      hits = [{ entry: hinted, score: 90, via: 'syn' } as any, ...hits.filter((h: any) => h.entry.id !== hinted.id)]
+    }
     for (const h of hits) {
       rows.push({
         entryId: h.entry.id, title: h.entry.title, oneLiner: h.entry.one_liner,

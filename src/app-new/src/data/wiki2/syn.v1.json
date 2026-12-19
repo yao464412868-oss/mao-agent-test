@@ -1322,6 +1322,217 @@
     "猫翻垃圾桶怎么办": {
       "intent": "behavior",
       "cardId": "b_trash"
+    },
+    "猫咳嗽": {
+      "intent": "entry",
+      "entryId": "asthma"
+    },
+    "猫眼睛红": {
+      "intent": "entry",
+      "entryId": "eye_discharge"
+    },
+    "猫一直眨眼": {
+      "intent": "entry",
+      "entryId": "eye_discharge"
+    },
+    "猫耳朵臭": {
+      "intent": "entry",
+      "entryId": "ear_problems"
+    },
+    "猫嘴巴臭": {
+      "intent": "entry",
+      "entryId": "gingivostomatitis"
+    },
+    "猫一直甩头": {
+      "intent": "triage",
+      "cardId": "t_ear"
+    },
+    "猫牙龈发白": {
+      "intent": "entry",
+      "entryId": "anemia"
+    },
+    "猫走路歪": {
+      "intent": "entry",
+      "entryId": "sudden_unsteady"
+    },
+    "猫后腿没劲": {
+      "intent": "entry",
+      "entryId": "hypokalaemia"
+    },
+    "猫一直舔屁股": {
+      "intent": "entry",
+      "entryId": "anal_sac"
+    },
+    "猫尿频": {
+      "intent": "triage",
+      "cardId": "t_urine"
+    },
+    "猫尿血": {
+      "intent": "triage",
+      "cardId": "t_urine"
+    },
+    "猫一直舔尿道": {
+      "intent": "triage",
+      "cardId": "t_urine"
+    },
+    "猫喘气很粗": {
+      "intent": "triage",
+      "cardId": "t_breath"
+    },
+    "猫打呼噜很大声": {
+      "intent": "entry",
+      "entryId": "purr"
+    },
+    "猫一直打嗝": {
+      "intent": "entry",
+      "entryId": "vomiting"
+    },
+    "猫咬电线": {
+      "intent": "behavior",
+      "cardId": "b_pica"
+    },
+    "猫吃头发": {
+      "intent": "behavior",
+      "cardId": "b_pica"
+    },
+    "猫晚上吵醒我": {
+      "intent": "behavior",
+      "cardId": "b_night_cry"
+    },
+    "猫怕陌生人": {
+      "intent": "behavior",
+      "cardId": "b_aloof"
+    },
+    "猫突然不亲人了": {
+      "intent": "behavior",
+      "cardId": "b_aloof"
+    },
+    "猫突然很凶": {
+      "intent": "behavior",
+      "cardId": "b_bite"
+    },
+    "猫翻肚皮让我摸": {
+      "intent": "entry",
+      "entryId": "belly_up"
+    },
+    "猫呼吸一分钟多少次": {
+      "intent": "norm",
+      "norm": "breath"
+    },
+    "猫心跳多少正常": {
+      "intent": "norm",
+      "norm": "heart"
+    },
+    "猫一天尿几次": {
+      "intent": "norm",
+      "norm": "urine"
+    },
+    "猫多大换牙": {
+      "intent": "timeline",
+      "topic": "adult"
+    },
+    "猫几个月算幼猫": {
+      "intent": "timeline",
+      "topic": "adult"
+    },
+    "猫多久梳一次毛": {
+      "intent": "entry",
+      "entryId": "grooming"
+    },
+    "猫一天吃多少克": {
+      "intent": "feeding"
+    },
+    "猫多大可以吃猫粮": {
+      "intent": "entry",
+      "entryId": "kitten_feeding"
+    },
+    "新猫到家躲着": {
+      "intent": "behavior",
+      "cardId": "b_hide"
+    },
+    "新猫一直叫": {
+      "intent": "behavior",
+      "cardId": "b_night_cry"
+    },
+    "家里来客人猫躲": {
+      "intent": "behavior",
+      "cardId": "b_hide"
+    },
+    "搬家猫应激": {
+      "intent": "entry",
+      "entryId": "moving_house"
+    },
+    "猫可以坐飞机吗": {
+      "intent": "entry",
+      "entryId": "travelling"
+    },
+    "猫可以坐高铁吗": {
+      "intent": "entry",
+      "entryId": "travelling"
+    },
+    "猫误食人药": {
+      "intent": "misuse",
+      "cardId": "m_human_med"
+    },
+    "猫吃了人药": {
+      "intent": "misuse",
+      "cardId": "m_human_med"
+    },
+    "猫能听懂叫名字吗": {
+      "intent": "entry",
+      "entryId": "cat_training"
+    },
+    "怎么让猫多喝水": {
+      "intent": "entry",
+      "entryId": "water_intake"
+    },
+    "猫丢了怎么找": {
+      "intent": "entry",
+      "entryId": "lost_cat"
+    },
+    "猫发情怎么办": {
+      "intent": "entry",
+      "entryId": "heat"
+    },
+    "猫怀孕多久生": {
+      "intent": "entry",
+      "entryId": "pregnancy"
+    },
+    "猫绝育后注意什么": {
+      "intent": "entry",
+      "entryId": "neuter"
+    },
+    "猫从楼上摔下来": {
+      "intent": "entry",
+      "entryId": "fall_injury"
+    },
+    "猫被烫到": {
+      "intent": "entry",
+      "entryId": "burn"
+    },
+    "猫舔了消毒液": {
+      "intent": "entry",
+      "entryId": "disinfectant_toxic"
+    },
+    "猫吃到线": {
+      "intent": "triage",
+      "cardId": "t_line"
+    },
+    "猫吞了线": {
+      "intent": "triage",
+      "cardId": "t_line"
+    },
+    "猫一直抽": {
+      "intent": "triage",
+      "cardId": "t_seizure"
+    },
+    "猫昏过去了": {
+      "intent": "triage",
+      "cardId": "t_seizure"
+    },
+    "猫喝了酒精": {
+      "intent": "misuse",
+      "cardId": "m_human_med"
     }
   }
 }
