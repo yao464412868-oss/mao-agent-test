@@ -1473,6 +1473,7 @@ needVet: '僅為數值變化，不構成判斷。需獸醫結合臨床症狀評�
     undo: '撤銷',
     undone: '已撤銷',
     recorded: '已記下 {0}',
+    wikiHint: '記下了。想看看可能是怎麼回事？百科：{0}',
     saved: '記下了',
     medTitle: '餵藥打卡',
     medHint: '按醫囑餵了就記一下',

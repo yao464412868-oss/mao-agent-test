@@ -1472,6 +1472,7 @@ needVet: '仅为数值变化，不构成判断。需兽医结合临床症状评�
     undo: '撤销',
     undone: '已撤销',
     recorded: '已记下 {0}',
+    wikiHint: '记下了。想看看可能是怎么回事？百科：{0}',
     saved: '记下了',
     medTitle: '喂药打卡',
     medHint: '按医嘱喂了就记一下',

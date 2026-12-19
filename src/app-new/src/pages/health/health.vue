@@ -821,6 +821,12 @@
           <text>{{ $t('health.undo') }}</text>
         </view>
       </view>
+
+      <!-- 93 号：记完观察 → 百科软引导（不弹窗、不强推；点才去） -->
+      <view v-if="wikiHint" class="wiki-hint" role="button" @tap="openWikiHint">
+        <text class="wiki-hint-t">{{ $t('health.wikiHint', [wikiHint.label]) }}</text>
+        <text class="wiki-hint-go" aria-hidden="true">›</text>
+      </view>
     </scroll-view>
 
     <!-- 分段条的吸顶影子：滚过分段条原来的位置才出现。
@@ -2544,6 +2550,7 @@ function pickSymptom(k: SymptomKind) {
     const meta = SYMPTOMS.find(x => x.kind === k)
     armUndo(ev.id, meta ? t(meta.labelKey) : '')
     resetSymAt()
+    showWikiHint(k)
   }
   reload()
 }
@@ -2809,6 +2816,32 @@ function cancelEdit() {
  * 5 秒：足够发现点错，又不会长期占着底部。
  */
 const undoEvent = ref<{ id: string; label: string } | null>(null)
+/* 93 号：记完观察后的软引导 —— 「百科：<现象> 分诊/词条 →」（不自动弹窗、不强推） */
+type WikiHint = { id: string; cardId?: string; label: string }
+const wikiHint = ref<WikiHint | null>(null)
+const WIKI_HINT_MAP: Record<string, { id: string; cardId?: string }> = {
+  vomit: { id: 'vomiting', cardId: 't_vomit' },
+  diarrhea: { id: 'diarrhea', cardId: 't_bleed' },
+  not_eating: { id: 'not_eating_danger', cardId: 't_noeat' },
+  lethargy: { id: 'hiding', cardId: 't_lethargy' },
+  urine: { id: 'urinary_obstruction', cardId: 't_urine' },
+  scratch: { id: 'itchy_not_fleas' },
+  hairball: { id: 'hairball' },
+  sneeze: { id: 'uri_sneezing' }
+}
+function showWikiHint(k: string) {
+  const m = WIKI_HINT_MAP[k]
+  if (!m) { wikiHint.value = null; return }
+  const meta = SYMPTOMS.find(x => x.kind === k)
+  wikiHint.value = { id: m.id, cardId: m.cardId, label: meta ? t(meta.labelKey) : '' }
+}
+function openWikiHint() {
+  const h = wikiHint.value
+  if (!h) return
+  const q = 'id=' + encodeURIComponent(h.id) + (h.cardId ? '&card=' + encodeURIComponent(h.cardId) : '') + '&from=health-log'
+  uni.navigateTo({ url: '/pages/wiki/detail?' + q })
+}
+
 let undoTimer: ReturnType<typeof setTimeout> | null = null
 
 function armUndo(id: string, label: string) {
@@ -2818,6 +2851,7 @@ function armUndo(id: string, label: string) {
 }
 
 function doUndo() {
+  wikiHint.value = null
   const u = undoEvent.value
   if (!u) return
   if (undoTimer) { clearTimeout(undoTimer); undoTimer = null }
@@ -2955,6 +2989,7 @@ function saveSymptom() {
       armUndo(ev.id, meta ? t(meta.labelKey) : '')
       // 存完回到「现在」：否则下一笔会悄悄沿用上一次的补记时间
       resetSymAt()
+      showWikiHint(picked.value)
     }
   }
   cancelEdit()
@@ -4751,6 +4786,9 @@ function openDanger(d: DangerSignal) {
 .back-top:active { transform: scale(.94); }
 .back-top text { font: 600 max(26rpx, 12px)/1 var(--sans); color: var(--rust); }
 
+.wiki-hint { display: flex; align-items: center; justify-content: space-between; margin: 0 0 18rpx; padding: 18rpx 24rpx; border-radius: 16rpx; background: rgba(169, 80, 47, .07); border: 2rpx solid rgba(169, 80, 47, .28); }
+.wiki-hint-t { font: 600 max(24rpx, 11px)/1.4 var(--sans); color: var(--rust-deep); }
+.wiki-hint-go { font: 700 30rpx/1 var(--sans); color: var(--rust-deep); }
 .undo-bar {
   position: fixed; left: 32rpx; right: 32rpx; bottom: 48rpx; z-index: 30;
   display: flex; align-items: center; gap: 16rpx;
