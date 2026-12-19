@@ -24,6 +24,8 @@ export type Msg = {
   speakerName?: string     // 群聊：说话人名字（气泡署名用）
   speakerTone?: number     // 群聊：头像色标 0-7，区分不同猫
   entryId?: string         // 百科待办到点：点气泡可回词条核对
+  wikiCite?: string        // 百科 2.0 直答：气泡尾部标来源（机构/词条）
+  wikiCard?: string        // 百科 2.0 直答：点气泡回原词条的分诊卡
   fromCard?: boolean       // 医嘱卡片引用：气泡标注来源
   pending?: boolean        // 应声阶段：先出一句短的，模型回来替换掉
   degraded?: boolean       // 模型失败后由规则台词兜底的降级气泡（要可见标识）

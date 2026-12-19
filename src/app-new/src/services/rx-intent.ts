@@ -12,7 +12,8 @@
  * 纯规则，零依赖，三端可跑。
  */
 
-import { looksUrgent } from './wiki'
+import type { UrgentHit } from './wiki2/types'
+import { detectUrgent } from './wiki2/triage'
 import { listForCurrentPet, sourceLabel, type Prescription } from './prescription'
 
 export type RxIntentResult = {
@@ -23,11 +24,13 @@ export type RxIntentResult = {
   /** 是否引用了卡片（用于 UI 标注来源） */
   fromCard?: boolean
   reason?: string
+  /** 急症命中：带 entryId/cardId，供调用方直开分诊卡 */
+  urgentHit?: UrgentHit
 }
 
-/** 急症话术：跳出医嘱卡片，回急诊分流 */
+/** 急症话术：跳出医嘱卡片，回急诊分流（93 号：不再跳 42 条列表） */
 export const EMERGENCY_REPLY =
-  '这个别在聊天里等。我现在就把急诊那页翻给你，先看「别等」那几条。'
+  '先别在家观察。这个可能很急，我现在就把对应的处理卡翻给你——照上面做，同时联系医院。'
 
 /** 剂量调整固定话术：不给条件式许可，不留可被理解为授权的缝隙 */
 export const DOSE_CHANGE_REPLY =
@@ -76,8 +79,9 @@ export function classifyRxIntent(text: string): RxIntentResult {
   if (!text || !text.trim()) return { intercepted: false }
 
   // ① 急症红线优先：无论卡片写了什么，都不能覆盖急诊分流
-  if (looksUrgent(text)) {
-    return { intercepted: true, reply: EMERGENCY_REPLY, reason: 'emergency' }
+  const urgentHit = detectUrgent(text)
+  if (urgentHit) {
+    return { intercepted: true, reply: urgentHit.script || EMERGENCY_REPLY, reason: 'emergency', urgentHit }
   }
 
   // ② 剂量调整：固定话术，不进模型

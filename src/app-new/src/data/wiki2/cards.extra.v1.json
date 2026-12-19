@@ -1,0 +1,281 @@
+{
+  "version": "1.0.0",
+  "builtAt": "2026-12-20",
+  "reviewedBy": "pending-vet",
+  "note": "syn.v1.json 引用的补充分诊/行为卡；doctorOk=false 表示待执业兽医签字",
+  "cards": [
+    {
+      "id": "t_ear",
+      "kind": "triage",
+      "entryId": "ear_problems",
+      "title": "一直抓耳朵 / 甩头",
+      "triage": "L2",
+      "lead": "先看单侧还是双侧、耳道有没有黑褐色分泌物、有没有歪头/眼震。",
+      "now": [
+        "看耳道、闻味道、拍张照",
+        "只擦外耳，别用棉签深掏",
+        "歪头/眼震/碰耳就叫→当天就医"
+      ],
+      "dont": [
+        "别用棉签往里捅",
+        "别自己滴人用药"
+      ],
+      "red": [
+        "突然歪头/转圈/眼震",
+        "耳朵肿成饺子",
+        "不吃+耳臭"
+      ],
+      "source": "International Cat Care",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "id": "t_noeat",
+      "kind": "triage",
+      "entryId": "not_eating_danger",
+      "title": "不吃饭",
+      "triage": "L2",
+      "lead": "不吃饭不是病名。先看多久：幼猫 >24h、成猫 >48h 直接去医院（脂肪肝风险）。",
+      "now": [
+        "看能不能喝水/精神",
+        "换温热湿粮试试但别强灌",
+        "记录开始不吃的时间"
+      ],
+      "dont": [
+        "别强灌",
+        "别喂人用开胃药"
+      ],
+      "red": [
+        "幼猫一天不吃",
+        "伴吐/拉/黄染",
+        "一直趴着不动"
+      ],
+      "source": "Cornell Feline Health Center",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "id": "t_nowater",
+      "kind": "triage",
+      "entryId": "water_intake",
+      "title": "不喝水 / 喝水太少",
+      "triage": "L2",
+      "lead": "先看尿量、精神、牙龈弹性；喝水变少+尿少+精神差比单纯喝水少更急。",
+      "now": [
+        "看猫砂尿团大小数量",
+        "试流动水/湿粮",
+        "记一天吃喝尿"
+      ],
+      "dont": [
+        "别强灌水",
+        "别自行输液"
+      ],
+      "red": [
+        "尿很少或没有尿",
+        "精神差、牙龈发黏",
+        "吐+不喝水"
+      ],
+      "source": "Cornell Feline Health Center",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "id": "t_bleed",
+      "kind": "triage",
+      "entryId": "diarrhea",
+      "title": "拉血 / 便血",
+      "triage": "L2",
+      "lead": "鲜血多是下段、黑便多是上段；不管哪种，带便样就医。",
+      "now": [
+        "拍便照/装袋带去医院",
+        "看精神、食欲、量",
+        "别喂止泻药"
+      ],
+      "dont": [
+        "别自行止血/止泻",
+        "别拖到明天"
+      ],
+      "red": [
+        "大量鲜血/连拉几次",
+        "牙龈苍白/虚弱",
+        "不吃/吐"
+      ],
+      "source": "ASPCA Animal Poison Control Center",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "id": "t_poison",
+      "kind": "triage",
+      "entryId": "human_food_bad",
+      "title": "误食 / 疑似中毒",
+      "triage": "L2",
+      "lead": "先记三件事：吃了什么、吃了多少、什么时候吃的——说不清就得靠猜。",
+      "now": [
+        "收走来源、留包装/拍照",
+        "记种类、估计量、时间",
+        "联系兽医/急诊，按说的做"
+      ],
+      "dont": [
+        "别自行催吐",
+        "别喂牛奶/油'解毒'"
+      ],
+      "red": [
+        "抽搐/站不稳",
+        "吐+精神差",
+        "呼吸困难",
+        "已知误食百合/巧克力/人药"
+      ],
+      "source": "ASPCA Animal Poison Control Center",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "id": "t_foreignbody",
+      "kind": "triage",
+      "entryId": null,
+      "title": "吞了异物 / 线绳",
+      "triage": "L2",
+      "lead": "线绳、塑料、骨头都可能卡住或割伤肠道；吞过线绳要立刻去医院。",
+      "now": [
+        "别拉线头/别自己掏",
+        "记吞了什么、什么时候",
+        "带包装/同类物去医院"
+      ],
+      "dont": [
+        "别喂饭团'压下去'",
+        "别催吐"
+      ],
+      "red": [
+        "线从嘴里/肛门露出",
+        "干呕吐不出",
+        "不吃+肚子胀"
+      ],
+      "source": "Cornell Feline Health Center",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "id": "t_limp",
+      "kind": "triage",
+      "entryId": "sudden_unsteady",
+      "title": "瘸了 / 走路一拐一拐",
+      "triage": "L2",
+      "lead": "先看能不能踩地、哪条腿、有没有外伤/指甲勾住；后腿突然瘫+爪凉+嚎叫→急诊。",
+      "now": [
+        "限制活动、别乱揉",
+        "看爪子/指甲/外伤",
+        "别喂人用止痛药"
+      ],
+      "dont": [
+        "别喂人用止痛药",
+        "别强行拖着走"
+      ],
+      "red": [
+        "后腿突然瘫、爪凉、嚎叫",
+        "腿完全不敢着地/肿",
+        "痛得发抖"
+      ],
+      "source": "International Cat Care",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "id": "t_lethargy",
+      "kind": "triage",
+      "entryId": "hiding",
+      "title": "一直趴着 / 没精神 / 躲起来",
+      "triage": "L2",
+      "lead": "猫忍痛，'不闹'常被当成乖。持续趴着+不吃/躲起来，先按病查，再谈情绪。",
+      "now": [
+        "看吃不吃/喝不喝/上不上厕所",
+        "轻声叫它有没有反应",
+        "记开始时间、拍照"
+      ],
+      "dont": [
+        "别强拉出来逗",
+        "别只当心情不好"
+      ],
+      "red": [
+        "叫不应/身体发凉",
+        "不吃超过一天",
+        "躲着不让碰+发抖"
+      ],
+      "source": "International Cat Care",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "id": "b_pica",
+      "kind": "behavior",
+      "entryId": null,
+      "title": "吃猫砂 / 异食",
+      "triage": "L3",
+      "lead": "先分清玩/啃还是真吃；吃线绳最危险（会割肠）。",
+      "now": [
+        "换可食用猫砂、收走线绳杂物",
+        "排查贫血/营养不良",
+        "带样本咨询兽医"
+      ],
+      "dont": [
+        "别打骂",
+        "别只换砂了事"
+      ],
+      "red": [
+        "吃了线/绳/塑料",
+        "吐+肚子胀"
+      ],
+      "source": "International Cat Care",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "id": "b_run",
+      "kind": "behavior",
+      "entryId": null,
+      "title": "晚上跑酷 / 疯跑",
+      "triage": "NA",
+      "lead": "大多是捕猎本能（晨昏活跃）或精力没处用。",
+      "now": [
+        "睡前 15 分钟逗猫棒互动",
+        "睡前小餐",
+        "白天留益智玩具"
+      ],
+      "dont": [
+        "别关笼子惩罚"
+      ],
+      "red": [
+        "老年猫突然夜叫/迷路",
+        "一直叫+体重掉"
+      ],
+      "source": "International Cat Care",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "id": "t_drool",
+      "kind": "triage",
+      "entryId": "gingivostomatitis",
+      "title": "流口水",
+      "triage": "L2",
+      "lead": "先看能不能吃、口腔有没有溃疡/异物、有没有臭味（口炎常见）。",
+      "now": [
+        "看牙龈牙齿、拍下来",
+        "收走小物件/线绳",
+        "今天内让兽医看口腔"
+      ],
+      "dont": [
+        "别自己喂消炎药",
+        "别抠嘴巴"
+      ],
+      "red": [
+        "抽搐/意识差",
+        "嘴合不上/吞咽难",
+        "吃不下"
+      ],
+      "source": "International Cat Care",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    }
+  ]
+}

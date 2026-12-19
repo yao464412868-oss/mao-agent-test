@@ -157,6 +157,10 @@
               </view>
               <!-- 医嘱引用：每次引用都带来源，不让模型自由发挥 -->
               <view v-if="m.fromCard" class="card-src"><text>{{$t('chat.t06')}}</text></view>
+              <!-- 百科 2.0 直答：标来源，点回原词条核对（不做「AI 说啥你信啥」） -->
+              <view v-if="m.wikiCite" class="memo-src" @tap.stop="openEntry(m.entryId)">
+                <text>{{ m.wikiCite }}</text>
+              </view>
               <!-- 百科待办到点：点这条回原词条核对依据 -->
               <view v-if="m.entryId" class="memo-src" @tap.stop="openEntry(m.entryId)">
                 <text>{{$t('chat.t07')}}</text>
@@ -2645,6 +2649,8 @@ async function triggerReply(userText = '', turn: TodoTurn = {}) {
   let fromCard = false
   let hardBlocked = false
   let degraded = false
+  let wikiCite = ''        // 百科 2.0 直答来源
+  let wikiEntryId = ''     // 百科 2.0 直答回链词条
   // 群聊：先挑一只猫回应（被 @ 优先，否则轮值）
   let speaker = pickSpeaker(userText)
   // 印象：按事件记一笔。刻意只记明确信号 —— 每句都记会让印象失去分量
@@ -2692,13 +2698,13 @@ async function triggerReply(userText = '', turn: TodoTurn = {}) {
   if (guard.intercepted && guard.reply) {
     line = guard.reply
     hardBlocked = true
-    // 急症要把百科急诊页翻出来，不是只说一句话
-    if (guard.reason === 'emergency') {
+    // 93 号：急症直开对应分诊卡（不再跳 42 条列表让用户自己找）
+    if (guard.reason === 'emergency' && guard.urgentHit) {
+      const hit = guard.urgentHit
       setTimeout(() => {
-        uni.navigateTo({
-          url: '/pages/wiki/wiki?urgent=1',
-          fail: () => {}
-        })
+        const id = hit.entryId || 'urinary_obstruction'
+        const q = '?id=' + encodeURIComponent(id) + '&from=chat-urgent' + (hit.cardId ? '&card=' + encodeURIComponent(hit.cardId) : '')
+        uni.navigateTo({ url: '/pages/wiki/detail' + q, fail: () => {} })
       }, 900)
     }
   } else if (rxGuide) {
@@ -2717,6 +2723,23 @@ async function triggerReply(userText = '', turn: TodoTurn = {}) {
       fromCard = !!ans.fromCard
       hardBlocked = true
     }
+  }
+
+  // ②.3 百科 2.0 直答：高置信的「能不能吃 / 分诊 / 正常值 / 时间表」先查百科，不进模型。
+  //      低置信/没命中一律放行给原逻辑，猫格不被百科语气污染。
+  if (!hardBlocked && !line && userText) {
+    try {
+      const w2 = await import('../../services/wiki2')
+      if (w2.v2Enabled()) {
+        const wl = await w2.answerLite(userText)
+        if (wl && wl.confidence === 'high' && wl.lead) {
+          line = wl.lead
+          wikiCite = wl.citation?.org ? `来自百科 · ${wl.citation.org}` : '来自百科'
+          wikiEntryId = wl.entryId || 'human_food_bad'
+          hardBlocked = true
+        }
+      }
+    } catch { /* 懒加载失败：降级到原逻辑，不打断聊天 */ }
   }
 
   // ②.4 问年龄：档案里有就直接答，短路掉模型。
@@ -2969,6 +2992,8 @@ async function triggerReply(userText = '', turn: TodoTurn = {}) {
       col: ++column,
       emo: mood.value.label,
       memoryHint: hardBlocked ? undefined : pickMemoryHint(line, speaker.id),
+      wikiCite: wikiCite || undefined,
+      entryId: wikiEntryId || undefined,
       engine,
       fromCard,
       speakerId: speaker.id,

@@ -95,6 +95,16 @@
 
       <!-- ==================== ③ 搜索结果 ==================== -->
       <block v-else>
+        <!-- 93 号：答案卡置顶（一句话 + 现在做 + 红线 + 来源），词条列表退到下面 -->
+        <AnswerCard v-if="answer.cards.length" :cards="answer.cards">
+          <template #actions="{ card }">
+            <view class="ans-acts-row">
+              <text v-if="card.entryId" class="ans-act" @tap="open(card.entryId)">看词条 ›</text>
+              <text v-if="card.entryId && (card.triage === 'L1' || card.triage === 'L2')" class="ans-act primary" @tap="addTodo(card)">记到待办</text>
+              <text v-if="card.kind === 'triage' || card.kind === 'behavior'" class="ans-act" @tap="goObserve">去记观察</text>
+            </view>
+          </template>
+        </AnswerCard>
         <!-- 与检索无关的安全网：句子里有高危词就提示，哪怕没命中词条 -->
         <view v-if="urgent" class="warn">
           <text class="warn-t">{{$t('wiki.t07')}}</text>
@@ -179,10 +189,14 @@ import {
   CATEGORIES, KIND_META, TRIAGE_META, DISCLAIMER, WIKI_META,
   type Entry, type Hit, type Kind
 } from '../../services/wiki'
+import AnswerCard from '../../components/answer-card/answer-card.vue'
+import { answerWiki as answerWiki2, wikiAddTodo, v2Enabled } from '../../services/wiki2'
+import type { WikiAnswer, AnswerCard as AnswerCardType } from '../../services/wiki2/types'
 
 const q = ref('')
 const activeCat = ref('')
 const results = ref<Hit[]>([])
+const answer = ref<WikiAnswer>({ version: '', cards: [], rows: [], citations: [], actions: [], confidence: 'none' })
 
 /* ===== 输入条：按 v3 方案落在底部，键盘弹起时整页垫高，输入条始终在键盘上沿 ===== */
 const searching = ref(false)
@@ -198,6 +212,8 @@ function onSearchFocus() {
 function cancelSearch() {
   q.value = ''
   results.value = []
+  answer.value = { version: '', cards: [], rows: [], citations: [], actions: [], confidence: 'none' }
+  answerSeq++
   activeCat.value = ''
   searching.value = false
   try { uni.hideKeyboard() } catch (e) {}
@@ -306,12 +322,32 @@ function onInput() {
   const key = q.value.trim()
   activeCat.value = ''
   results.value = key ? filterHits(search(key)) : []
+  answer.value = { version: '', cards: [], rows: [], citations: [], actions: [], confidence: 'none' }
   rev.value++
+  if (key && v2Enabled()) {
+    const seq = ++answerSeq
+    answerWiki2(key, { locale: localStorage.getItem('cat_locale_v1') || 'zh-Hans' })
+      .then(a => { if (seq === answerSeq) answer.value = a })
+      .catch(() => { /* 懒加载失败：保留旧检索结果 */ })
+  }
+}
+let answerSeq = 0
+
+async function addTodo(card: AnswerCardType) {
+  const ok = await wikiAddTodo(card)
+  uni.showToast({ title: ok ? '已记下 · 到点提醒' : '没记上', icon: 'none' })
+}
+
+function goObserve() {
+  try { uni.setStorageSync('cat_health_prefill_v1', q.value.trim().slice(0, 180)) } catch { /* 忽略 */ }
+  uni.switchTab({ url: '/pages/health/health', fail: () => {} })
 }
 
 function clearQ() {
   q.value = ''
   results.value = []
+  answer.value = { version: '', cards: [], rows: [], citations: [], actions: [], confidence: 'none' }
+  answerSeq++
   rev.value++
 }
 
@@ -849,4 +885,11 @@ const _unused: Kind[] = []
   font: 400 var(--fs-micro)/1.5 var(--mono);
   color: var(--faint);
 }
+/* 93 号：答案卡动作条 */
+.ans-acts-row { display: flex; flex-wrap: wrap; gap: 14rpx; align-items: center; }
+.ans-act {
+  padding: 12rpx 22rpx; border-radius: 999rpx; border: 2rpx solid var(--line);
+  font: 600 max(24rpx, 11px)/1 var(--sans); color: var(--ink); background: rgba(255,255,255,.6);
+}
+.ans-act.primary { background: var(--rust); color: #fff; border-color: var(--rust); }
 </style>

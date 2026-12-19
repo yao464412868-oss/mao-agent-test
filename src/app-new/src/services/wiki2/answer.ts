@@ -1,0 +1,253 @@
+/**
+ * answer.ts —— 百科 2.0 答案引擎（从 index.ts 懒加载，chat 首屏不引这里）
+ * 只查 syn / foods / cards 三份小数据；词条兜底才 import 787KB 的 wiki.ts。
+ * 所有医学数字/结论都来自数据文件（待编辑+兽医 doctorOk），这里不生成任何数。
+ */
+import synData from '../../data/wiki2/syn.v1.json'
+import foodData from '../../data/wiki2/foods.v1.json'
+import cardData from '../../data/wiki2/cards.v1.json'
+import extraData from '../../data/wiki2/cards.extra.v1.json'
+import tableData from '../../data/wiki2/tables.v1.json'
+import { WIKI2_VERSION } from './repo'
+import { detectUrgent } from './triage'
+import type { AnswerCard, Citation, UrgentHit, WikiAnswer, WikiHit, WikiLite, WikiIntent } from './types'
+
+const PUNC = /[\s，。！？、,.!?:：;；""''「」『』（）()【】\[\]…·—_\-/\\~`]/g
+const norm = (s: string) => String(s || '').toLowerCase().replace(PUNC, '')
+
+const SYN = ((synData as any).map || {}) as Record<string, { intent: string; food?: string; cardId?: string; entryId?: string; norm?: string; topic?: string }>
+const FOODS = ((foodData as any).items || []) as Array<{
+  name: string; aliases?: string[]; verdict: string; grade: string; why: string
+  entryId?: string | null; source?: string; updated?: string; doctorOk?: boolean
+}>
+type CardRow = {
+  id: string; kind: string; entryId?: string | null; title: string; triage?: string
+  lead: string; now?: string[]; dont?: string[]; red?: string[]; source?: string
+  updated?: string; doctorOk?: boolean
+  cols?: string[]; rows?: Array<Array<string | number>>; unitNote?: string
+}
+const CARDS: CardRow[] = [((cardData as any).cards || []), ((extraData as any).cards || [])].flat()
+const TABLES = ((tableData as any).tables || []) as Array<{
+  id: string; kind: 'norm' | 'timeline'; title: string; lead: string
+  cols: string[]; rows: Array<Array<string | number>>; source?: string
+  updated?: string; doctorOk?: boolean
+}>
+
+/** syn 里的别名 id → 实际卡 id（专家产出里 t_urinary 等是同义写法） */
+const CARD_ALIAS: Record<string, string> = { t_urinary: 't_urine' }
+
+/** 用户说的口语名 → 数据条目名（专家数据里有的写成「熟蛋黄」「生蛋清」） */
+const FOOD_ALIAS: Record<string, string> = {
+  鸡蛋: '鸡蛋', 鸡蛋黄: '熟蛋黄', 蛋黄: '熟蛋黄', 蛋白: '生蛋清', 生鸡蛋: '生蛋清'
+}
+function findFood(name: string) {
+  const n = norm(name)
+  const alias = FOOD_ALIAS[n]
+  if (alias) {
+    const exact = FOODS.find(f => norm(f.name) === norm(alias))
+    if (exact) return exact
+  }
+  return FOODS.find(f => norm(f.name) === n || (f.aliases || []).some(a => norm(a) === n))
+    || FOODS.find(f => norm(f.name).includes(n) || n.includes(norm(f.name)))
+}
+
+function cardOf(id?: string) {
+  const real = id ? (CARD_ALIAS[id] || id) : ''
+  return CARDS.find(c => c.id === real)
+}
+function tableOf(kind: 'norm' | 'timeline', key?: string) {
+  return TABLES.find(t => t.kind === kind && (t.id === key || t.id.includes(key || '')))
+}
+function cite(card?: { source?: string; title?: string; updated?: string }): Citation[] {
+  if (!card) return []
+  return [{ org: card.source, title: card.title || '百科词条', updated: card.updated }]
+}
+
+/** 能不能吃句式：必须有 能/可以/能不能/可不可以 + 吃/喝；排除 不吃饭/没吃/不喝/拒食（F1） */
+function foodQuery(q: string): string | null {
+  const s = norm(q)
+  if (!/(可以|能不能|能不能|能|可不可以|能喝|可以喝|能吃|可以吃)/.test(s)) return null
+  if (!/(吃|喝)/.test(s)) return null
+  if (/(不吃饭|不吃|没吃|不喝|拒食)/.test(s)) return null
+  const m = s.match(/(?:吃|喝)了?([\u4e00-\u9fa5A-Za-z]{1,6}?)(?:吗|嘛|么|呢|怎么办|会怎样)?$/)
+  if (m) return m[1].replace(/^(了|点|一口|几颗|一块|猫)/, '') || null
+  const m2 = s.match(/(?:吃了|误食)([\u4e00-\u9fa5]{1,6}?)(?:怎么办|了|会怎样|$)/)
+  return m2 ? m2[1] || null : null
+}
+
+/** 轻量答案：对话里用，绝不碰 787KB 词条库 */
+export function answerLite(q: string): WikiLite | null {
+  const s = norm(q)
+  if (!s) return null
+  const hit = SYN[s] || SYN[q.trim()]
+  const urgent = detectUrgent(q) || undefined
+
+  if (hit) {
+    const intent = hit.intent as WikiIntent
+    if (intent === 'food') {
+      const f = findFood(hit.food || '')
+      if (f) {
+        return {
+          kind: 'food',
+          lead: `${f.name}：${f.verdict}。${f.why}`,
+          entryId: f.entryId || undefined,
+          citation: { org: f.source, title: `${f.name} · 能不能吃`, updated: f.updated },
+          urgent: f.grade === 'L1' ? (urgent || { level: 'L1', script: '这个可能很急，立刻联系 24 小时医院，别催吐。', reason: 'foodL1' }) : undefined,
+          confidence: 'high'
+        }
+      }
+    }
+    if (intent === 'triage') {
+      const c = cardOf(hit.cardId)
+      if (c) {
+        return {
+          kind: 'triage', lead: c.lead, cardId: c.id, entryId: c.entryId || undefined,
+          citation: cite(c)[0],
+          urgent: c.triage === 'L1' ? (urgent || { level: 'L1', script: c.lead, reason: 'cardL1' }) : undefined,
+          confidence: 'high'
+        }
+      }
+    }
+    if (intent === 'entry' || intent === 'gap') {
+      return { kind: intent, lead: '', entryId: hit.entryId, confidence: 'low' }
+    }
+    if (intent === 'norm' || intent === 'timeline') {
+      const tableKey = hit.norm || hit.topic || (intent === 'norm' ? 'water' : 'adult')
+      const t = tableOf(intent, tableKey)
+      if (t) {
+        return {
+          kind: intent, lead: t.lead, cardId: t.id,
+          citation: { org: t.source, title: t.title, updated: t.updated }, confidence: 'high'
+        }
+      }
+    }
+    if (intent === 'behavior') {
+      const c = cardOf(hit.cardId)
+      if (c) {
+        return {
+          kind: 'behavior', lead: c.lead, cardId: c.id, entryId: c.entryId || undefined,
+          citation: cite(c)[0], confidence: 'high'
+        }
+      }
+    }
+    if (intent === 'feeding') {
+      return { kind: 'feeding', lead: '', entryId: hit.entryId, confidence: 'low' }
+    }
+  }
+
+  // syn 没命中：只认最稳的「能不能吃」句式（F1 否定式已在 foodQuery 里排除）
+  const name = foodQuery(q)
+  if (name) {
+    const f = findFood(name)
+    if (f) {
+      return {
+        kind: 'food', lead: `${f.name}：${f.verdict}。${f.why}`, entryId: f.entryId || undefined,
+        citation: { org: f.source, title: `${f.name} · 能不能吃`, updated: f.updated },
+        urgent: f.grade === 'L1' ? (urgent || { level: 'L1', script: '这个可能很急，立刻联系 24 小时医院，别催吐。', reason: 'foodL1' }) : undefined,
+        confidence: 'high'
+      }
+    }
+    return {
+      kind: 'food', lead: `「${name}」没收录。默认先别喂人吃的东西——对猫常太咸太油，或者有毒；正餐只给猫粮/猫罐头。`,
+      citation: { title: '人吃的不能给猫' }, confidence: 'low'
+    }
+  }
+  if (urgent) return { kind: 'triage', lead: urgent.script, urgent, confidence: 'high' }
+  return null
+}
+
+/** 完整答案（wiki 页用）：lite 优先，词条兜底只在 wiki 页加载 */
+export async function answerWiki(q: string, ctx?: { petId?: string; ageMonths?: number; weightKg?: number; locale?: string }): Promise<WikiAnswer> {
+  const lite = answerLite(q)
+  const cards: AnswerCard[] = []
+  const rows: WikiHit[] = []
+  const actions: AnswerCard['actions'] = []
+  let citations: Citation[] = []
+  let need: WikiAnswer['need']
+
+  if (lite && lite.kind === 'food' && lite.lead) {
+    const c = cardOf(lite.cardId)
+    cards.push({
+      id: c?.id || 'food_quick', kind: 'food', title: c?.title || '能不能吃', lead: lite.lead,
+      now: c?.now, dont: c?.dont, red: c?.red, triage: c?.triage, entryId: lite.entryId,
+      citations: lite.citation ? [lite.citation] : [], actions: []
+    })
+    citations = lite.citation ? [lite.citation] : []
+  } else if (lite && lite.kind === 'triage' && lite.lead) {
+    const c = cardOf(lite.cardId)
+    cards.push({
+      id: c?.id || 'triage_quick', kind: 'triage', title: c?.title || '分诊', lead: lite.lead,
+      now: c?.now, dont: c?.dont, red: c?.red, triage: c?.triage, entryId: lite.entryId,
+      citations: cite(c), actions: []
+    })
+    citations = cite(c)
+  } else if (lite && (lite.kind === 'norm' || lite.kind === 'timeline') && lite.lead) {
+    const t = TABLES.find(x => x.id === lite.cardId)
+    cards.push({
+      id: t?.id || 'table_quick', kind: lite.kind, title: t?.title || (lite.kind === 'norm' ? '正常值' : '时间表'),
+      lead: lite.lead, now: t?.rows.map(r => `${r[0]}：${r[1]}`), red: [],
+      entryId: undefined, citations: lite.citation ? [lite.citation] : [], actions: []
+    })
+    citations = lite.citation ? [lite.citation] : []
+  } else if (lite && lite.kind === 'behavior' && lite.lead) {
+    const c = cardOf(lite.cardId)
+    cards.push({
+      id: c?.id || 'behavior_quick', kind: 'behavior', title: c?.title || '行为', lead: lite.lead,
+      now: c?.now, dont: c?.dont, red: c?.red, entryId: c?.entryId || undefined,
+      citations: cite(c), actions: []
+    })
+    citations = cite(c)
+  } else if (lite && lite.kind === 'feeding') {
+    need = { slot: 'age', chips: ['2周', '3周', '4周', '6周', '8周+'] }
+  }
+
+  // 词条兜底：只有 wiki 页会走到这里（787KB 词条库不进 chat 首屏）
+  if (!cards.length) {
+    const wiki = await import('../wiki')
+    const hits = wiki.filterHits(wiki.search(q, 8), 62)
+    for (const h of hits) {
+      rows.push({
+        entryId: h.entry.id, title: h.entry.title, oneLiner: h.entry.one_liner,
+        score: Math.round(h.score), via: h.via, triage: h.entry.triage
+      })
+    }
+    const top = hits[0]
+    if (top) {
+      // 词条速答卡：只用 one_liner + 红旗 + 来源，零新内容、不编造
+      cards.push({
+        id: 'quick_' + top.entry.id, kind: 'quick', title: top.entry.title,
+        lead: top.entry.one_liner,
+        red: top.entry.red_flags?.slice(0, 3),
+        triage: top.entry.triage, entryId: top.entry.id,
+        citations: (top.entry.sources || []).slice(0, 2).map(s => ({ org: s.org, title: s.title, url: s.url })),
+        actions: []
+      })
+      citations = (top.entry.sources || []).slice(0, 2).map(s => ({ org: s.org, title: s.title, url: s.url }))
+    }
+  }
+
+  actions.push({ id: 'detail', label: '看词条', entryId: cards[0]?.entryId || rows[0]?.entryId })
+  if (cards[0]?.kind === 'triage' || cards[0]?.triage === 'L1' || cards[0]?.triage === 'L2') {
+    actions.push({ id: 'todo', label: '记到待办', entryId: cards[0].entryId, cardId: cards[0].cardId })
+  }
+  if (cards[0]?.kind === 'triage' || cards[0]?.kind === 'behavior') {
+    actions.push({ id: 'observe', label: '去记观察' })
+  }
+
+  return {
+    version: WIKI2_VERSION, cards, rows, need,
+    urgent: lite?.urgent || detectUrgent(q) || undefined,
+    citations, actions,
+    confidence: cards.length ? (lite?.confidence === 'high' ? 'high' : 'low') : 'none',
+    why: cards[0] ? `来自百科词条/速查卡 ${cards[0].entryId || cards[0].id}` : undefined
+  }
+}
+
+/** 详情页按 entryId 找关联速查卡 */
+export function wikiCardsOf(entryId: string): AnswerCard[] {
+  return CARDS.filter(c => c.entryId === entryId).map(c => ({
+    id: c.id, kind: 'triage', title: c.title, lead: c.lead,
+    now: c.now, dont: c.dont, red: c.red, triage: c.triage, entryId: c.entryId || undefined,
+    citations: cite(c), actions: []
+  }))
+}

@@ -22,6 +22,9 @@
         </view>
       </view>
 
+      <!-- 93 号：急症从对话/健康进来时，顶部直接给「现在做/不要做/红旗」卡 -->
+      <AnswerCard v-if="urgentCards.length" :cards="urgentCards" />
+
       <!-- ============ 「查不到」的条目：先说清这不是答案 ============ -->
       <!-- 有些问题在权威机构那边确实没有页面。这里不编，把查过哪里、为什么没写说清楚。
            放在分级条之前，因为用户第一眼要看到的就是「这里没有答案」。 -->
@@ -154,6 +157,9 @@
 import { say } from '../../locale'
 import { ref, computed } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
+import AnswerCard from '../../components/answer-card/answer-card.vue'
+import { wikiCardsOf, v2Enabled } from '../../services/wiki2'
+import type { AnswerCard as AnswerCardType } from '../../services/wiki2/types'
 import {
   getEntry, openSource, TRIAGE_META, KIND_META, disclaimerFor,
   type Entry
@@ -163,6 +169,7 @@ import {
 } from '../../services/wiki-todo'
 
 const entry = ref<Entry | null>(null)
+const urgentCards = ref<AnswerCardType[]>([])
 const anchor = ref('')
 const todoDraft = ref<WikiTodoDraft | null>(null)
 const todoSaved = ref(false)
@@ -217,6 +224,8 @@ function back() {
 onLoad((opt: any) => {
   uni.setNavigationBarColor({ frontColor: '#000000', backgroundColor: '#f3eee4' })
   const id = opt && opt.id ? decodeURIComponent(String(opt.id)) : ''
+  const cardId = opt && opt.card ? decodeURIComponent(String(opt.card)) : ''
+  const from = opt && opt.from ? decodeURIComponent(String(opt.from)) : ''
   const e = getEntry(id)
   if (e) {
     entry.value = e
@@ -224,6 +233,12 @@ onLoad((opt: any) => {
     void prepareTodo(e)
   } else {
     uni.setNavigationBarTitle({ title: '百科' })
+  }
+  // 93 号：从对话急症/健康危险信号进来 → 顶部展示对应分诊卡
+  if (id && v2Enabled() && (cardId || from === 'chat-urgent' || from === 'health-danger')) {
+    wikiCardsOf(id).then(list => {
+      urgentCards.value = cardId ? list.filter(c => c.id === cardId || c.id === 't_' + cardId) : list
+    }).catch(() => { /* 卡片缺失：仍保留原词条详情 */ })
   }
 })
 </script>
