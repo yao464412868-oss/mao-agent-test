@@ -377,7 +377,7 @@ import { unlockAudio } from '../../services/tts'
 import {
   prepareBundledModel, hasNativeRuntime, findInstalledModel, isDeviceWoken, BUNDLED_MODEL_FLAG
 } from '../../services/device-llm'
-import { captureSelfie, captureVideo, isPickCancel, addMoment } from '../../services/moments'
+import { captureSelfie, captureVideo, isPickCancel, addMoment, takeLateCamResult } from '../../services/moments'
 import { extractTodoByRules, matchChineseColloquial, looksLikeHealthReport } from '../../services/todo-engine'
 import {
   loadReminders, saveReminders, scheduleReminder, consumePendingReminderId,
@@ -1753,6 +1753,38 @@ function onCamTap(): void {
   if (camLongFired) { camLongFired = false; return }
   if (camSuppressTap) { camSuppressTap = false; return }
   void takePhoto()
+}
+
+/**
+ * 系统相机期间进程被系统回收（华为 4K 录像实测）：回来是全新页面，旧回调已不在。
+ * 原生把结果暂存了，这里取走补录进瞬间 / 弹超限提示，避免"录完回来啥也没发生"。
+ */
+async function applyLateCamResult(): Promise<void> {
+  const r = takeLateCamResult()
+  if (!r) return
+  if (r.k === 'err') {
+    showToast(say(r.c === 'too-long' ? 'toast.t079' : 'toast.t080'))
+    return
+  }
+  const path = String(r.p || '')
+  if (!path) return
+  try {
+    if (r.k === 'video') {
+      await addMoment(path, { kind: 'video', duration: Number(r.d) || 0, line: lastCatLine() })
+      showToast(say('toast.t105'))
+    } else {
+      shotPhoto.value = path
+      try { localStorage.setItem('cat_last_photo_v1', path) } catch { /* 忽略 */ }
+      await addMoment(path, { line: lastCatLine(), keepSource: true })
+      showToast(say('toast.t107'))
+    }
+  } catch (e: any) {
+    const msg = String((e && e.message) || '')
+    if (msg.indexOf('too-long') >= 0) showToast(say('toast.t079'))
+    else if (msg.indexOf('too-large') >= 0) showToast(say('toast.t080'))
+    else if (msg.indexOf('out-of-space') >= 0) showToast(say('toast.t031'))
+    else showToast(say('toast.t100'))
+  }
 }
 
 /* ---- 文字输入与发送 ---- */
@@ -3209,6 +3241,7 @@ function onAgree() {
   needConsent.value = false
   initApp()
   refreshTransferHint()
+  void applyLateCamResult()
 }
 
 onLoad(() => {
@@ -3272,6 +3305,8 @@ onShow(() => {
   checkBackupNag()
   // 新手机提示：恢复过数据/聊出记录后自动消失
   refreshTransferHint()
+  // 系统相机期间进程被回收后回来：把原生暂存的结果补录进瞬间（有才取，没有是空操作）
+  void applyLateCamResult()
   // 从别的页面回来时，聊天流要停在最新一条（布局可能已变，滚动位置会被重置）
   scrollToBottom()
 })

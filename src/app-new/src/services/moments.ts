@@ -514,6 +514,31 @@ async function nativeVideoShot(): Promise<{ cap: CapturedVideo | null; fellBack:
   return { cap, fellBack }
 }
 
+/**
+ * 系统相机期间进程被系统回收（华为 4K 录像时实测发生过）：
+ * 回来时页面是全新加载的，旧回调已不在，原生会把结果暂存进 prefs。
+ * 首页 onShow 调一次取走并补录进瞬间，避免"录完回来啥也没发生"。
+ */
+export interface LateCamResult {
+  k: 'photo' | 'video' | 'err'
+  p?: string
+  d?: number
+  c?: string
+}
+
+export function takeLateCamResult(): LateCamResult | null {
+  const nc = (globalThis as any).NativeCam
+  if (!nc || typeof nc.takeCamResult !== 'function') return null
+  let raw = ''
+  try { raw = String(nc.takeCamResult() || '') } catch { return null }
+  if (!raw) return null
+  try {
+    const o = JSON.parse(raw)
+    if (o && (o.k === 'photo' || o.k === 'video' || o.k === 'err')) return o as LateCamResult
+  } catch { /* 忽略 */ }
+  return null
+}
+
 /** 录一段视频：壳里优先原生相机，浏览器预览退文件选择；取消返回 null */
 export async function captureVideoWithCamera(): Promise<CapturedVideo | null> {
   const r = await nativeVideoShot()
