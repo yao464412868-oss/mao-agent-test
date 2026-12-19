@@ -9,6 +9,8 @@
     <!-- 访问电脑上的本地模型（localhost:8788）与 TTS（8789） -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- 面对面传备份：发现靠 UDP 广播/组播，部分机型不拿 MulticastLock 会收不到（普通权限不弹窗） -->
+    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
     <!-- H5 的 getUserMedia 在 WebView 里仍需系统运行期授权 -->
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />

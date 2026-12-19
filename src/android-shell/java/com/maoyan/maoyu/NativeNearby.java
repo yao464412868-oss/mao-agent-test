@@ -5,6 +5,7 @@ import android.content.Context;
 import android.net.ConnectivityManager;
 import android.net.Network;
 import android.net.NetworkCapabilities;
+import android.net.wifi.WifiManager;
 import android.os.Build;
 import android.os.StatFs;
 import android.os.SystemClock;
@@ -84,9 +85,13 @@ public class NativeNearby {
     private final Object lock = new Object();
     private final ExecutorService pool = Executors.newCachedThreadPool();
     private final AtomicBoolean awake = new AtomicBoolean(false);
+    /** Wi-Fi 组播/广播锁：不拿它，很多机型在省电模式下收不到对方发的 UDP 广播/组播（发现全靠广播） */
+    private WifiManager.MulticastLock mcast;
+    private int bcCount, sRecvN, rRecvN;
 
     /* ---------- 发送方状态 ---------- */
-    private DatagramSocket sUdp;
+    private DatagramSocket sUdp;      // 只收（绑 45678）
+    private DatagramSocket sTx;       // 只发（临时端口）：不能和 sUdp 混用一个 socket —— 接收线程阻塞在 receive() 持锁期间，发送会卡死在同一个锁上（真机实测两机都卡在 futex）
     private ServerSocket sSrv;
     private volatile boolean sRun;
     private String sId;
@@ -106,7 +111,8 @@ public class NativeNearby {
     }
 
     /* ---------- 接收方状态 ---------- */
-    private DatagramSocket rUdp;
+    private DatagramSocket rUdp;      // 只收（绑 45678）
+    private DatagramSocket rTx;       // 只发（临时端口），理由同上
     private volatile boolean rRun;
     private String rId;
     private final Map<String, JSONObject> rRaw = new LinkedHashMap<String, JSONObject>();
@@ -255,6 +261,25 @@ public class NativeNearby {
         sSrv = null;
         try { if (sUdp != null) sUdp.close(); } catch (Throwable ignored) { }
         sUdp = null;
+        try { if (sTx != null) sTx.close(); } catch (Throwable ignored) { }
+        sTx = null;
+        unlockMcast();
+    }
+
+    private synchronized void lockMcast() {
+        try {
+            if (mcast == null) {
+                WifiManager wm = (WifiManager) ctx.getSystemService(Context.WIFI_SERVICE);
+                if (wm == null) return;
+                mcast = wm.createMulticastLock("maoyu-nearby");
+                mcast.setReferenceCounted(false);
+            }
+            if (!mcast.isHeld()) mcast.acquire();
+        } catch (Throwable t) { Log.w(TAG, "mcast lock fail", t); }
+    }
+
+    private synchronized void unlockMcast() {
+        try { if (mcast != null && mcast.isHeld()) mcast.release(); } catch (Throwable ignored) { }
     }
 
     /** 接收：开始找附近的旧手机 */
@@ -279,11 +304,11 @@ public class NativeNearby {
         try { if (c != null) c.close(); } catch (Throwable ignored) { }
         if (rq != null) {
             try {
-                DatagramSocket s = rUdp;
+                DatagramSocket s = rTx;
                 if (s != null) {
                     JSONObject cj = new JSONObject();
                     cj.put("t", "cancel"); cj.put("reqId", rq.reqId);
-                    sendJson(s, cj, InetAddress.getByName(rq.ip), rq.udpPort);
+                    sendJson(s, cj, InetAddress.getByName(rq.ip), UDP_PORT);
                 }
             } catch (Throwable ignored) { }
         }
@@ -353,11 +378,16 @@ public class NativeNearby {
             sDevice = devName();
             sId = randHex(6);
             sUdp = openUdp();
+            sTx = openTx();
             sSrv = openTcp();
             synchronized (lock) { sPending = null; }
             sClient = null;
             sSending = false;
             sRun = true;
+            bcCount = 0; sRecvN = 0;
+            lockMcast();
+            Log.i(TAG, "startSend ok id=" + sId + " bytes=" + sBytes + " tcp=" + (sSrv != null ? sSrv.getLocalPort() : 0) + " mcast=" + (mcast != null && mcast.isHeld()));
+            dbg("== startSend ok id=" + sId + " bytes=" + sBytes + " tcp=" + (sSrv != null ? sSrv.getLocalPort() : 0));
 
             Thread ann = new Thread(new Runnable() { @Override public void run() { senderAnnounceLoop(); } }, "nearby-ann");
             ann.setDaemon(true); ann.start();
@@ -397,9 +427,10 @@ public class NativeNearby {
     }
 
     private void senderAnnounceLoop() {
+        dbg("ann thread enter sRun=" + sRun + " sTx=" + (sTx != null));
         while (sRun) {
             try {
-                DatagramSocket s = sUdp;
+                DatagramSocket s = sTx;
                 if (s != null) broadcast(s, announceObj());
             } catch (Throwable ignored) { }
             Pending pd = sPending;
@@ -425,8 +456,11 @@ public class NativeNearby {
                 String t = o.optString("t");
                 InetAddress from = p.getAddress();
                 int fport = p.getPort();
+                if (sRecvN < 6) { sRecvN++; Log.i(TAG, "snd recv " + t + " from " + from.getHostAddress() + ":" + fport); }
+                dbg("snd recv " + t + " from " + from.getHostAddress() + ":" + fport);
                 if ("probe".equals(t)) {
-                    if (sRun) sendJson(s, announceObj(), from, fport);
+                    DatagramSocket tx = sTx;
+                    if (sRun && tx != null) sendJson(tx, announceObj(), from, UDP_PORT);
                 } else if ("want".equals(t)) {
                     handleWant(o, from, fport);
                 } else if ("cancel".equals(t)) {
@@ -457,7 +491,7 @@ public class NativeNearby {
             if (cur != null) {
                 if (cur.reqId.equals(reqId)) {
                     cur.ip = from.getHostAddress();
-                    cur.port = fport;
+                    cur.port = UDP_PORT;
                     if (cur.allowed) sendAllow(cur);
                     return;
                 }
@@ -465,7 +499,7 @@ public class NativeNearby {
                 try {
                     JSONObject b = new JSONObject();
                     b.put("t", "busy"); b.put("reqId", reqId);
-                    if (sUdp != null) sendJson(sUdp, b, from, fport);
+                    if (sTx != null) sendJson(sTx, b, from, UDP_PORT);
                 } catch (Throwable ignored) { }
                 return;
             }
@@ -474,7 +508,7 @@ public class NativeNearby {
             pd.code = code;
             pd.nonceR = o.optString("nonce");
             pd.ip = from.getHostAddress();
-            pd.port = fport;
+            pd.port = UDP_PORT;
             pd.peerName = o.optString("name");
             pd.createdAt = SystemClock.elapsedRealtime();
             sPending = pd;
@@ -492,7 +526,7 @@ public class NativeNearby {
 
     private void sendAllow(Pending pd) {
         try {
-            DatagramSocket s = sUdp;
+            DatagramSocket s = sTx;
             if (s == null || pd.nonceS == null) return;
             JSONObject a = new JSONObject();
             a.put("t", "allow");
@@ -502,21 +536,21 @@ public class NativeNearby {
             a.put("nonce", pd.nonceS);
             a.put("tcp", sSrv != null ? sSrv.getLocalPort() : 0);
             a.put("name", sDevice);
-            sendJson(s, a, InetAddress.getByName(pd.ip), pd.port);
-            sendJson(s, a, InetAddress.getByName(pd.ip), pd.port);
+            sendJson(s, a, InetAddress.getByName(pd.ip), UDP_PORT);
+            sendJson(s, a, InetAddress.getByName(pd.ip), UDP_PORT);
         } catch (Throwable ignored) { }
     }
 
     private void sendReject(Pending pd, String reason) {
         try {
-            DatagramSocket s = sUdp;
+            DatagramSocket s = sTx;
             if (s == null) return;
             JSONObject r = new JSONObject();
             r.put("t", "reject");
             r.put("reqId", pd.reqId);
             r.put("reason", reason);
-            sendJson(s, r, InetAddress.getByName(pd.ip), pd.port);
-            sendJson(s, r, InetAddress.getByName(pd.ip), pd.port);
+            sendJson(s, r, InetAddress.getByName(pd.ip), UDP_PORT);
+            sendJson(s, r, InetAddress.getByName(pd.ip), UDP_PORT);
         } catch (Throwable ignored) { }
     }
 
@@ -628,12 +662,18 @@ public class NativeNearby {
         try {
             rId = randHex(6);
             rUdp = openUdp();
+            rTx = openTx();
             rRaw.clear();
             rSeen.clear();
             rLastDevicesEmit = 0;
             rReceived = false;
             rRun = true;
             rScanning = true;
+            rRecvN = 0;
+            bcCount = 0;
+            lockMcast();
+            Log.i(TAG, "startScan ok id=" + rId + " mcast=" + (mcast != null && mcast.isHeld()));
+            dbg("== startScan ok id=" + rId);
             Thread pr = new Thread(new Runnable() { @Override public void run() { receiverProbeLoop(); } }, "nearby-prb");
             pr.setDaemon(true); pr.start();
             Thread li = new Thread(new Runnable() { @Override public void run() { receiverListenLoop(); } }, "nearby-rcv");
@@ -650,9 +690,10 @@ public class NativeNearby {
     }
 
     private void receiverProbeLoop() {
+        dbg("probe thread enter rRun=" + rRun + " rTx=" + (rTx != null));
         while (rRun) {
             try {
-                DatagramSocket s = rUdp;
+                DatagramSocket s = rTx;
                 if (s != null) {
                     JSONObject q = new JSONObject();
                     q.put("t", "probe");
@@ -717,6 +758,8 @@ public class NativeNearby {
                 String t = o.optString("t");
                 InetAddress from = p.getAddress();
                 int fport = p.getPort();
+                if (rRecvN < 6) { rRecvN++; Log.i(TAG, "rcv recv " + t + " from " + from.getHostAddress() + ":" + fport); }
+                dbg("rcv recv " + t + " from " + from.getHostAddress() + ":" + fport);
                 if ("announce".equals(t)) {
                     String sid = o.optString("id");
                     if (sid.length() == 0) continue;
@@ -798,7 +841,7 @@ public class NativeNearby {
         rq.nonceR = randHex(16);
         rq.deviceKey = key;
         rq.ip = d.optString("_ip");
-        rq.udpPort = d.optInt("_port", UDP_PORT);
+        rq.udpPort = UDP_PORT;
         rq.tcp = d.optInt("_tcp", 0);
         rq.createdAt = SystemClock.elapsedRealtime();
         rq.dev = d;
@@ -832,8 +875,8 @@ public class NativeNearby {
             want.put("name", devName());
             while (rRun && rReq == rq && rq.state == 0) {
                 try {
-                    DatagramSocket s = rUdp;
-                    if (s != null) { sendJson(s, want, ip, rq.udpPort); sendJson(s, want, ip, rq.udpPort); }
+                    DatagramSocket s = rTx;
+                    if (s != null) { sendJson(s, want, ip, UDP_PORT); sendJson(s, want, ip, UDP_PORT); }
                 } catch (Throwable ignored) { }
                 long waited = SystemClock.elapsedRealtime() - rq.createdAt;
                 if (waited > WAIT_REQ_MS + 5000L) {
@@ -986,9 +1029,12 @@ public class NativeNearby {
         try { if (c != null) c.close(); } catch (Throwable ignored) { }
         try { if (rUdp != null) rUdp.close(); } catch (Throwable ignored) { }
         rUdp = null;
+        try { if (rTx != null) rTx.close(); } catch (Throwable ignored) { }
+        rTx = null;
         rScanning = false;
         rRaw.clear();
         rSeen.clear();
+        unlockMcast();
     }
 
     private String devName() {
@@ -1047,6 +1093,26 @@ public class NativeNearby {
         } catch (Throwable ignored) { }
     }
 
+    private void dbg(String s) {
+        try {
+            File f = new File(ctx.getCacheDir(), "nearby_dbg.log");
+            if (f.length() > 150000) f.delete();
+            FileOutputStream fo = new FileOutputStream(f, true);
+            try {
+                String ln = (System.currentTimeMillis() % 1000000) + " " + Thread.currentThread().getName() + " " + s + "\n";
+                fo.write(ln.getBytes(StandardCharsets.UTF_8));
+            } finally { fo.close(); }
+        } catch (Throwable ignored) { }
+    }
+
+    // 只发不收的 UDP 口（临时端口，开着广播）。所有对外发包都走它，收到包只走 sUdp/rUdp
+    private DatagramSocket openTx() throws Exception {
+        DatagramSocket s = new DatagramSocket();
+        s.setBroadcast(true);
+        return s;
+    }
+
+    /** 发现/应答统一发到对方监听的 UDP_PORT（不再用包里的源端口——对方 probe 是从发送口发出的） */
     private void broadcast(DatagramSocket s, JSONObject o) {
         try {
             byte[] b = o.toString().getBytes(StandardCharsets.UTF_8);
@@ -1062,13 +1128,25 @@ public class NativeNearby {
                     }
                 }
             } catch (Throwable ignored) { }
+            int ok = 0;
+            dbg("bcast enter " + addrs.size() + " bytes=" + b.length);
             for (InetAddress a : addrs) {
                 try {
                     DatagramPacket p = new DatagramPacket(b, b.length, a, UDP_PORT);
                     synchronized (s) { s.send(p); }
-                } catch (Throwable ignored) { }
+                    ok++;
+                    dbg("sent " + a + " ok");
+                } catch (Throwable t) {
+                    dbg("send fail " + a + " " + t);
+                    if (bcCount < 3) Log.w(TAG, "bcast to " + a + " fail", t);
+                }
             }
-        } catch (Throwable ignored) { }
+            bcCount++;
+            dbg("bcast done ok=" + ok + "/" + addrs.size() + " n=" + bcCount);
+            if (bcCount <= 3 || bcCount % 60 == 0) Log.i(TAG, "bcast n=" + bcCount + " ok=" + ok + "/" + addrs.size() + " addrs=" + addrs);
+        } catch (Throwable t) {
+            if (bcCount < 3) Log.w(TAG, "bcast fail", t);
+        }
     }
 
     private static String readLine(InputStream in, int max) throws IOException {
