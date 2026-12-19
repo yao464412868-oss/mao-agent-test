@@ -47,7 +47,7 @@ function synLookup(raw: string) {
   const seen = new Set<string>()
   const queue: string[] = [start]
   const suffixes = ['怎么办', '怎么治', '怎么处理', '应该怎么办', '该怎么做', '咋办', '怎么回事', '正常吗', '要不要紧', '要紧吗', '严重吗', '行不行', '行吗', '可以吗', '好吗', '吗', '呢', '啊', '呀', '吧', '了']
-  const prefixes = ['我家的', '我家', '家里的', '家里', '我的', '俺家']
+  const prefixes = ['我家的', '我家', '家里的', '家里', '我的', '俺家', '猫']
   while (queue.length && seen.size < 96) {
     const p = queue.shift() as string
     if (!p || seen.has(p)) continue
@@ -281,7 +281,20 @@ export function answerLite(q: string): WikiLite | null {
       }
     }
   }
-  if (urgent) return { kind: 'triage', lead: urgent.script, urgent, confidence: 'high' }
+  if (urgent) {
+    // 急症命中但 syn 没收录这句口语：直接给对应的真实分诊卡（而不是只弹一句「翻给你」却没卡可翻）
+    if (urgent.cardId) {
+      const c = cardOf(urgent.cardId)
+      if (c) {
+        return {
+          kind: 'triage', lead: c.lead, cardId: c.id, entryId: c.entryId || urgent.entryId || undefined,
+          title: c.title, now: c.now, dont: c.dont, red: c.red, triage: c.triage,
+          citation: cite(c)[0], urgent, confidence: 'high'
+        }
+      }
+    }
+    return { kind: 'triage', lead: urgent.script, urgent, entryId: urgent.entryId, cardId: urgent.cardId, confidence: 'high' }
+  }
   return null
 }
 

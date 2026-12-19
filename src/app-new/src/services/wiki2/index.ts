@@ -35,17 +35,16 @@ export function wikiRef(entryId: string, extra: { card?: string; from?: string }
   return '/pages/wiki/detail?' + q.toString()
 }
 
-/** 触发动作：记到待办（复用 wiki-todo，不新开存储） */
-export async function wikiAddTodo(card: AnswerCard): Promise<boolean> {
+/** 触发动作：记到待办（复用 wiki-todo，不新开存储）—— 只由用户点击触发，任何级别都不自动建 */
+export async function wikiAddTodo(card: AnswerCard): Promise<'ok' | 'exists' | 'fail'> {
   try {
-    if (!card.entryId) return false
+    if (!card.entryId) return 'fail'
     const m = await import('../wiki')
     const e = m.getEntry(card.entryId)
-    if (!e) return false
+    if (!e) return 'fail'
     const td = await import('../wiki-todo')
     const draft = td.draftFromEntry(e)
-    if (!draft) return false
-    await td.createFromDraft(draft)
-    return true
-  } catch { return false }
+    if (!draft) return 'fail'
+    return await td.createFromDraft(draft)
+  } catch { return 'fail' }
 }

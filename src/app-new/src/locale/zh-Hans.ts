@@ -333,7 +333,8 @@ export default {
     t37: '这条不用自己判断，现在就联系动物医院。',
 
     t38: '猫吐了 / 尾巴竖起来 / 半夜叫…',
-    wtdL1: '带它去医院 · 别等',
+    wtdL1: '带它去医院',
+    wtdL1Named: '带{0}去医院',
     wtdL2: '安排一次就诊 · {0}',
     wtd2h: '2 小时内',
     wtdToday: '今天 18:00',
@@ -705,6 +706,10 @@ export default {
 
   galleryIn: {
     fromWiki: '来自百科 ›',
+    wikiAutoClean: '之前自动记下的 {0} 条急症提醒，要清理吗？',
+    wikiAutoCleanGo: '清理',
+    wikiAutoCleanKeep: '保留',
+    wikiAutoCleanDone: '已清理 {0} 条',
     rxWikiHint: '用药前先看百科：别喂人药 / 怎么喂药',
     tabTodo: '待办',
     tabRecords: '记录',
@@ -783,7 +788,8 @@ export default {
     recNone: '还没记过，去档案可以记一次',
     recGo: '去档案记录 ›',
     actDetail: '看词条 ›',
-    actTodo: '记到待办',
+    actTodo: '记个提醒',
+    actTodoDone: '✓ 已记下',
     actObserve: '去记观察',
     ansSource: '来源',
     t105: '每条都标注出处 · Cornell Feline Health Center / International Cat Care / ASPCA',
@@ -793,9 +799,13 @@ export default {
     t01: '来源',
     t101: '更新 {0}',
     t102: '{0} · 到点我提醒你，点这条能回来核对',
-    t103: '{0} · 不点不记',
+    t103: '{0} · 点「记个提醒」才会写进待办',
     t104: '内容为中文重写、非逐字翻译，只取事实、不搬原文。整理于 {0}，来源页自身的更新日期见原文',
     t105: '共 {0} 段，跳到第 {1} 段',
+    t106: '要记个提醒吗？',
+    t107: '记个提醒',
+    t108: '去看提醒 ›',
+    t109: '这条已经记过了',
   },
 
   rxIn: {
@@ -1406,6 +1416,7 @@ needVet: '仅为数值变化，不构成判断。需兽医结合临床症状评�
     deworm: '驱虫',
     bath: '洗澡',
     visit: '复诊',
+    urgent: '急症 · 尽快就医',
     other: '其它',
     checkup: '体检',
     vaccine: '疫苗',

@@ -133,7 +133,7 @@
           <template #actions="{ card }">
             <view class="ans-acts-row">
               <text v-if="card.entryId" class="ans-act" @tap="open(card.entryId)">{{ $t('wikiIn.actDetail') }}</text>
-              <text v-if="card.entryId && (card.triage === 'L1' || card.triage === 'L2')" class="ans-act primary" @tap="addTodo(card)">{{ $t('wikiIn.actTodo') }}</text>
+              <text v-if="card.entryId && (card.triage === 'L1' || card.triage === 'L2')" class="ans-act primary" @tap="addTodo(card)">{{ todoAdded[card.entryId] ? $t('wikiIn.actTodoDone') : $t('wikiIn.actTodo') }}</text>
               <text v-if="card.kind === 'triage' || card.kind === 'behavior'" class="ans-act" @tap="goObserve">{{ $t('wikiIn.actObserve') }}</text>
             </view>
           </template>
@@ -541,9 +541,13 @@ function collectGap(text: string) {
   } catch { /* 忽略 */ }
 }
 
+const todoAdded = ref<Record<string, boolean>>({})
 async function addTodo(card: AnswerCardType) {
-  const ok = await wikiAddTodo(card)
-  uni.showToast({ title: ok ? '已记下 · 到点提醒' : '没记上', icon: 'none' })
+  if (!card.entryId) return
+  const res = await wikiAddTodo(card)
+  if (res === 'fail') { uni.showToast({ title: say('toast.t024'), icon: 'none' }); return }
+  todoAdded.value = { ...todoAdded.value, [card.entryId]: true }
+  uni.showToast({ title: res === 'exists' ? say('wikiIn.actTodoExists') : say('toast.t044'), icon: 'none' })
 }
 
 function goObserve() {

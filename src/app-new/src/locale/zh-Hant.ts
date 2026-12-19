@@ -343,7 +343,8 @@ export default {
     t37: '這條不用自己判斷，現在就聯絡動物醫院。',
 
     t38: '貓吐了 / 尾巴豎起來 / 半夜叫…',
-    wtdL1: '帶牠去醫院 · 別等',
+    wtdL1: '帶牠去醫院',
+    wtdL1Named: '帶{0}去醫院',
     wtdL2: '安排一次就診 · {0}',
     wtd2h: '2 小時內',
     wtdToday: '今天 18:00',
@@ -714,6 +715,10 @@ export default {
 
   galleryIn: {
     fromWiki: '來自百科 ›',
+    wikiAutoClean: '之前自動記下的 {0} 條急症提醒，要清理嗎？',
+    wikiAutoCleanGo: '清理',
+    wikiAutoCleanKeep: '保留',
+    wikiAutoCleanDone: '已清理 {0} 條',
     rxWikiHint: '用藥前先看百科：別餵人藥 / 怎麼餵藥',
     tabTodo: '待辦',
     tabRecords: '記錄',
@@ -792,7 +797,8 @@ export default {
     recNone: '還沒記過，去檔案可以記一次',
     recGo: '去檔案記錄 ›',
     actDetail: '看詞條 ›',
-    actTodo: '記到待辦',
+    actTodo: '記個提醒',
+    actTodoDone: '✓ 已記下',
     actObserve: '去記觀察',
     ansSource: '來源',
     t105: '每條都標註出處 · Cornell Feline Health Center / International Cat Care / ASPCA',
@@ -802,9 +808,13 @@ export default {
     t01: '來源',
     t101: '更新 {0}',
     t102: '{0} · 到點我提醒你，點這條能回來核對',
-    t103: '{0} · 不點不記',
+    t103: '{0} · 點「記個提醒」才會寫進待辦',
     t104: '內容為中文重寫、非逐字翻譯，只取事實、不搬原文。整理於 {0}，來源頁自身的更新日期見原文',
     t105: '共 {0} 段，跳到第 {1} 段',
+    t106: '要記個提醒嗎？',
+    t107: '記個提醒',
+    t108: '去看提醒 ›',
+    t109: '這條已經記過了',
   },
 
   rxIn: {
@@ -1410,6 +1420,7 @@ needVet: '僅為數值變化，不構成判斷。需獸醫結合臨床症狀評�
     deworm: '驅蟲',
     bath: '洗澡',
     visit: '複診',
+    urgent: '急症 · 儘快就醫',
     other: '其他',
     checkup: '體檢',
     vaccine: '疫苗',

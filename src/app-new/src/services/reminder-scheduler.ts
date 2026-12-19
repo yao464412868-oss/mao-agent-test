@@ -19,7 +19,7 @@ import { activePetId, listPets } from './store'
  * 全程 try-catch，任何一环失败都不抛错、不影响编译和主流程。
  */
 
-export type ReminderCategory = 'medicine' | 'deworm' | 'bath' | 'visit' | 'checkup' | 'vaccine' | 'watch' | 'other';
+export type ReminderCategory = 'medicine' | 'deworm' | 'bath' | 'visit' | 'urgent' | 'checkup' | 'vaccine' | 'watch' | 'other';
 
 export type Reminder = {
   id: string;

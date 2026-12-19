@@ -45,6 +45,12 @@
           <text class="rem-warn-t">{{ $t(warnTextKey) }}</text>
           <text class="rem-warn-go">{{ $t('remNotify.t02') }}</text>
         </view>
+        <!-- 老版本百科一打开 L1 词条就自动记了急症待办：给用户一次清理/保留的选择，不默默删 -->
+        <view v-if="wikiAutoClean.length" class="rem-warn rem-clean">
+          <text class="rem-warn-t">{{ $t('galleryIn.wikiAutoClean', [String(wikiAutoClean.length)]) }}</text>
+          <text class="rem-clean-act" @tap.stop="cleanWikiAutoTodos">{{ $t('galleryIn.wikiAutoCleanGo') }}</text>
+          <text class="rem-clean-keep" @tap.stop="keepWikiAutoTodos">{{ $t('galleryIn.wikiAutoCleanKeep') }}</text>
+        </view>
 
         <view class="rem-block">
           <view
@@ -624,6 +630,38 @@ function kindLabel(k: keyof typeof RX_KIND_META) { return t(RX_KIND_META[k].labe
 
 /* ===== 要办的事：百科记一笔 / 对话承诺 / 医嘱卡片，都落在这里 ===== */
 const allTodos = ref<Reminder[]>([])
+/* 老版本百科一打开 L1 词条就自动建急症待办（source=wiki + category=visit + important）。
+   现在已改成用户点「记个提醒」才建；存量条目给一次「清理 / 保留」的选择，不默默删。 */
+const WIKI_AUTO_CLEAN_KEY = 'cat_wiki_urgent_cleanup_v1'
+const wikiAutoClean = ref<Reminder[]>([])
+function isOldWikiAutoTodo(r: Reminder): boolean {
+  return r.source === 'wiki' && r.category === 'visit' && !!r.important && r.status !== 'done' && r.status !== 'cancelled'
+}
+function refreshWikiAutoClean() {
+  try { if (localStorage.getItem(WIKI_AUTO_CLEAN_KEY)) { wikiAutoClean.value = []; return } } catch { /* 忽略 */ }
+  wikiAutoClean.value = allTodos.value.filter(isOldWikiAutoTodo)
+}
+function cleanWikiAutoTodos() {
+  const ids = new Set(wikiAutoClean.value.map(r => r.id))
+  if (!ids.size) return
+  for (const r of wikiAutoClean.value) { if (r.notifyId) void cancelReminder(r.notifyId).catch(() => {}) }
+  allTodos.value = allTodos.value.filter(r => !ids.has(r.id))
+  persistTodos()
+  const n = ids.size
+  wikiAutoClean.value = []
+  try { localStorage.setItem(WIKI_AUTO_CLEAN_KEY, "cleaned") } catch { /* 忽略 */ }
+  showToast(say('galleryIn.wikiAutoCleanDone', [String(n)]))
+}
+function keepWikiAutoTodos() {
+  const ids = new Set(wikiAutoClean.value.map(r => r.id))
+  if (!ids.size) return
+  // 保留：把旧的「复诊」标签改成「急症」，其余不动
+  for (const r of allTodos.value) { if (ids.has(r.id)) r.category = 'urgent' }
+  persistTodos()
+  wikiAutoClean.value = []
+  try { localStorage.setItem(WIKI_AUTO_CLEAN_KEY, "kept") } catch { /* 忽略 */ }
+  showToast(say('toast.t036'))
+}
 const showDone = ref(false)
 /* 注意别写成 .filter(isLiveReminder)：数组会把下标当第二个参数
    (now) 传进去，第 0 项的 now 变成 0，过期判断永远不成立 */
@@ -670,6 +708,7 @@ function refreshTodos() {
   // 会在所有猫的日程页同时出现（实测过：串猫）。老数据由 loadReminders 补归属。
   const pid = activePetId()
   allTodos.value = pid ? list.filter(r => r.petId === pid) : list
+  refreshWikiAutoClean()
 }
 
 /* ===== 医嘱卡片 ===== */
@@ -1389,6 +1428,7 @@ const CAT_META: Record<ReminderCategory, { icon: string; label: string }> = {
   deworm: { icon: '🐛', label: '驱虫' },
   bath: { icon: '🛁', label: '洗澡' },
   visit: { icon: '🏥', label: '复诊' },
+  urgent: { icon: '🚨', label: '急症' },
   // 医嘱观察：单独的图标，别混进"吃药"或"其它"（用户要看得出这是医生要求盯的项目）
   watch: { icon: '👀', label: '观察' },
   other: { icon: '⏰', label: '其它' }
@@ -1463,6 +1503,7 @@ const CAT_OPTS: { value: ReminderCategory; icon: string; label: string }[] = [
   { value: 'deworm', icon: '🐛', label: '驱虫' },
   { value: 'bath', icon: '🛁', label: '洗澡' },
   { value: 'visit', icon: '🏥', label: '复诊' },
+  { value: 'urgent', icon: '🚨', label: '急症' },
   { value: 'other', icon: '⏰', label: '其它' }
 ]
 
@@ -2711,6 +2752,13 @@ onShow(() => {
   flex: none; white-space: nowrap; margin-left: auto;
   font: 600 max(22rpx, 11px)/1 var(--sans); color: var(--rust);
 }
+.rem-clean { border-color: rgba(169, 80, 47, .38); }
+.rem-clean-act, .rem-clean-keep {
+  flex: none; padding: 8rpx 18rpx; border-radius: 999rpx;
+  font: 600 max(22rpx, 11px)/1 var(--sans);
+}
+.rem-clean-act { color: var(--rust-deep); background: rgba(255, 255, 255, .7); border: 2rpx solid rgba(169, 80, 47, .32); }
+.rem-clean-keep { color: var(--muted); padding-left: 6rpx; padding-right: 6rpx; }
 .rem-block {
   /* 头行和第一张卡之间留一口气；整块结束再和下面的 MOMENTS 拉开，
      否则「全部只在你的手机里」会紧贴下一个标题 */

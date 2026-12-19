@@ -100,20 +100,21 @@
         </view>
       </view>
 
-      <!-- ============ 记一笔：L1 自动建待办 / L2 一点才建 ============ -->
+      <!-- ============ 记一笔：用户点「记个提醒」才建（L1/L2 都不自动） ============ -->
       <view v-if="todoDraft" class="memo-card">
-        <view v-if="entry.triage === 'L1' || todoSaved" class="memo-done">
+        <view v-if="todoSaved" class="memo-done">
           <text class="memo-flag">{{$t('wikiDetail.t15')}}</text>
           <text class="memo-t">{{ todoDraft.title }}</text>
           <text class="memo-s">{{ $t('wikiDetailIn.t102', [todoDraft.timeText]) }}</text>
+          <text class="memo-go" @tap="goReminders">{{ $t('wikiDetailIn.t108') }}</text>
         </view>
         <view v-else class="memo-ask">
           <view class="memo-info">
-            <text class="memo-flag">{{$t('wikiDetail.t16')}}</text>
+            <text class="memo-flag">{{ $t('wikiDetailIn.t106') }}</text>
             <text class="memo-t">{{ todoDraft.title }}</text>
             <text class="memo-s">{{ $t('wikiDetailIn.t103', [todoDraft.timeText]) }}</text>
           </view>
-          <view class="memo-btn" @tap="addTodo"><text>{{$t('wikiDetail.t17')}}</text></view>
+          <view class="memo-btn" @tap="addTodo"><text>{{ $t('wikiDetailIn.t107') }}</text></view>
         </view>
       </view>
 
@@ -165,7 +166,7 @@ import {
   type Entry
 } from '../../services/wiki'
 import {
-  draftFromEntry, autoCreateForL1, createFromDraft, type WikiTodoDraft
+  draftFromEntry, createFromDraft, wikiTodoExists, type WikiTodoDraft
 } from '../../services/wiki-todo'
 
 const entry = ref<Entry | null>(null)
@@ -174,25 +175,27 @@ const anchor = ref('')
 const todoDraft = ref<WikiTodoDraft | null>(null)
 const todoSaved = ref(false)
 
-/** L1 进入就自动建一条；L2 只准备草稿，点「记下」才建 */
+/** L1/L2 都只准备草稿：不自动建，用户点「记个提醒」才写进待办 */
 async function prepareTodo(e: Entry) {
   const draft = draftFromEntry(e)
   if (!draft) return
-  if (e.triage === 'L1') {
-    const created = await autoCreateForL1(e)
-    todoDraft.value = draft
-    todoSaved.value = true
-    if (created) uni.showToast({ title: say('toast.t044'), icon: 'none' })
-  } else {
-    todoDraft.value = draft
-  }
+  todoDraft.value = draft
+  // 已经记过（同猫同词条还有未完成的一条）→ 直接显示已记下，不重复建也不误导
+  todoSaved.value = wikiTodoExists(e.id)
 }
 
 async function addTodo() {
   if (!todoDraft.value || todoSaved.value) return
-  await createFromDraft(todoDraft.value)
+  const res = await createFromDraft(todoDraft.value)
+  if (res === 'fail') { uni.showToast({ title: say('toast.t024'), icon: 'none' }); return }
   todoSaved.value = true
-  uni.showToast({ title: say('toast.t083'), icon: 'none' })
+  uni.showToast({ title: res === 'exists' ? say('wikiDetailIn.t109') : say('toast.t044'), icon: 'none' })
+}
+
+function goReminders() {
+  try {
+    uni.switchTab({ url: '/pages/gallery/gallery', fail: () => { uni.navigateTo({ url: '/pages/gallery/gallery', fail: () => {} }) } })
+  } catch { /* 忽略 */ }
 }
 
 /** L1/L2 才给「去医院问这几句」；NA/L3 给观察记录项 */
@@ -499,6 +502,7 @@ onLoad((opt: any) => {
 }
 .memo-done { display: flex; flex-direction: column; gap: 6rpx; }
 .memo-done .memo-flag::before { content: '✓ '; }
+.memo-go { align-self: flex-start; padding: 10rpx 0 2rpx; font: 600 max(23rpx, 11px)/1.2 var(--sans); color: var(--rust-deep); }
 
 /* ================= 出处 ================= */
 .src {

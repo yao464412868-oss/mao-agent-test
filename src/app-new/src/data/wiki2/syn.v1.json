@@ -568,15 +568,15 @@
     },
     "蹲砂盆": {
       "intent": "triage",
-      "cardId": "t_urinary"
+      "cardId": "t_urine"
     },
     "尿闭": {
       "intent": "triage",
-      "cardId": "t_urinary"
+      "cardId": "t_urine"
     },
     "尿不出来": {
       "intent": "triage",
-      "cardId": "t_urinary"
+      "cardId": "t_urine"
     },
     "乱尿": {
       "intent": "entry",
