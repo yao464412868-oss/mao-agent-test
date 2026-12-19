@@ -444,6 +444,9 @@
               <text class="bk-unit">{{$t('settings.t54')}}</text>
             </view>
           </view>
+          <!-- 手动备份入口：81 号把它藏进「换一台手机」卡的「导出备份文件」里，状态区只写「上次备份」
+               却不给按钮 → 用户找不到手动备份。这里明牌摆一个（和导出备份是同一动作：zip 存到 下载） -->
+          <view v-if="!bkFresh" class="bk-now-btn" @tap="doBackupNow()" role="button">{{ $t('bk2.manualBtn') }}</view>
         </view>
 
         <view class="bk-bottom" :style="{ order: 2 }">
@@ -953,7 +956,7 @@ import {
   backupStat, exportText, restoreFromText, saveToPhone, pickFromPhone, previewText, readMainPackage,
   readDownloadPackage, downloadReady, shareZipFile, hasApiKey, isFreshLocal,
   saveFullZip, hydrateMedia, pruneRestoredMedia,
-  markManualBackup, requestTree, treeReady
+  markManualBackup, requestTree
 } from '../../services/backup'
 
 /* ===== 数据备份：本机自动快照 + 一段文本带走 ===== */
@@ -1022,12 +1025,6 @@ const bkAt = ref(0)
 const bkManualAt = ref(0)
 const bkArchiveAt = ref(0)
 const bkNative = ref(false)
-/** 备份目录是否已授权。未授权时"上次备份/位置"都得改口径，否则会骗人 */
-const bkTreeReady = ref(false)
-const bkWhere = computed(() => {
-  void localeNow.value // 建立语言依赖，切语言要重算
-  return bkTreeReady.value ? t('l10nFix.bkWhereReady') : t('l10nFix.bkNoWhere')
-})
 
 function refreshBackup(): void {
   try {
@@ -1037,7 +1034,6 @@ function refreshBackup(): void {
     bkManualAt.value = s.manualAt
     bkArchiveAt.value = s.archiveAt
     bkNative.value = s.native
-    bkTreeReady.value = treeReady()
     bkHasKey.value = hasApiKey()
     bkFresh.value = isFreshLocal()
   } catch { /* 隐私模式读不到就算了 */ }
@@ -1066,8 +1062,9 @@ const bkTimeText = computed(() => {
   // 这里显示"你上次主动备份"的时间，不显示自动落盘的时间：
   // 自动备份每次聊天都跑，用它算出来永远是"刚刚"，既看不出问题，
   // 也跟首页那条"七天没备份"的提醒对不上。
+  // 别再看备份目录授权（treeReady）：79 号起手动备份直接写「下载」，不需要授权，
+  // 之前拿它当门槛 → 没授权过的手机永远显示「还没选位置」，把真实的上次备份时间藏了。
   void localeNow.value // 建立语言依赖
-  if (!bkTreeReady.value) return t('l10nFix.bkNoWhere')
   if (!bkManualAt.value) return t('l10nFix.bkNoBackupTime')
   const d = new Date(bkManualAt.value)
   const p = (n: number) => (n < 10 ? '0' + n : String(n))
@@ -3272,6 +3269,9 @@ onShow(() => {
 .bk-num { display: block; font: 600 max(30rpx, 12px)/1.2 var(--serif); color: var(--ink); overflow-wrap: anywhere; word-break: break-word; }
 .bk-unit { display: block; margin-top: 8rpx; font: 400 max(22rpx, 11px)/1 var(--sans); color: var(--faint); letter-spacing: 1rpx; }
 .bk-note { display: block; margin-top: 14rpx; font: 400 max(22rpx, 11px)/1.5 var(--sans); color: var(--faint); }
+/* 状态区里的手动备份按钮：和换机卡里的「导出备份文件」同一动作，明牌摆出来 */
+.bk-now-btn { margin-top: 8rpx; min-height: 44px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; padding: 12rpx 12rpx; border-radius: 16rpx; border: 2rpx solid var(--line); background: rgba(255, 255, 255, .55); font: 500 max(24rpx, 12px)/1.35 var(--sans); color: var(--ink); text-align: center; }
+.bk-now-btn:active { opacity: .78; }
 
 /* 备份弹层：文本框要能装下一大段 JSON，但按钮必须留在屏幕内 */
 /* 内容比屏高时（有 Key 多出一行开关 / 选了备份出现摘要卡 / 小屏矮屏）自己滚，不能把恢复按钮裁到屏外 */
