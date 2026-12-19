@@ -9,6 +9,15 @@
       <text class="ans-title">{{ c.title }}</text>
       <text class="ans-lead">{{ c.lead }}</text>
 
+      <view v-if="c.cols && c.cols.length && c.rows && c.rows.length" class="ans-table">
+        <view class="ans-tr ans-th">
+          <text v-for="(h, j) in c.cols" :key="'h' + j" class="ans-td">{{ h }}</text>
+        </view>
+        <view v-for="(r, i) in c.rows" :key="'r' + i" class="ans-tr">
+          <text v-for="(v, j) in r" :key="'c' + j" class="ans-td">{{ v }}</text>
+        </view>
+      </view>
+
       <view v-if="c.now && c.now.length" class="ans-now">
         <text class="ans-h">现在做</text>
         <view v-for="(s, j) in c.now" :key="'n' + j" class="ans-li"><text class="ans-dot">·</text><text class="ans-t">{{ s }}</text></view>
@@ -55,6 +64,12 @@ function kindLabel(k: string) { return LABEL[k] || '直接答' }
 .ans-title { display: block; margin-top: 10rpx; font: 700 34rpx/1.35 var(--serif); color: var(--ink); }
 .ans-lead { display: block; margin-top: 12rpx; font: 400 max(25rpx, 11px)/1.7 var(--sans); color: rgba(33,30,26,.86); }
 .ans-h { display: block; margin: 20rpx 0 8rpx; font: 700 22rpx/1.4 var(--sans); color: var(--rust-deep); }
+.ans-table { margin-top: 18rpx; border-radius: 14rpx; border: 2rpx solid var(--line); overflow: hidden; background: rgba(255,255,255,.55); }
+.ans-tr { display: flex; border-top: 2rpx solid var(--line); }
+.ans-tr:first-child { border-top: none; }
+.ans-th { background: rgba(169,80,47,.08); }
+.ans-td { flex: 1; min-width: 0; padding: 12rpx 10rpx; font: 400 max(22rpx, 11px)/1.45 var(--sans); color: var(--ink); word-break: break-word; }
+.ans-th .ans-td { font-weight: 700; color: var(--rust-deep); }
 .ans-li { display: flex; align-items: flex-start; gap: 10rpx; margin: 6rpx 0; }
 .ans-dot { font: 700 24rpx/1.6 var(--sans); color: var(--rust); }
 .ans-x { font: 700 24rpx/1.6 var(--sans); color: #a81f1f; }

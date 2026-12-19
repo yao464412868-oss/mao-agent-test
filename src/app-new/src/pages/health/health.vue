@@ -3812,7 +3812,9 @@ async function clearAll() {
 }
 
 function openDanger(d: DangerSignal) {
-  if (d.wikiId) uni.navigateTo({ url: '/pages/wiki/detail?id=' + d.wikiId })
+  const params = 'id=' + encodeURIComponent(d.wikiId || '') + (d.cardId ? '&card=' + encodeURIComponent(d.cardId) : '') + '&from=health-danger'
+  if (!d.wikiId && !d.cardId) return
+  uni.navigateTo({ url: '/pages/wiki/detail?' + params })
 }
 </script>
 

@@ -207,6 +207,8 @@ export type DangerSignal = {
   level: 'urgent' | 'soon' | 'watch'
   /** 关联的百科词条 id（有就跳转，没有就纯提示） */
   wikiId?: string
+  /** 93 号：对应的分诊卡 id（详情页顶部「现在做/不要做/红线」） */
+  cardId?: string
   /** 该信号对应的最近一次事件时间（有窗口的规则才填，用于在行尾标出"什么时候发生的"） */
   at?: number
 }
@@ -249,22 +251,22 @@ export function detectDanger(events: HealthEvent[], now = Date.now()): DangerSig
     last2d.filter(e => e.kind === 'symptom' && e.symptom === 'not_eating')
       .map(e => new Date(e.at).toDateString())
   )
-  if (noEatDays.size >= 2) out.push({ code: 'no_eat_2d', level: 'urgent', wikiId: 'not_eating_danger' })
+  if (noEatDays.size >= 2) out.push({ code: 'no_eat_2d', level: 'urgent', wikiId: 'not_eating_danger', cardId: 't_noeat' })
 
   // 便血 / 黑便
   const badStool = latestIn(last7d, e => e.kind === 'symptom' &&
     (e.stoolColor === 'red' || e.stoolColor === 'black'))
-  if (badStool) out.push({ code: 'blood_stool', level: 'urgent', wikiId: 'diarrhea', at: badStool.at })
+  if (badStool) out.push({ code: 'blood_stool', level: 'urgent', wikiId: 'diarrhea', cardId: 't_bleed', at: badStool.at })
 
   // 排尿异常：24 小时内记了"尿不出/尿频"
   const urine = last1d.find(e => e.kind === 'symptom' && e.symptom === 'urine')
-  if (urine) out.push({ code: 'no_urine', level: 'urgent', wikiId: 'urinary_obstruction' })
+  if (urine) out.push({ code: 'no_urine', level: 'urgent', wikiId: 'urinary_obstruction', cardId: 't_urine' })
 
   // 一天内呕吐 ≥3 次
   const vomitCount = last1d
     .filter(e => e.kind === 'symptom' && e.symptom === 'vomit')
     .reduce((s, e) => s + (e.count || 1), 0)
-  if (vomitCount >= 3) out.push({ code: 'vomit_repeat', level: 'soon', wikiId: 'vomiting' })
+  if (vomitCount >= 3) out.push({ code: 'vomit_repeat', level: 'soon', wikiId: 'vomiting', cardId: 't_vomit' })
 
   // 7 分水样便
   if (last1d.some(e => e.kind === 'symptom' && e.stoolScore === 7)) {
@@ -275,12 +277,12 @@ export function detectDanger(events: HealthEvent[], now = Date.now()): DangerSig
   // 体温是即时指标，上周量的一次异常今天报红只会让人学会无视红条
   const vital = latestIn(last2d, e => e.kind === 'vital' &&
     (typeof e.temperature === 'number' && (e.temperature >= 39.5 || e.temperature <= 37.5)))
-  if (vital) out.push({ code: 'temp_abnormal', level: 'urgent', wikiId: 'fever', at: vital.at })
+  if (vital) out.push({ code: 'temp_abnormal', level: 'urgent', wikiId: 'fever', cardId: 't_fever', at: vital.at })
 
   // 呼吸急促：静息 >40 次/分。同样只看 48 小时内
   const rapid = latestIn(last2d, e => e.kind === 'vital' &&
     typeof e.respRate === 'number' && e.respRate >= 40)
-  if (rapid) out.push({ code: 'breath_fast', level: 'soon', wikiId: 'breathing_difficulty', at: rapid.at })
+  if (rapid) out.push({ code: 'breath_fast', level: 'soon', wikiId: 'breathing_difficulty', cardId: 't_breath', at: rapid.at })
 
   // 去重（同一 code 只留一条）
   const seen = new Set<string>()

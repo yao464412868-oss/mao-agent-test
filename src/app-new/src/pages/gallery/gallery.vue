@@ -58,6 +58,7 @@
                 <text v-if="r.important" class="rem-star" :aria-label="$t('a11y.important')">★</text>
                 <text class="rem-title">{{ r.title }}</text>
               </view>
+              <text v-if="r.source === 'wiki' && r.entryId" class="rem-wiki" @tap.stop="openWiki(r)">{{ $t('galleryIn.fromWiki') }}</text>
               <view v-if="hasRemMeta(r)" class="rem-meta">
                 <!-- 医嘱派生的待办标题里已经写了「吃药 / 复诊」，再挂一个同名标签
                      就是同一件事说两遍（截图里「复诊」下面还有个「复诊」） -->
@@ -100,6 +101,7 @@
                     <text v-if="r.important" class="rem-star" :aria-label="$t('a11y.important')">★</text>
                     <text class="rem-title">{{ r.title }}</text>
                   </view>
+                  <text v-if="r.source === 'wiki' && r.entryId" class="rem-wiki" @tap.stop="openWiki(r)">{{ $t('galleryIn.fromWiki') }}</text>
                   <view v-if="hasRemMeta(r)" class="rem-meta">
                     <text v-if="r.category && r.category !== 'other' && r.source !== 'rx'" class="rem-tag">{{ $t('remCat.' + r.category) }}</text>
                     <text v-if="repeatTagKey(r)" class="rem-tag">{{ $t(repeatTagKey(r)) }}</text>
@@ -1555,6 +1557,11 @@ function openAdd() {
   titleFocus.value = false
 }
 
+function openWiki(r: Reminder) {
+  if (!r || r.source !== 'wiki' || !r.entryId) return
+  uni.navigateTo({ url: '/pages/wiki/detail?id=' + encodeURIComponent(r.entryId) + '&from=gallery' })
+}
+
 function openEdit(r: Reminder) {
   editingId.value = r.id
   formTitle.value = r.title || ''
@@ -2748,6 +2755,7 @@ onShow(() => {
   word-break: keep-all; overflow-wrap: anywhere;
 }
 .rem-meta { display: flex; flex-wrap: nowrap; gap: 8rpx; overflow: hidden; }
+.rem-wiki { display: inline-block; margin-top: 6rpx; font: 600 max(20rpx, 11px)/1.2 var(--sans); color: var(--rust-deep); }
 .rem-tag {
   font: 500 max(20rpx, 11px)/1 var(--mono);
   letter-spacing: 1rpx;

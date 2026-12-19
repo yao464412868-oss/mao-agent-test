@@ -22,6 +22,8 @@ export type AnswerCard = {
   grade?: string
   entryId?: string
   cardId?: string
+  cols?: string[]
+  rows?: Array<Array<string | number>>
   citations: Citation[]
   actions: ActionChip[]
 }
@@ -66,4 +68,11 @@ export type WikiLite = {
   citation?: Citation
   urgent?: UrgentHit
   confidence: 'high' | 'low'
+  title?: string
+  now?: string[]
+  dont?: string[]
+  red?: string[]
+  triage?: string
+  cols?: string[]
+  rows?: Array<Array<string | number>>
 }

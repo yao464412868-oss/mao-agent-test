@@ -8,6 +8,7 @@ import foodData from '../../data/wiki2/foods.v1.json'
 import cardData from '../../data/wiki2/cards.v1.json'
 import extraData from '../../data/wiki2/cards.extra.v1.json'
 import tableData from '../../data/wiki2/tables.v1.json'
+import feedingData from '../../data/wiki2/feeding.v1.json'
 import { WIKI2_VERSION } from './repo'
 import { detectUrgent } from './triage'
 import type { AnswerCard, Citation, UrgentHit, WikiAnswer, WikiHit, WikiLite, WikiIntent } from './types'
@@ -32,6 +33,15 @@ const TABLES = ((tableData as any).tables || []) as Array<{
   cols: string[]; rows: Array<Array<string | number>>; source?: string
   updated?: string; doctorOk?: boolean
 }>
+
+const FEED = ((feedingData as any).cards || []) as CardRow[]
+function feedCardOf(q: string) {
+  const s = norm(q)
+  let id = 'f_kitten'
+  if (/换粮|换猫粮|换食/.test(s) || /喂药|吃药|给药/.test(s)) id = 'f_switch'
+  else if (/热量|卡路里|多少克|几克|吃多少克|成猫.*吃多少|成猫.*喂多少/.test(s)) id = 'f_adult'
+  return FEED.find(x => x.id === id) || FEED[0]
+}
 
 /** syn 里的别名 id → 实际卡 id（专家产出里 t_urinary 等是同义写法） */
 const CARD_ALIAS: Record<string, string> = { t_urinary: 't_urine' }
@@ -66,13 +76,16 @@ function cite(card?: { source?: string; title?: string; updated?: string }): Cit
 /** 能不能吃句式：必须有 能/可以/能不能/可不可以 + 吃/喝；排除 不吃饭/没吃/不喝/拒食（F1） */
 function foodQuery(q: string): string | null {
   const s = norm(q)
+  if (/(不吃饭|不吃|没吃|不喝|拒食)/.test(s)) return null
+  // 「吃了/误食 X」不要求能不能句式（如：猫吃了巧克力）
+  if (/(吃了|误食)/.test(s)) {
+    const m2 = s.match(/(?:吃了|误食)([\u4e00-\u9fa5]{1,6}?)(?:怎么办|了|会怎样|$)/)
+    if (m2) return m2[1].replace(/^(了|点|一口|几颗|一块|猫)/, '') || null
+  }
   if (!/(可以|能不能|能不能|能|可不可以|能喝|可以喝|能吃|可以吃)/.test(s)) return null
   if (!/(吃|喝)/.test(s)) return null
-  if (/(不吃饭|不吃|没吃|不喝|拒食)/.test(s)) return null
   const m = s.match(/(?:吃|喝)了?([\u4e00-\u9fa5A-Za-z]{1,6}?)(?:吗|嘛|么|呢|怎么办|会怎样)?$/)
-  if (m) return m[1].replace(/^(了|点|一口|几颗|一块|猫)/, '') || null
-  const m2 = s.match(/(?:吃了|误食)([\u4e00-\u9fa5]{1,6}?)(?:怎么办|了|会怎样|$)/)
-  return m2 ? m2[1] || null : null
+  return m ? (m[1].replace(/^(了|点|一口|几颗|一块|猫)/, '') || null) : null
 }
 
 /** 轻量答案：对话里用，绝不碰 787KB 词条库 */
@@ -89,6 +102,7 @@ export function answerLite(q: string): WikiLite | null {
       if (f) {
         return {
           kind: 'food',
+          title: `${f.name} · 能不能吃`,
           lead: `${f.name}：${f.verdict}。${f.why}`,
           entryId: f.entryId || undefined,
           citation: { org: f.source, title: `${f.name} · 能不能吃`, updated: f.updated },
@@ -131,6 +145,15 @@ export function answerLite(q: string): WikiLite | null {
       }
     }
     if (intent === 'feeding') {
+      const c = feedCardOf(q)
+      if (c) {
+        return {
+          kind: 'feeding', lead: c.lead, cardId: c.id, entryId: c.entryId || undefined,
+          title: c.title, now: c.now, dont: c.dont, red: c.red, triage: c.triage,
+          cols: c.cols, rows: c.rows,
+          citation: { org: c.source, title: c.title, updated: c.updated }, confidence: 'high'
+        }
+      }
       return { kind: 'feeding', lead: '', entryId: hit.entryId, confidence: 'low' }
     }
   }
@@ -141,7 +164,7 @@ export function answerLite(q: string): WikiLite | null {
     const f = findFood(name)
     if (f) {
       return {
-        kind: 'food', lead: `${f.name}：${f.verdict}。${f.why}`, entryId: f.entryId || undefined,
+        kind: 'food', title: `${f.name} · 能不能吃`, lead: `${f.name}：${f.verdict}。${f.why}`, entryId: f.entryId || undefined,
         citation: { org: f.source, title: `${f.name} · 能不能吃`, updated: f.updated },
         urgent: f.grade === 'L1' ? (urgent || { level: 'L1', script: '这个可能很急，立刻联系 24 小时医院，别催吐。', reason: 'foodL1' }) : undefined,
         confidence: 'high'
@@ -168,7 +191,7 @@ export async function answerWiki(q: string, ctx?: { petId?: string; ageMonths?: 
   if (lite && lite.kind === 'food' && lite.lead) {
     const c = cardOf(lite.cardId)
     cards.push({
-      id: c?.id || 'food_quick', kind: 'food', title: c?.title || '能不能吃', lead: lite.lead,
+      id: c?.id || 'food_quick', kind: 'food', title: c?.title || lite.title || '能不能吃', lead: lite.lead,
       now: c?.now, dont: c?.dont, red: c?.red, triage: c?.triage, entryId: lite.entryId,
       citations: lite.citation ? [lite.citation] : [], actions: []
     })
@@ -197,6 +220,14 @@ export async function answerWiki(q: string, ctx?: { petId?: string; ageMonths?: 
       citations: cite(c), actions: []
     })
     citations = cite(c)
+  } else if (lite && lite.kind === 'feeding' && lite.lead) {
+    cards.push({
+      id: lite.cardId || 'f_kitten', kind: 'feeding', title: lite.title || '喂养',
+      lead: lite.lead, now: lite.now, dont: lite.dont, red: lite.red, cols: lite.cols, rows: lite.rows,
+      entryId: lite.entryId, citations: lite.citation ? [lite.citation] : [], actions: []
+    })
+    citations = lite.citation ? [lite.citation] : []
+    if (!/\d+\s*(周|周龄)/.test(q)) need = { slot: 'age', chips: ['2周', '3周', '4周', '6周', '8周+'] }
   } else if (lite && lite.kind === 'feeding') {
     need = { slot: 'age', chips: ['2周', '3周', '4周', '6周', '8周+'] }
   }
