@@ -421,6 +421,16 @@ export type BackupPreview = {
   chat: number
 }
 
+/**
+ * 本机是不是「全新空数据」（刚装/刚清空）：≤1 只猫且没有任何记录。
+ * 换机提示（首页）、数据备份页新机版、面对面发送前的旧备份保护都用它。
+ */
+export function isFreshLocal(): boolean {
+  const p = previewText(exportText())
+  if (!p) return false
+  return p.pets.length <= 1 && p.health === 0 && p.reminders === 0 && p.rx === 0 && p.expenses === 0 && p.moments === 0 && p.chat <= 4
+}
+
 export function previewText(text: string): BackupPreview | null {
   try {
     const obj = JSON.parse(String(text || ''))

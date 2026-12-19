@@ -57,6 +57,31 @@ interface NativeCamApi {
   video(): string
 }
 
+/** 面对面传备份（同 Wi-Fi 下 UDP 发现 + TCP 加密传 zip）。状态经 window.__nearbyEvent 回调 */
+interface NativeNearbyApi {
+  available(): boolean
+  /** 'wifi' | 'cell' | 'none' */
+  netKind(): string
+  deviceName(): string
+  setAwake(on: boolean): void
+  startSend(summaryJson: string): string
+  confirmSend(): void
+  rejectSend(): void
+  cancelSend(): void
+  stopSend(): void
+  startScan(): string
+  requestReceive(deviceKey: string): void
+  cancelRequest(): void
+  stopScan(): void
+  takeReceived(): string
+  stopAll(): void
+}
+
+/** 扇出请求（H5 请求识别）：页面调 startSend 前先要有这份 zip，即 NativeBackup 的导出能力 */
+declare var NativeNearby: NativeNearbyApi | undefined
+/** 原生推上来的事件（JSON 字符串），由 services/nearby.ts 安装 */
+declare var __nearbyEvent: ((raw: string) => void) | undefined
+
 declare var NativeVoice: NativeVoiceApi | undefined
 declare var NativeSave: NativeSaveApi | undefined
 declare var NativeBackup: NativeBackupApi | undefined

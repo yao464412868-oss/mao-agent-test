@@ -4,6 +4,8 @@
     <ConsentGate v-if="needConsent" @agree="onAgree" />
     <!-- 自绘确认/输入框：替代 uni.showModal 的系统白底弹窗 -->
     <AppDialog ref="dlg" />
+    <!-- 面对面传备份面板（新手机从旧手机接过来） -->
+    <NearbySheet v-model:open="nearbyOpen" initial-role="recv" @fallback="onNearbyFallbackHome" />
     <!-- ============ ① 取景画面：铺满整屏，全程静止 ============
          这里是"全屏取景"，不是"屏幕中间开一个取景窗"。
          画面里不再放那只画的猫：它占掉近半屏、把气泡挤到下半区，
@@ -50,6 +52,12 @@
       <text class="bk-nag-x" @tap.stop="dismissBackupNag" role="button" :aria-label="$t('a11y.dismissNag')">✕</text>
     </view>
 
+    <!-- ============ 新手机提示：默认猫已建好 ≠ 这是台"老手机"，不提示就没人知道能把旧手机的数据接过来 ============ -->
+    <view v-if="showTransferHint && !isEmpty && backupNagDays <= 0 && !kbTyping" class="bk-nag xfer-hint" @tap="openNearbyRecv" role="button" :aria-label="$t('nb.homeHintA11y')">
+      <text class="bk-nag-txt">{{ $t('nb.homeHint') }}</text>
+      <text class="bk-nag-x" @tap.stop="dismissTransferHint" role="button" :aria-label="$t('nb.closeA11y')">✕</text>
+    </view>
+
     <!-- ============ 首次启动提示：一句话，不再压一整张卡在猫身上 ============ -->
     <!-- 面板展开时让位：否则「＋」九宫格会把这两行提示压掉一半 -->
     <!-- 空态整组（说明 + 动作按钮）放进同一个流式容器，纵向排布：
@@ -78,8 +86,17 @@
            省得用户翻到设置页最底下才知道能找回。
            注意它必须放在 .empty-hint 外面 —— 那个容器是 pointer-events:none 的纯文字层，
            里面的可点元素在 WebView 里收不到真实触摸。 -->
+      <!-- 新手机（全新空数据）：直接开「面对面接收」；旧机传过来就是一步，不再藏在设置里 -->
       <view
-        v-if="canRestoreFromPhone"
+        v-if="showTransferHint"
+        class="eh-restore eh-xfer"
+        @tap="openNearbyRecv"
+        role="button"
+      >
+        <text class="eh-restore-txt">{{ $t('nb.homeHint') }}</text>
+      </view>
+      <view
+        v-else-if="canRestoreFromPhone"
         class="eh-restore"
         @tap="restoreFromPhoneBackup"
       >
@@ -382,8 +399,9 @@ import {
 } from '../../services/store'
 import {
   nativeReady, pickFromPhone, restoreFromText, readMainPackage, readDownloadPackage, hydrateMedia, pruneRestoredMedia,
-  backupNag, markNagShown
+  backupNag, markNagShown, isFreshLocal
 } from '../../services/backup'
+import { nearbyAvailable } from '../../services/nearby'
 import {
   searchMemories, searchOwnerMemories, readOwnerMemories, housematesOf, learnFromText,
   extractFacts, probePreference, readMemories, isLegacyPet,
@@ -407,6 +425,8 @@ import { pickQuirk, quirksOf, quirkByTopic, quirkTpls, quirkReplys } from '../..
 import ConsentGate from '../../components/consent-gate/consent-gate.vue'
 // 自绘确认框：系统 showModal 的白底 + 系统蓝按钮和这套米纸界面不搭
 import AppDialog from '../../components/app-dialog/app-dialog.vue'
+// 面对面传备份（新手机首页提示点进来 → 接收态）
+import NearbySheet from '../../components/nearby-sheet/nearby-sheet.vue'
 // 只读判定：查今天有没有该喂没喂的药。写入口（打卡）仍在医嘱卡片里，聊天页不碰处方数据
 import { dueDose } from '../../services/prescription'
 import { generate, loadEngine, cancelGenerate } from '../../services/ai-engine'
@@ -985,6 +1005,33 @@ function openBackupCard(): void {
   hideBackupNag()
   try { localStorage.setItem('cat_bk_focus_v1', '1') } catch { /* 忽略 */ }
   uni.switchTab({ url: '/pages/settings/settings' })
+}
+
+/* ===== 新手机提示 =====
+   全新安装会先建好一只默认猫「汤圆」——画面看起来像"已经在用了"，不提示就没人知道能把旧手机的数据接过来。
+   只在 freshLocal（≤1 只猫、没有任何记录）且原生传输桥可用时出现；点「✕」永不再提示；有真实数据后自动消失。 */
+const XFER_HINT_KEY = 'cat_transfer_hint_hidden_v1'
+const nearbyOpen = ref(false)
+const xferHintHidden = ref(false)
+const xferHintOk = ref(false)
+const showTransferHint = computed(() => xferHintOk.value && !xferHintHidden.value)
+function refreshTransferHint(): void {
+  try {
+    xferHintHidden.value = localStorage.getItem(XFER_HINT_KEY) === '1'
+    xferHintOk.value = nearbyAvailable() && isFreshLocal()
+  } catch { /* 忽略 */ }
+}
+function openNearbyRecv(): void {
+  refreshTransferHint()
+  nearbyOpen.value = true
+}
+function dismissTransferHint(): void {
+  xferHintHidden.value = true
+  try { localStorage.setItem(XFER_HINT_KEY, '1') } catch { /* 忽略 */ }
+}
+/** 面板里的兜底出口（改用备份文件）→ 去设置页的数据备份卡 */
+function onNearbyFallbackHome(): void {
+  openBackupCard()
 }
 // 新消息落库：历史与空状态判断共用 cat_chat_v1，不改任何业务生成逻辑
 watch(messages, v => saveHistory(v), { deep: true })
@@ -3095,6 +3142,7 @@ function onAgree() {
   try { localStorage.setItem(CONSENT_KEY, '1') } catch { /* 隐私模式：本次会话仍可用 */ }
   needConsent.value = false
   initApp()
+  refreshTransferHint()
 }
 
 onLoad(() => {
@@ -3156,6 +3204,8 @@ onShow(() => {
   petName.value = readPetName()
   // 备份过期了吗（一周只说一次）。放在滚动之前：条子一出现聊天区高度会变
   checkBackupNag()
+  // 新手机提示：恢复过数据/聊出记录后自动消失
+  refreshTransferHint()
   // 从别的页面回来时，聊天流要停在最新一条（布局可能已变，滚动位置会被重置）
   scrollToBottom()
 })
@@ -3816,6 +3866,7 @@ onUnmounted(() => {
 }
 .eh-restore-txt { font: 600 max(24rpx, 11px)/1.4 var(--serif); color: var(--rust-deep); }
 .eh-restore:active { opacity: .7; }
+.eh-xfer { background: rgba(169, 80, 47, .10); border-style: solid; border-color: rgba(169, 80, 47, .35); }
 
 /* ============ ② 微信式聊天流：可滚区从屏幕顶边起，页眉压在它上面 ============
    为什么不用"把可视区推到页眉下面"（padding-top）：

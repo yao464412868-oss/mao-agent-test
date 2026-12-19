@@ -552,6 +552,57 @@ public class BackupStore {
         }
     }
 
+    /* ==================== 面对面传备份（NativeNearby 用） ==================== */
+
+    /**
+     * 打开本应用的主备份 zip（优先「下载」里的，再退回已授权文档目录）。
+     * 面对面发送直接读它当负载——和「导出备份」是同一个文件，格式零改动。没有返回 null，调用方负责 close。
+     */
+    public InputStream openOwnZip() {
+        try {
+            if (downloadsOk()) {
+                Uri z = ownDownloadUri(MAIN_ZIP, Environment.DIRECTORY_DOWNLOADS + "/", "application/zip", false);
+                if (z != null) {
+                    InputStream in = ctx.getContentResolver().openInputStream(z);
+                    if (in != null) return in;
+                }
+            }
+            if (treeReady()) {
+                Uri folder = folderUri(false);
+                Uri z = folder != null ? findChild(folder, MAIN_ZIP) : null;
+                if (z != null) return ctx.getContentResolver().openInputStream(z);
+            }
+        } catch (Throwable t) {
+            Log.w(TAG, "openOwnZip failed", t);
+        }
+        return null;
+    }
+
+    /**
+     * 面对面收到并校验通过的 zip：解到恢复目录并返回信封 JSON（同 loadDownloadPackage）。
+     * 解完 extractedMedia 就被 photoChunk/hydrateMedia 复用，所以 H5 端恢复逻辑与「从文件找回」完全一致。
+     */
+    public String loadReceivedZip(File zipFile) {
+        InputStream in = null;
+        try {
+            if (zipFile == null || !zipFile.isFile()) return "";
+            in = new FileInputStream(zipFile);
+            String text = extractZip(in, "AI猫记备份.zip");
+            if (text == null) return "";
+            JSONObject o = new JSONObject();
+            o.put("kind", "zip");
+            o.put("name", MAIN_ZIP);
+            o.put("text", text);
+            o.put("photos", new JSONArray(extractedMedia));
+            return o.toString();
+        } catch (Throwable t) {
+            Log.w(TAG, "loadReceivedZip failed", t);
+            return "";
+        } finally {
+            if (in != null) try { in.close(); } catch (Exception ignored) { }
+        }
+    }
+
     /** 系统分享面板直接发「下载」里的 AI猫记备份.zip 文件。返回 "ok" / "none"（还没导出过）/ "none"（不支持） */
     @JavascriptInterface
     public String shareZip() {

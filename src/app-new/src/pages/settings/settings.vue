@@ -405,54 +405,70 @@
       </view>
 
       <!-- ⑤ 备份：卸载会把数据一起清掉，这里给一条回来的路 -->
-      <view id="card-backup" class="card glass">
-        <view class="section-head-inner">
-          <view>
-            <text class="section-en">{{ $t('eyebrow.backup') }}</text>
-            <text class="card-title">{{$t('settings.t51')}}</text>
+      <view id="card-backup" class="card glass bk-flex">
+        <!-- 主卡片「换一台手机」：旧手机=状态卡之后；新手机（freshLocal）=排最上面 -->
+        <view class="bk-move" :style="{ order: bkFresh ? 0 : 1 }">
+          <view class="bk-move-head">
+            <text class="bk-move-en">{{ bkFresh ? $t('bk2.newEyebrow') : $t('bk2.moveEyebrow') }}</text>
+            <text class="bk-move-new">{{ $t('nb.tagNew') }}</text>
           </view>
-          <text class="card-rule">07</text>
+          <text class="bk-move-title">{{ bkFresh ? $t('bk2.newTitle') : $t('bk2.moveTitle') }}</text>
+          <view class="bk-move-primary" @tap="onNearbyPrimary" role="button">{{ bkFresh ? $t('bk2.newPrimary') : $t('bk2.movePrimary') }}</view>
+          <text class="bk-move-sub">{{ $t('bk2.moveSub') }}</text>
+          <view v-if="!bkFresh" class="bk-recv-link" @tap="openNearby('recv')" role="button">{{ $t('bk2.recvLink') }}</view>
+          <view class="bk-move-row">
+            <view v-if="!bkFresh" class="bk-move-btn" @tap="doBackupNow()" role="button">{{ $t('bk2.expBtn') }}</view>
+            <view class="bk-move-btn" @tap="importFromFile" role="button">{{ $t('bk2.impBtn') }}</view>
+          </view>
+          <text class="bk-move-note">{{ $t('bk2.moveNote') }}</text>
         </view>
 
-        <text class="bk-lead">{{$t('settings.t52')}}</text>
-
-        <view class="bk-stat">
-          <view>
-            <text class="bk-num">{{ bkTimeText }}</text>
-            <text class="bk-unit">{{$t('settings.t53')}}</text>
+        <view class="bk-top" :style="{ order: bkFresh ? 1 : 0 }">
+          <view class="section-head-inner">
+            <view>
+              <text class="section-en">{{ $t('eyebrow.backup') }}</text>
+              <text class="card-title">{{$t('settings.t51')}}</text>
+            </view>
+            <text class="card-rule">07</text>
           </view>
-          <view>
-            <text class="bk-num">{{ bkCount }}</text>
-            <text class="bk-unit">{{$t('settings.t54')}}</text>
+
+          <text class="bk-lead">{{$t('settings.t52')}}</text>
+
+          <view class="bk-stat">
+            <view>
+              <text class="bk-num">{{ bkTimeText }}</text>
+              <text class="bk-unit">{{$t('settings.t53')}}</text>
+            </view>
+            <view>
+              <text class="bk-num">{{ bkCount }}</text>
+              <text class="bk-unit">{{$t('settings.t54')}}</text>
+            </view>
           </view>
         </view>
 
-        <view class="bk-note">{{ $t('settings.t102', [bkAutoText]) }}</view>
-        <view class="bk-note">{{ $t('settings.t103', [bkArchiveText]) }}</view>
+        <view class="bk-bottom" :style="{ order: 2 }">
+          <view class="set-row link" @tap="bkMoreOpen = !bkMoreOpen" role="button" :aria-expanded="bkMoreOpen">
+            <view class="set-info">
+              <text class="set-name">{{ $t('bk2.autoRow') }}</text>
+              <text class="set-sub">{{ $t('bk2.autoRowSub', [bkAutoText]) }}</text>
+            </view>
+            <text class="row-arrow">{{ bkMoreOpen ? '⌄' : '›' }}</text>
+          </view>
+          <view v-if="bkMoreOpen" class="bk-more">
+            <view class="bk-note">{{ $t('settings.t102', [bkAutoText]) }}</view>
+            <view class="bk-note">{{ $t('settings.t103', [bkArchiveText]) }}</view>
+          </view>
 
-        <view class="set-row link" @tap="doBackupNow()">
-          <view class="set-info">
-            <text class="set-name">{{$t('settings.t55')}}</text>
-            <text class="set-sub">{{ bkNative ? bkWhere : $t('settings.t104') }}</text>
+          <!-- 卸载前处理：系统不给"卸载时"的机会，只能把选择权提前摆出来 -->
+          <view class="set-row link" @tap="openLeave">
+            <view class="set-info">
+              <text class="set-name">{{ $t('settings.t136') }}</text>
+              <text class="set-sub">{{ $t('settings.t137') }}</text>
+            </view>
+            <text class="row-arrow">›</text>
           </view>
-          <text class="row-arrow">›</text>
-        </view>
-        <view class="set-row link" @tap="openBackup">
-          <view class="set-info">
-            <text class="set-name">{{$t('settings.t56')}}</text>
-            <text class="set-sub">{{$t('settings.t57')}}</text>
-          </view>
-          <text class="row-arrow">›</text>
-        </view>
-        <view class="bk-note">{{ $t('settings.t105') }}</view>
 
-        <!-- 卸载前处理：系统不给"卸载时"的机会，只能把选择权提前摆出来 -->
-        <view class="set-row link" @tap="openLeave">
-          <view class="set-info">
-            <text class="set-name">{{ $t('settings.t136') }}</text>
-            <text class="set-sub">{{ $t('settings.t137') }}</text>
-          </view>
-          <text class="row-arrow">›</text>
+          <view class="bk-note">{{ $t('settings.t105') }}</view>
         </view>
       </view>
 
@@ -667,6 +683,9 @@
       </view>
     </view>
 
+    <!-- 面对面传备份：旧手机点「传」/ 新手机点「收」，4 位数字双屏核对，零输入 -->
+    <NearbySheet v-model:open="nearbyOpen" :initial-role="nearbyRole" @fallback="onNearbyFallback" />
+
     <!-- ============ 接 API 教学：三步 + 常见厂商一键填 ============ -->
     <view v-if="apiGuideOpen" class="sheet-mask" @tap="apiGuideOpen = false" role="dialog" aria-modal="true">
       <view class="sheet glass guide-sheet" :class="{ dragging: apiGuideDrag.dragging }" :style="apiGuideDrag.style" @tap.stop>
@@ -864,6 +883,7 @@ import {
 import { ref, computed, onMounted, onUnmounted, nextTick } from 'vue'
 // 自绘确认框：系统 showModal 的白底 + 系统蓝按钮和这套米纸界面不搭
 import AppDialog from '../../components/app-dialog/app-dialog.vue'
+import NearbySheet from '../../components/nearby-sheet/nearby-sheet.vue'
 import WheelPicker from '../../components/wheel-picker/wheel-picker.vue'
 import { LOCALES, currentLocale, setLocale, t, type LocaleId } from '../../locale'
 import { onLoad, onShow } from '@dcloudio/uni-app'
@@ -931,7 +951,7 @@ import { rawGet as readStore, rawSet as writeStore } from '../../services/store'
 import { SUPPORT_EMAIL, APP_VERSION, APP_ICP } from '../../config/support'
 import {
   backupStat, exportText, restoreFromText, saveToPhone, pickFromPhone, previewText, readMainPackage,
-  readDownloadPackage, downloadReady, shareZipFile, hasApiKey,
+  readDownloadPackage, downloadReady, shareZipFile, hasApiKey, isFreshLocal,
   saveFullZip, hydrateMedia, pruneRestoredMedia,
   markManualBackup, requestTree, treeReady
 } from '../../services/backup'
@@ -984,6 +1004,13 @@ const bkBusy = ref(false)
 const bkWithKey = ref(false)
 /** 本机是否填过 API Key：有才显示开关与「没带 Key」的提醒 */
 const bkHasKey = ref(false)
+/** 本机是不是全新空数据：决定「换一台手机」卡排最上（新手机）还是状态卡之后（旧手机） */
+const bkFresh = ref(false)
+/** 「自动备份与历史版本」折叠详情 */
+const bkMoreOpen = ref(false)
+/** 面对面传备份面板 */
+const nearbyOpen = ref(false)
+const nearbyRole = ref<'send' | 'recv'>('send')
 /** 手动粘贴框默认折叠（选文件读到的文本不再灌满屏） */
 const bkManualOpen = ref(false)
 /** 当前 bkText 来自哪份文件（选的文件带媒体清单）；手动改字后清掉 */
@@ -1012,7 +1039,27 @@ function refreshBackup(): void {
     bkNative.value = s.native
     bkTreeReady.value = treeReady()
     bkHasKey.value = hasApiKey()
+    bkFresh.value = isFreshLocal()
   } catch { /* 隐私模式读不到就算了 */ }
+}
+
+/** 主卡主按钮：旧手机 → 发送；新手机（无数据）→ 接收 */
+function onNearbyPrimary(): void {
+  openNearby(bkFresh.value ? 'recv' : 'send')
+}
+function openNearby(role: 'send' | 'recv'): void {
+  nearbyRole.value = role
+  nearbyOpen.value = true
+}
+/** 面板里的兜底出口：改用文件导出 / 改用备份文件导入（走现有的老弹层，能力完全保留） */
+function onNearbyFallback(kind: 'export' | 'import'): void {
+  if (kind === 'import') importFromFile()
+  else doBackupNow()
+}
+/** 直接弹文件选择器导入：和老弹层里的「从文件找回」同一动作 */
+function importFromFile(): void {
+  openBackup()
+  setTimeout(() => { try { void pullFromPhone() } catch { /* 忽略 */ } }, 40)
 }
 
 const bkTimeText = computed(() => {
@@ -1209,6 +1256,7 @@ function openBackup(): void {
   bkLoaded.value = null
   bkText.value = ''
   bkWithKey.value = false // 默认：不带 API Key
+  bkMoreOpen.value = false
   refreshBackup()
   bkOpen.value = true
 }
@@ -3268,6 +3316,25 @@ onShow(() => {
 .bk-key-t { font: 500 var(--fs-caption)/1.4 var(--sans); color: var(--ink); }
 .bk-key-s { margin-top: 4rpx; font: 400 max(21rpx, 11px)/1.5 var(--sans); color: var(--muted); }
 .bk-key-s.warn { color: var(--rust-deep); font-weight: 500; }
+/* 数据备份卡：「换一台手机」主卡；用 flex order 让新手机（freshLocal）把它排到最上面，同一份 DOM 不写两遍 */
+.bk-flex { display: flex; flex-direction: column; }
+.bk-top { display: block; }
+.bk-bottom { display: block; }
+.bk-move { margin: 8rpx 0; padding: 22rpx 22rpx 20rpx; border-radius: 20rpx; background: rgba(255, 255, 255, .58); border: 2rpx solid var(--line); display: flex; flex-direction: column; }
+.bk-move-head { display: flex; align-items: center; gap: 12rpx; }
+.bk-move-en { font: 600 max(21rpx, 11px)/1 var(--mono); letter-spacing: 2rpx; color: var(--muted); }
+.bk-move-new { font: 500 max(20rpx, 11px)/1 var(--sans); color: var(--rust-deep); padding: 4rpx 12rpx; border-radius: var(--r-pill); background: rgba(169, 80, 47, .10); }
+.bk-move-title { margin-top: 10rpx; font: 600 max(34rpx, 17px)/1.35 var(--serif); color: var(--ink); }
+.bk-move-primary { margin-top: 20rpx; min-height: 46px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; padding: 16rpx 16rpx; border-radius: 18rpx; background: var(--ink); color: var(--paper); font: 500 max(30rpx, 14px)/1.3 var(--sans); text-align: center; }
+.bk-move-primary:active { opacity: .86; }
+.bk-move-sub { display: block; margin-top: 12rpx; text-align: center; font: 400 max(22rpx, 11px)/1.5 var(--sans); color: var(--muted); }
+.bk-recv-link { margin-top: 2rpx; padding: 14rpx 8rpx; text-align: center; font: 500 max(23rpx, 12px)/1.4 var(--sans); color: var(--ink); text-decoration: underline; text-underline-offset: 4rpx; }
+.bk-recv-link:active { opacity: .7; }
+.bk-move-row { display: flex; gap: 14rpx; margin-top: 8rpx; }
+.bk-move-btn { flex: 1; min-height: 44px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; padding: 12rpx 8rpx; border-radius: 16rpx; border: 2rpx solid var(--line); background: rgba(255, 255, 255, .55); font: 500 max(24rpx, 12px)/1.3 var(--sans); color: var(--ink); text-align: center; }
+.bk-move-btn:active { opacity: .78; }
+.bk-move-note { display: block; margin-top: 14rpx; font: 400 max(21rpx, 11px)/1.55 var(--sans); color: var(--muted); }
+.bk-more { margin: 0 0 6rpx; }
 .quick-backup { margin: 6rpx 0 18rpx; padding: 18rpx 22rpx; min-height: 46px; box-sizing: border-box; border-radius: 18rpx; display: flex; align-items: center; justify-content: space-between; background: rgba(169, 80, 47, .08); border: 2rpx solid rgba(169, 80, 47, .22); }
 .quick-backup:active { opacity: .78; }
 .quick-backup-t { font: 500 var(--fs-caption)/1.4 var(--sans); color: var(--rust-deep); }

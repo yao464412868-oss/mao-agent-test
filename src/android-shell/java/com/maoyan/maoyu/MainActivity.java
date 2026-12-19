@@ -77,6 +77,8 @@ public class MainActivity extends Activity {
     private PermissionRequest pendingRequest;
     /** 本机备份：写文档目录 + 选文件读回 */
     private BackupStore backup;
+    /** 面对面传备份：同 Wi-Fi 下 UDP 发现 + TCP 加密传 zip（只监听本地，不要任何新权限） */
+    private NativeNearby nearby;
     private VoiceBridge voiceBridge;
     private ReminderBridge reminderBridge;
     /**
@@ -327,6 +329,9 @@ public class MainActivity extends Activity {
          */
         backup = new BackupStore(this, web);
         web.addJavascriptInterface(backup, "NativeBackup");
+        // 面对面传备份：只让 JS 动 start/stop，真正的收发在后台线程；负载就是「下载」里那份备份 zip
+        nearby = new NativeNearby(this, web, backup);
+        web.addJavascriptInterface(nearby, "NativeNearby");
         web.addJavascriptInterface(new CamBridge(), "NativeCam");
         // 存图到相册：H5 的 <a download> 在 WebView 里不生效，医嘱周报只能走原生落盘
         web.addJavascriptInterface(new SaveBridge(this), "NativeSave");
@@ -762,6 +767,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        try { if (nearby != null) nearby.shutdown(); } catch (Throwable ignored) { }
         if (web != null) {
             web.destroy();
             web = null;
