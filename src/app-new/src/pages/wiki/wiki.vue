@@ -389,12 +389,15 @@ function onInput() {
   if (key && v2Enabled()) {
     const seq = ++answerSeq
     let ageMonths: number | undefined
+    let weightKg: number | undefined
     try {
       const pid = activePetId() || ''
       const y = pid ? ageYearsOf(pid) : null
       if (y != null) ageMonths = y * 12
+      const prof = pid ? loadCatProfileOf(pid) : null
+      if (prof && typeof (prof as any).weightKg === 'number' && (prof as any).weightKg > 0) weightKg = (prof as any).weightKg
     } catch { /* 无档案 */ }
-    answerWiki2(key, { locale: localStorage.getItem('cat_locale_v1') || 'zh-Hans', ageMonths })
+    answerWiki2(key, { locale: localStorage.getItem('cat_locale_v1') || 'zh-Hans', ageMonths, weightKg })
       .then(a => { if (seq === answerSeq) answer.value = a })
       .catch(() => { /* 懒加载失败：保留旧检索结果 */ })
   }

@@ -571,6 +571,11 @@ export default {
     t95: '打招呼、記得你說的事都會漲',
     breedLabel: '品種',
     breedUnset: '沒填',
+    weightLabel: '體重',
+    weightUnset: '沒填',
+    weightTitle: '牠現在多重？',
+    weightHint: '只用來算餵奶量/熱量，只存本機；不知道可留空',
+    weightBad: '請輸入 0.1–20 之間的數字（kg）',
     breedHint: '不知道品種就留空，不影響使用',
     breedTitle: '這是什麼品種？',
     breedPlaceholder: '例如 橘貓、狸花、布偶',
@@ -777,7 +782,10 @@ export default {
     wizTitle: '沒找到？點一下你說的情況',
     wizBack: '‹ 重選',
     wizAsk: '哪兒？',
+    t105: '每條都標註出處 · Cornell Feline Health Center / International Cat Care / ASPCA',
+  },
 
+  wikiDetailIn: {
     t01: '來源',
     t101: '更新 {0}',
     t102: '{0} · 到點我提醒你，點這條能回來核對',

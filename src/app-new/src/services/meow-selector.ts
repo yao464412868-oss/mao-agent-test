@@ -41,6 +41,8 @@ export interface CatProfile {
   ageMilestone?: { mature?: number; senior?: number }
   neutered?: NeuterStatus
   temper?: Temper
+  /** 体重（kg，选填）—— 喂奶量/热量换算用（93 号 P1） */
+  weightKg?: number
 }
 
 /** 由精确年龄（岁）定阶段 —— 依据 AAHA/AAFP 2021：<1 / 1-6 / 7-10 / >10 */

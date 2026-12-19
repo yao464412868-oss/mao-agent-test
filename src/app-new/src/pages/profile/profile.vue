@@ -499,6 +499,13 @@
           </view>
         </view>
         <view v-if="ageNote" class="age-note">{{ ageNote }}</view>
+        <!-- 93 号 P1：体重（选填）——喂奶量/热量换算用，只存本机 -->
+        <view class="pref-row">
+          <text class="pref-key">{{ $t('profile.weightLabel') }}</text>
+          <view class="pref-opts">
+            <text class="pref-pill breed-pill" @tap="editWeight" role="button">{{ weightLabel }}</text>
+          </view>
+        </view>
 
         <view class="pref-row">
           <text class="pref-key">{{$t('profile.t36')}}</text>
@@ -2975,6 +2982,26 @@ function setProfile(key: ProfileKey, value: string) {
   const patch: Partial<CatProfile> = {}
   ;(patch as any)[key] = value
   catProfile.value = saveCatProfile(patch)
+  showToast(say('toast.t045'))
+}
+
+/* 93 号 P1：体重（选填）——只用于喂奶量/热量换算，只存本机 */
+const weightLabel = computed(() => catProfile.value.weightKg ? String(catProfile.value.weightKg) + ' kg' : t('profile.weightUnset'))
+async function editWeight() {
+  const cur = catProfile.value.weightKg
+  const v = await dlg.value?.prompt({
+    title: t('profile.weightTitle'),
+    value: cur ? String(cur) : '',
+    placeholder: '3.5',
+    maxlength: 5,
+    hint: t('profile.weightHint')
+  })
+  if (v == null) return
+  const sv = String(v).trim()
+  if (!sv) { catProfile.value = saveCatProfile({ weightKg: undefined }); return }
+  const n = Number(sv)
+  if (!isFinite(n) || n < 0.1 || n > 20) { showToast(t('profile.weightBad')); return }
+  catProfile.value = saveCatProfile({ weightKg: Math.round(n * 100) / 100 })
   showToast(say('toast.t045'))
 }
 
