@@ -2203,7 +2203,7 @@ needVet: '仅为数值变化，不构成判断。需兽医结合临床症状评�
     summaryMeta: '备份于 {0}',
     withMedia: '含 {0} 个瞬间的照片/视频，恢复时一起还原',
     noMedia: '这份备份只有文字，不含照片和视频',
-    restoreBtn: '恢复',
+    restoreBtn: '确认',
     restoring: '正在恢复…',
     restoredTitle: '恢复完成',
     restoredCount: '已恢复 {0} 项数据',

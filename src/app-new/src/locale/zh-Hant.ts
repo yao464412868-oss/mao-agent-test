@@ -2195,7 +2195,7 @@ needVet: '僅為數值變化，不構成判斷。需獸醫結合臨床症狀評�
     summaryMeta: '備份於 {0}',
     withMedia: '含 {0} 個瞬間的照片／影片，恢復時一起還原',
     noMedia: '這份備份只有文字，不含照片和影片',
-    restoreBtn: '恢復',
+    restoreBtn: '確認',
     restoring: '正在恢復…',
     restoredTitle: '恢復完成',
     restoredCount: '已恢復 {0} 項資料',
