@@ -9,6 +9,8 @@ import cardData from '../../data/wiki2/cards.v1.json'
 import extraData from '../../data/wiki2/cards.extra.v1.json'
 import tableData from '../../data/wiki2/tables.v1.json'
 import feedingData from '../../data/wiki2/feeding.v1.json'
+import behaviorData from '../../data/wiki2/cards.behavior.v1.json'
+import misuseData from '../../data/wiki2/misuse.v1.json'
 import { WIKI2_VERSION } from './repo'
 import { detectUrgent } from './triage'
 import type { AnswerCard, Citation, UrgentHit, WikiAnswer, WikiHit, WikiLite, WikiIntent } from './types'
@@ -27,7 +29,7 @@ type CardRow = {
   updated?: string; doctorOk?: boolean
   cols?: string[]; rows?: Array<Array<string | number>>; unitNote?: string
 }
-const CARDS: CardRow[] = [((cardData as any).cards || []), ((extraData as any).cards || [])].flat()
+const CARDS: CardRow[] = [((cardData as any).cards || []), ((extraData as any).cards || []), ((behaviorData as any).cards || []), ((misuseData as any).cards || [])].flat()
 const TABLES = ((tableData as any).tables || []) as Array<{
   id: string; kind: 'norm' | 'timeline'; title: string; lead: string
   cols: string[]; rows: Array<Array<string | number>>; source?: string
@@ -57,7 +59,8 @@ function findFood(name: string) {
     const exact = FOODS.find(f => norm(f.name) === norm(alias))
     if (exact) return exact
   }
-  return FOODS.find(f => norm(f.name) === n || (f.aliases || []).some(a => norm(a) === n))
+  return FOODS.find(f => norm(f.name) === n)
+    || FOODS.find(f => (f.aliases || []).some(a => norm(a) === n))
     || FOODS.find(f => norm(f.name).includes(n) || n.includes(norm(f.name)))
 }
 
@@ -84,6 +87,9 @@ function foodQuery(q: string): string | null {
   }
   if (!/(可以|能不能|能不能|能|可不可以|能喝|可以喝|能吃|可以吃)/.test(s)) return null
   if (!/(吃|喝)/.test(s)) return null
+  // 「X能吃吗 / X可以吃吗」（食物名在前，如「香蕉能吃吗」）
+  const m3 = s.match(/^(.{1,6}?)(?:能吃|可以吃|能喝|可以喝|能不能吃)吗$/)
+  if (m3) return m3[1] || null
   const m = s.match(/(?:吃|喝)了?([\u4e00-\u9fa5A-Za-z]{1,6}?)(?:吗|嘛|么|呢|怎么办|会怎样)?$/)
   return m ? (m[1].replace(/^(了|点|一口|几颗|一块|猫)/, '') || null) : null
 }
@@ -123,6 +129,14 @@ export function answerLite(q: string): WikiLite | null {
       }
     }
     if (intent === 'entry' || intent === 'gap') {
+      const c = hit.cardId ? cardOf(hit.cardId) : undefined
+      if (c && (c.kind === 'behavior' || c.kind === 'misuse')) {
+        return {
+          kind: c.kind === 'misuse' ? 'misuse' : 'behavior', lead: c.lead, cardId: c.id, entryId: c.entryId || hit.entryId,
+          title: c.title, now: c.now, dont: c.dont, red: c.red, triage: c.triage,
+          citation: cite(c)[0], confidence: 'high'
+        }
+      }
       return { kind: intent, lead: '', entryId: hit.entryId, confidence: 'low' }
     }
     if (intent === 'norm' || intent === 'timeline') {
@@ -135,11 +149,12 @@ export function answerLite(q: string): WikiLite | null {
         }
       }
     }
-    if (intent === 'behavior') {
+    if (intent === 'behavior' || intent === 'misuse') {
       const c = cardOf(hit.cardId)
       if (c) {
         return {
-          kind: 'behavior', lead: c.lead, cardId: c.id, entryId: c.entryId || undefined,
+          kind: intent, lead: c.lead, cardId: c.id, entryId: c.entryId || undefined,
+          title: c.title, now: c.now, dont: c.dont, red: c.red, triage: c.triage,
           citation: cite(c)[0], confidence: 'high'
         }
       }
@@ -252,10 +267,10 @@ export async function answerWiki(q: string, ctx?: { petId?: string; ageMonths?: 
       entryId: undefined, citations: lite.citation ? [lite.citation] : [], actions: []
     })
     citations = lite.citation ? [lite.citation] : []
-  } else if (lite && lite.kind === 'behavior' && lite.lead) {
+  } else if (lite && (lite.kind === 'behavior' || lite.kind === 'misuse') && lite.lead) {
     const c = cardOf(lite.cardId)
     cards.push({
-      id: c?.id || 'behavior_quick', kind: 'behavior', title: c?.title || '行为', lead: lite.lead,
+      id: c?.id || lite.kind + '_quick', kind: lite.kind, title: c?.title || (lite.kind === 'misuse' ? '别这样做' : '行为'), lead: lite.lead,
       now: c?.now, dont: c?.dont, red: c?.red, entryId: c?.entryId || undefined,
       citations: cite(c), actions: []
     })

@@ -1,5 +1,5 @@
 // 百科 2.0 共用类型（不引任何数据，零体积）
-export type WikiIntent = 'food' | 'triage' | 'norm' | 'timeline' | 'behavior' | 'feeding' | 'entry' | 'gap'
+export type WikiIntent = 'food' | 'triage' | 'norm' | 'timeline' | 'behavior' | 'feeding' | 'misuse' | 'entry' | 'gap'
 
 export type Citation = { org?: string; title: string; url?: string; updated?: string }
 

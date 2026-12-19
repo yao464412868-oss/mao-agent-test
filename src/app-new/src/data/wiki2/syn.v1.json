@@ -92,8 +92,8 @@
       "entryId": "gingivostomatitis"
     },
     "猫掉毛严重": {
-      "intent": "entry",
-      "entryId": "over_grooming"
+      "intent": "behavior",
+      "cardId": "b_shed"
     },
     "猫一直抓耳朵": {
       "intent": "triage",
@@ -148,17 +148,15 @@
       "entryId": "gap_stool"
     },
     "猫尿床上": {
-      "intent": "entry",
-      "entryId": "soiling_outside_litter",
+      "intent": "behavior",
       "cardId": "b_peebed"
     },
     "猫在猫砂盆外拉屎": {
-      "intent": "entry",
-      "entryId": "soiling_outside_litter"
+      "intent": "behavior",
+      "cardId": "b_peebed"
     },
     "猫不埋屎": {
-      "intent": "entry",
-      "entryId": "litter_tray_avoidance",
+      "intent": "behavior",
       "cardId": "b_bury"
     },
     "猫吃猫砂": {
@@ -170,28 +168,28 @@
       "cardId": "t_foreignbody"
     },
     "猫咬人": {
-      "intent": "entry",
-      "entryId": "aggression_people"
+      "intent": "behavior",
+      "cardId": "b_bite"
     },
     "猫抓沙发": {
-      "intent": "entry",
-      "entryId": "scratching_furniture"
+      "intent": "behavior",
+      "cardId": "b_scratch"
     },
     "猫晚上跑酷": {
       "intent": "behavior",
       "cardId": "b_run"
     },
     "猫一直叫": {
-      "intent": "entry",
-      "entryId": "meow"
+      "intent": "behavior",
+      "cardId": "b_night_cry"
     },
     "猫躲起来": {
-      "intent": "entry",
-      "entryId": "hiding"
+      "intent": "behavior",
+      "cardId": "b_hide"
     },
     "猫不让人抱": {
-      "intent": "entry",
-      "entryId": "unfriendly_cat"
+      "intent": "behavior",
+      "cardId": "b_aloof"
     },
     "猫踩奶": {
       "intent": "entry",
@@ -206,8 +204,8 @@
       "entryId": "purr"
     },
     "猫怕水": {
-      "intent": "gap",
-      "entryId": "gap_water_fear"
+      "intent": "behavior",
+      "cardId": "b_water"
     },
     "猫可以吃巧克力吗": {
       "intent": "food",
@@ -294,16 +292,16 @@
       "entryId": "gap_grudge"
     },
     "猫为什么一直叫": {
-      "intent": "entry",
-      "entryId": "meow"
+      "intent": "behavior",
+      "cardId": "b_night_cry"
     },
     "猫为什么吐": {
       "intent": "entry",
       "entryId": "vomiting"
     },
     "猫为什么掉毛": {
-      "intent": "entry",
-      "entryId": "grooming"
+      "intent": "behavior",
+      "cardId": "b_shed"
     },
     "猫不吃东西": {
       "intent": "triage",
@@ -1188,6 +1186,142 @@
     "貓咪可以吃雞蛋嗎": {
       "intent": "food",
       "food": "鸡蛋"
+    },
+    "猫可以吃人药吗": {
+      "intent": "misuse",
+      "cardId": "m_human_med"
+    },
+    "猫能吃人药吗": {
+      "intent": "misuse",
+      "cardId": "m_human_med"
+    },
+    "猫可以吃感冒药吗": {
+      "intent": "misuse",
+      "cardId": "m_human_med"
+    },
+    "猫能吃感冒药吗": {
+      "intent": "misuse",
+      "cardId": "m_human_med"
+    },
+    "猫感冒了可以吃感冒药吗": {
+      "intent": "misuse",
+      "cardId": "m_human_med"
+    },
+    "猫可以吃布洛芬吗": {
+      "intent": "misuse",
+      "cardId": "m_human_med"
+    },
+    "猫能吃布洛芬吗": {
+      "intent": "misuse",
+      "cardId": "m_human_med"
+    },
+    "猫可以吃对乙酰氨基酚吗": {
+      "intent": "misuse",
+      "cardId": "m_human_med"
+    },
+    "猫拉稀可以喂蒙脱石散吗": {
+      "intent": "misuse",
+      "cardId": "m_diarrhea_otc"
+    },
+    "蒙脱石散猫能吃吗": {
+      "intent": "misuse",
+      "cardId": "m_diarrhea_otc"
+    },
+    "猫拉稀能喂益生菌吗": {
+      "intent": "misuse",
+      "cardId": "m_diarrhea_otc"
+    },
+    "猫拉稀可以吃妈咪爱吗": {
+      "intent": "misuse",
+      "cardId": "m_diarrhea_otc"
+    },
+    "猫眼屎多可以滴红霉素吗": {
+      "intent": "misuse",
+      "cardId": "m_eye_ear_otc"
+    },
+    "猫可以滴氯霉素眼药水吗": {
+      "intent": "misuse",
+      "cardId": "m_eye_ear_otc"
+    },
+    "红霉素软膏猫能用吗": {
+      "intent": "misuse",
+      "cardId": "m_eye_ear_otc"
+    },
+    "猫耳螨可以滴耳药吗": {
+      "intent": "misuse",
+      "cardId": "m_eye_ear_otc"
+    },
+    "猫便秘能用开塞露吗": {
+      "intent": "misuse",
+      "cardId": "m_enema"
+    },
+    "猫能用开塞露吗": {
+      "intent": "misuse",
+      "cardId": "m_enema"
+    },
+    "猫便秘可以用开塞露吗": {
+      "intent": "misuse",
+      "cardId": "m_enema"
+    },
+    "猫能喝羊奶吗": {
+      "intent": "misuse",
+      "cardId": "m_milk_goat"
+    },
+    "猫可以喝羊奶吗": {
+      "intent": "misuse",
+      "cardId": "m_milk_goat"
+    },
+    "小猫能喝羊奶吗": {
+      "intent": "misuse",
+      "cardId": "m_milk_goat"
+    },
+    "猫可以喝牛奶吗": {
+      "intent": "food",
+      "food": "牛奶"
+    },
+    "蚊香对猫有毒吗": {
+      "intent": "misuse",
+      "cardId": "m_repellent"
+    },
+    "电蚊香液对猫有毒吗": {
+      "intent": "misuse",
+      "cardId": "m_repellent"
+    },
+    "猫可以闻精油吗": {
+      "intent": "misuse",
+      "cardId": "m_repellent"
+    },
+    "猫能吃鸡骨头吗": {
+      "intent": "misuse",
+      "cardId": "m_bone"
+    },
+    "猫可以吃鱼刺吗": {
+      "intent": "misuse",
+      "cardId": "m_bone"
+    },
+    "猫能吃鱼骨吗": {
+      "intent": "misuse",
+      "cardId": "m_bone"
+    },
+    "猫可以天天洗澡吗": {
+      "intent": "misuse",
+      "cardId": "m_bath_stress"
+    },
+    "猫洗澡会应激吗": {
+      "intent": "misuse",
+      "cardId": "m_bath_stress"
+    },
+    "猫翻垃圾桶": {
+      "intent": "behavior",
+      "cardId": "b_trash"
+    },
+    "猫偷吃": {
+      "intent": "behavior",
+      "cardId": "b_trash"
+    },
+    "猫翻垃圾桶怎么办": {
+      "intent": "behavior",
+      "cardId": "b_trash"
     }
   }
 }

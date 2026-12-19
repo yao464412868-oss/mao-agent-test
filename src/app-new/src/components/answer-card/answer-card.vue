@@ -48,7 +48,7 @@ defineProps<{ cards: AnswerCard[] }>()
 
 const LABEL: Record<string, string> = {
   food: '能不能吃', triage: '分诊', norm: '正常值', timeline: '时间表',
-  behavior: '行为', feeding: '喂养', quick: '直接答', entry: '直接答', gap: '暂无答案'
+  behavior: '行为', feeding: '喂养', misuse: '别这样做', quick: '直接答', entry: '直接答', gap: '暂无答案'
 }
 function kindLabel(k: string) { return LABEL[k] || '直接答' }
 </script>

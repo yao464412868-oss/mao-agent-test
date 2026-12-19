@@ -69,7 +69,7 @@
           <view class="ar-h">
             <text class="ar-ico" aria-hidden="true">✚</text>
             <view class="ar-ht">
-              <text class="ar-b">{{ ageReco.stage === 'senior' ? $t('wiki.ageSenior') : $t('wiki.ageMature') }}</text>
+              <text class="ar-b">{{ ageReco.stage === 'senior' ? $t('wiki.ageSenior') : ageReco.stage === 'kitten' ? $t('wiki.ageKitten') : $t('wiki.ageMature') }}</text>
               <text class="ar-i">{{ ageReco.name }} {{ ageReco.ageText }}</text>
             </view>
           </view>
@@ -305,14 +305,14 @@ const hot = hotEntries()
 
 /* 年龄推荐：只在猫达到成熟期/老年时出现，且只做「推荐」不做「过滤」——
    全部词条照旧可搜可看，这里只是把最相关的几本挑到前面给个入口。 */
-const ageReco = ref<{ stage: 'mature' | 'senior'; ageText: string; name: string; list: any[] } | null>(null)
+const ageReco = ref<{ stage: 'mature' | 'senior' | 'kitten'; ageText: string; name: string; list: any[] } | null>(null)
 function refreshAgeReco() {
   try {
     const id = activePetId() || 'legacy'
     const prof = loadCatProfileOf(id)
     const y = ageYearsOf(id)
     if (y == null) { ageReco.value = null; return }
-    const stage = y >= 10 ? 'senior' : y >= 7 ? 'mature' : null
+    const stage = y >= 10 ? 'senior' : y >= 7 ? 'mature' : (y >= 0 && y < 1) ? 'kitten' : null
     if (!stage) { ageReco.value = null; return }
     const view = resolveAgeView(prof, Date.now(), t)
     const pet = listPets().find((p: any) => p.id === id)
@@ -320,7 +320,8 @@ function refreshAgeReco() {
       stage,
       ageText: view.text || '',
       name: pet?.name || '',
-      list: ageRecommended(stage, 3),
+      // 幼猫期：喂养 + 时间表（93 号 P1）
+      list: stage === 'kitten' ? (['kitten_feeding', 'how_much_to_feed', 'orphan_kitten'].map(k => getEntry(k)).filter(Boolean) as Entry[]) : ageRecommended(stage, 3),
     }
   } catch { ageReco.value = null }
 }

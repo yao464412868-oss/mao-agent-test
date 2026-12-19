@@ -292,6 +292,7 @@ export default {
   wiki: {
     ageMature: '进入成熟期，这几条值得看看',
     ageSenior: '进入老年期，这几条值得看看',
+    ageKitten: '幼猫期（0–1 岁），这几条值得看看',
     ageNote: '只是推荐，全部内容都能搜到',
     t01: '它在说什么',
     t02: '着急的情况',

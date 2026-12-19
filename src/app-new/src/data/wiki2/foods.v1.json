@@ -859,6 +859,980 @@
       "source": "Cornell Feline Health Center",
       "updated": "2026-12-20",
       "doctorOk": false
+    },
+    {
+      "name": "猪肉",
+      "aliases": [
+        "猪瘦肉",
+        "猪里脊",
+        "瘦猪肉"
+      ],
+      "verdict": "safe",
+      "grade": "NA",
+      "why": "瘦猪肉煮熟、不加盐和调料少量可以；肥肉、腊肉和调味肉干别给",
+      "entryId": null,
+      "source": "Royal Canin 中国",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "鸭肉",
+      "aliases": [
+        "鸭胸肉",
+        "鸭腿肉",
+        "老鸭汤"
+      ],
+      "verdict": "limit",
+      "grade": "NA",
+      "why": "去皮去骨的原味熟鸭肉少量可以，脂肪偏高；烤鸭带葱和甜面酱，不能给",
+      "entryId": null,
+      "source": "Royal Canin 中国",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "羊肉",
+      "aliases": [
+        "羊腿肉",
+        "羊肉片",
+        "羊排"
+      ],
+      "verdict": "limit",
+      "grade": "NA",
+      "why": "瘦肉煮熟不加调料少量可以；肥羊肉和调料重的烤羊排别给",
+      "entryId": null,
+      "source": "Royal Canin 中国",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "三文鱼",
+      "aliases": [
+        "三文鱼排",
+        "熟三文鱼"
+      ],
+      "verdict": "limit",
+      "grade": "L3",
+      "why": "彻底煮熟去刺的少量可以；生三文鱼有细菌和寄生虫风险，高脂也别多喂",
+      "entryId": null,
+      "source": "Cornell Feline Health Center",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "金枪鱼",
+      "aliases": [
+        "吞拿鱼",
+        "金枪鱼罐头"
+      ],
+      "verdict": "limit",
+      "grade": "L3",
+      "why": "人吃的金枪鱼罐头盐和汞偏高，只能偶尔极少量；别当主食长期喂",
+      "entryId": null,
+      "source": "Cornell Feline Health Center",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "鱿鱼",
+      "aliases": [
+        "鱿鱼须",
+        "鱿鱼丝",
+        "鱿鱼圈"
+      ],
+      "verdict": "limit",
+      "grade": "L3",
+      "why": "煮熟去软骨的原味少量可以；生鱿鱼有寄生虫风险，鱿鱼丝高盐高糖别给",
+      "entryId": null,
+      "source": "Cornell Feline Health Center",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "章鱼",
+      "aliases": [
+        "八爪鱼",
+        "章鱼足",
+        "章鱼小丸子"
+      ],
+      "verdict": "limit",
+      "grade": "L3",
+      "why": "煮熟切碎的原味少量可以；生章鱼难嚼且带菌，章鱼小丸子含调料别给",
+      "entryId": null,
+      "source": "International Cat Care",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "贝类",
+      "aliases": [
+        "扇贝",
+        "蛤蜊",
+        "生蚝",
+        "青口",
+        "花甲"
+      ],
+      "verdict": "limit",
+      "grade": "L3",
+      "why": "煮熟去壳的原味贝肉极少量可以；生贝类带菌且可能致敏，不建议冒险",
+      "entryId": null,
+      "source": "International Cat Care",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "熟蛋白",
+      "aliases": [
+        "煮熟的蛋白",
+        "蛋白（熟）"
+      ],
+      "verdict": "limit",
+      "grade": "NA",
+      "why": "完全煮熟的蛋白少量可以；生蛋白含抗生物素蛋白且带菌，不能喂",
+      "entryId": null,
+      "source": "Cornell Feline Health Center",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "鹌鹑蛋",
+      "aliases": [
+        "熟鹌鹑蛋",
+        "鹌鹑蛋（熟）"
+      ],
+      "verdict": "limit",
+      "grade": "NA",
+      "why": "全熟去壳的原味少量可以；生鹌鹑蛋同样有沙门氏菌风险，别喂",
+      "entryId": null,
+      "source": "PDSA",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "黄油",
+      "aliases": [
+        "无盐黄油",
+        "牛油块",
+        "butter"
+      ],
+      "verdict": "limit",
+      "grade": "L3",
+      "why": "无盐黄油舔一点无明确毒性，但几乎全是脂肪，易软便甚至诱发胰腺炎",
+      "entryId": null,
+      "source": "PDSA",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "奶油",
+      "aliases": [
+        "淡奶油",
+        "稀奶油",
+        "蛋糕奶油",
+        "奶盖"
+      ],
+      "verdict": "no",
+      "grade": "L3",
+      "why": "高脂高糖，奶油蛋糕还可能含巧克力或木糖醇；易软便、诱发胰腺炎",
+      "entryId": null,
+      "source": "PDSA",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "奶茶",
+      "aliases": [
+        "珍珠奶茶",
+        "奶茶粉",
+        "冲泡奶茶"
+      ],
+      "verdict": "no",
+      "grade": "L3",
+      "why": "含茶和糖，有些还加巧克力或木糖醇；咖啡因对猫有害，不能给",
+      "entryId": null,
+      "source": "ASPCA Animal Poison Control Center",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "汽水/碳酸饮料",
+      "aliases": [
+        "汽水",
+        "可乐",
+        "雪碧",
+        "碳酸饮料",
+        "气泡水",
+        "芬达"
+      ],
+      "verdict": "no",
+      "grade": "L3",
+      "why": "高糖和磷酸，可乐类还含咖啡因；气泡刺激肠胃，猫不能喝",
+      "entryId": null,
+      "source": "ASPCA Animal Poison Control Center",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "果汁",
+      "aliases": [
+        "橙汁",
+        "苹果汁",
+        "葡萄汁",
+        "鲜榨果汁"
+      ],
+      "verdict": "no",
+      "grade": "L3",
+      "why": "糖分高又不能替代饮水，葡萄汁等还有风险；不建议给任何果汁",
+      "entryId": null,
+      "source": "International Cat Care",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "坚果（混合）",
+      "aliases": [
+        "混合坚果",
+        "每日坚果",
+        "坚果"
+      ],
+      "verdict": "no",
+      "grade": "L3",
+      "why": "高脂易软便，颗粒小易呛，霉变的还可能含毒素；不建议喂",
+      "entryId": null,
+      "source": "ASPCA Animal Poison Control Center",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "夏威夷果",
+      "aliases": [
+        "澳洲坚果",
+        "夏威夷果仁"
+      ],
+      "verdict": "no",
+      "grade": "L3",
+      "why": "犬吃后明确出现无力、呕吐、震颤；猫资料有限，不建议冒险",
+      "entryId": null,
+      "source": "ASPCA Animal Poison Control Center",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "杏仁",
+      "aliases": [
+        "巴旦木",
+        "苦杏仁",
+        "杏仁干",
+        "杏仁露"
+      ],
+      "verdict": "no",
+      "grade": "L3",
+      "why": "苦杏仁含氰苷可致中毒；甜杏仁也高脂难消化易呛，不建议喂",
+      "entryId": null,
+      "source": "ASPCA Animal Poison Control Center",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "核桃",
+      "aliases": [
+        "核桃仁",
+        "碧根果",
+        "山核桃"
+      ],
+      "verdict": "no",
+      "grade": "L3",
+      "why": "高脂难消化，霉变核桃可产生神经毒素引起震颤；带壳更易卡喉",
+      "entryId": null,
+      "source": "ASPCA Animal Poison Control Center",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "花生",
+      "aliases": [
+        "花生米",
+        "花生酱",
+        "熟花生"
+      ],
+      "verdict": "limit",
+      "grade": "L3",
+      "why": "极少量原味花生偶尔可以，但高脂易胀气；咸味、霉变或含木糖醇的别给",
+      "entryId": null,
+      "source": "ASPCA Animal Poison Control Center",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "瓜子",
+      "aliases": [
+        "葵花籽",
+        "葵瓜子",
+        "南瓜子",
+        "西瓜子"
+      ],
+      "verdict": "no",
+      "grade": "L3",
+      "why": "高脂，盐焗瓜子钠更高，嗑瓜子时别顺手喂猫",
+      "entryId": null,
+      "source": "PDSA",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "爆米花",
+      "aliases": [
+        "玉米花",
+        "奶油爆米花",
+        "焦糖爆米花"
+      ],
+      "verdict": "no",
+      "grade": "L3",
+      "why": "高盐高油或高糖，颗粒小易呛入气管，不建议喂",
+      "entryId": null,
+      "source": "PDSA",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "薯片",
+      "aliases": [
+        "炸薯片",
+        "土豆片",
+        "马铃薯片"
+      ],
+      "verdict": "no",
+      "grade": "L3",
+      "why": "高盐高油，调味薯片还可能含洋葱蒜粉，属于不能喂的人零食",
+      "entryId": "human_food_bad",
+      "source": "ASPCA Animal Poison Control Center",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "面包",
+      "aliases": [
+        "吐司",
+        "全麦面包",
+        "面包片"
+      ],
+      "verdict": "limit",
+      "grade": "NA",
+      "why": "少量原味熟面包可以，但只有碳水；含葡萄干、巧克力或木糖醇的不能给",
+      "entryId": null,
+      "source": "Royal Canin 中国",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "馒头",
+      "aliases": [
+        "白馒头",
+        "花卷",
+        "刀切馒头"
+      ],
+      "verdict": "limit",
+      "grade": "NA",
+      "why": "原味白馒头少量可以，别蘸菜汤；带葱油、肉馅或糖的别给",
+      "entryId": null,
+      "source": "Royal Canin 中国",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "面条",
+      "aliases": [
+        "挂面",
+        "白面条",
+        "阳春面"
+      ],
+      "verdict": "limit",
+      "grade": "NA",
+      "why": "原味煮熟的面条少量可以，别带汤料和调料；淀粉多会挤占正餐",
+      "entryId": null,
+      "source": "Royal Canin 中国",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "燕麦",
+      "aliases": [
+        "燕麦片",
+        "麦片",
+        "即食燕麦"
+      ],
+      "verdict": "limit",
+      "grade": "NA",
+      "why": "原味熟燕麦少量可以；奶味、甜味即食麦片含糖和乳制品，别给",
+      "entryId": null,
+      "source": "PDSA",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "红薯",
+      "aliases": [
+        "地瓜",
+        "番薯",
+        "烤红薯"
+      ],
+      "verdict": "limit",
+      "grade": "NA",
+      "why": "煮熟的原味红薯少量可以；生红薯难消化，糖炒或加黄油的做法别给",
+      "entryId": null,
+      "source": "Royal Canin 中国",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "土豆",
+      "aliases": [
+        "马铃薯",
+        "洋芋",
+        "土豆泥"
+      ],
+      "verdict": "limit",
+      "grade": "L3",
+      "why": "煮熟的原味土豆少量可以；生土豆、发芽或发绿的皮含龙葵碱，不能喂",
+      "entryId": null,
+      "source": "ASPCA Animal Poison Control Center",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "茄子",
+      "aliases": [
+        "紫茄子",
+        "长茄子",
+        "烤茄子"
+      ],
+      "verdict": "limit",
+      "grade": "L3",
+      "why": "成熟茄子煮熟少量可以；茄子的叶和茎含茄碱，别让猫啃",
+      "entryId": null,
+      "source": "ASPCA Animal Poison Control Center",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "黄瓜",
+      "aliases": [
+        "青瓜",
+        "黄瓜片",
+        "水果黄瓜"
+      ],
+      "verdict": "limit",
+      "grade": "NA",
+      "why": "少量去皮去籽的黄瓜可以，水分多没负担；别蘸酱或调料",
+      "entryId": null,
+      "source": "PDSA",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "青椒",
+      "aliases": [
+        "甜椒",
+        "彩椒",
+        "灯笼椒"
+      ],
+      "verdict": "limit",
+      "grade": "NA",
+      "why": "不辣的甜椒、彩椒去籽少量可以；带辣味的和辣椒叶别给",
+      "entryId": null,
+      "source": "ASPCA Animal Poison Control Center",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "辣椒",
+      "aliases": [
+        "红辣椒",
+        "小米辣",
+        "辣椒油",
+        "辣椒粉"
+      ],
+      "verdict": "no",
+      "grade": "L3",
+      "why": "辣椒素刺激口腔和肠胃，会腹痛流涎；辣椒叶含茄碱，不能碰",
+      "entryId": null,
+      "source": "ASPCA Animal Poison Control Center",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "芹菜",
+      "aliases": [
+        "西芹",
+        "芹菜叶",
+        "药芹"
+      ],
+      "verdict": "limit",
+      "grade": "NA",
+      "why": "少量切碎的芹菜可以，但老筋大块容易卡喉，猫也没必要吃",
+      "entryId": null,
+      "source": "PDSA",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "生菜",
+      "aliases": [
+        "球生菜",
+        "油麦菜",
+        "罗马生菜"
+      ],
+      "verdict": "limit",
+      "grade": "NA",
+      "why": "少量洗净生菜可以，基本只有水；吃多了也容易软便",
+      "entryId": null,
+      "source": "Royal Canin 中国",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "卷心菜",
+      "aliases": [
+        "包菜",
+        "圆白菜",
+        "甘蓝",
+        "紫甘蓝"
+      ],
+      "verdict": "limit",
+      "grade": "L3",
+      "why": "少量焯熟可以；十字花科吃多易胀气，长期大量还可能影响甲状腺",
+      "entryId": null,
+      "source": "International Cat Care",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "菜花",
+      "aliases": [
+        "白花菜",
+        "花菜",
+        "白菜花"
+      ],
+      "verdict": "limit",
+      "grade": "L3",
+      "why": "花球少量焯熟可以，茎块大易卡要切碎；吃多胀气，别当主食",
+      "entryId": null,
+      "source": "Royal Canin 中国",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "豆角",
+      "aliases": [
+        "四季豆",
+        "芸豆",
+        "扁豆",
+        "豆角丝"
+      ],
+      "verdict": "limit",
+      "grade": "L3",
+      "why": "必须彻底煮熟；生豆角含凝集素，可引起呕吐腹泻，熟也不建议多喂",
+      "entryId": null,
+      "source": "科普中国",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "豆腐",
+      "aliases": [
+        "北豆腐",
+        "嫩豆腐",
+        "内酯豆腐"
+      ],
+      "verdict": "limit",
+      "grade": "NA",
+      "why": "原味豆腐少量可以；植物蛋白不适合当猫的主食，麻辣、腌制豆腐别给",
+      "entryId": null,
+      "source": "Royal Canin 中国",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "豆浆",
+      "aliases": [
+        "黄豆浆",
+        "无糖豆浆",
+        "现磨豆浆"
+      ],
+      "verdict": "no",
+      "grade": "L3",
+      "why": "植物蛋白猫不需要，还易胀气；没煮透的豆浆含皂苷等刺激物",
+      "entryId": null,
+      "source": "科普中国",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "生鱼",
+      "aliases": [
+        "生鱼片",
+        "鱼生",
+        "刺身",
+        "三文鱼刺身"
+      ],
+      "verdict": "no",
+      "grade": "L3",
+      "why": "生鱼含硫胺素酶，长期吃可致维生素 B1 缺乏；还有寄生虫和细菌",
+      "entryId": null,
+      "source": "Cornell Feline Health Center",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "海苔/紫菜",
+      "aliases": [
+        "海苔",
+        "紫菜",
+        "即食海苔",
+        "海苔片",
+        "寿司海苔"
+      ],
+      "verdict": "no",
+      "grade": "L3",
+      "why": "即食海苔紫菜高盐且调味重，碘也高；甲状腺有问题的猫尤其别喂",
+      "entryId": null,
+      "source": "International Cat Care",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "荔枝",
+      "aliases": [
+        "妃子笑",
+        "荔枝肉",
+        "荔枝干"
+      ],
+      "verdict": "limit",
+      "grade": "L3",
+      "why": "高糖，去核后极少量果肉可以；资料有限，不建议主动喂",
+      "entryId": null,
+      "source": "International Cat Care",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "龙眼",
+      "aliases": [
+        "桂圆",
+        "桂圆肉",
+        "龙眼干"
+      ],
+      "verdict": "limit",
+      "grade": "L3",
+      "why": "高糖，去壳去核极少量可以；糖分太高易软便，不建议多给",
+      "entryId": null,
+      "source": "International Cat Care",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "猕猴桃",
+      "aliases": [
+        "奇异果",
+        "猕猴桃果肉"
+      ],
+      "verdict": "limit",
+      "grade": "NA",
+      "why": "去皮少量果肉可以，酸度较高可能软便；籽多，别多喂",
+      "entryId": null,
+      "source": "International Cat Care",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "火龙果",
+      "aliases": [
+        "红心火龙果",
+        "白心火龙果"
+      ],
+      "verdict": "limit",
+      "grade": "NA",
+      "why": "少量果肉可以，籽多难消化；红心火龙果会让便便变红，别慌",
+      "entryId": null,
+      "source": "International Cat Care",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "柚子",
+      "aliases": [
+        "蜜柚",
+        "红心柚",
+        "西柚",
+        "葡萄柚",
+        "沙田柚"
+      ],
+      "verdict": "limit",
+      "grade": "L3",
+      "why": "同属柑橘类，果酸和精油刺激肠胃；皮和汁别给，资料有限不建议冒险",
+      "entryId": null,
+      "source": "ASPCA Animal Poison Control Center",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "石榴",
+      "aliases": [
+        "石榴籽",
+        "软籽石榴"
+      ],
+      "verdict": "limit",
+      "grade": "L3",
+      "why": "果肉少量可以，籽多难消化可能堵肠道；果皮和隔膜别给",
+      "entryId": null,
+      "source": "International Cat Care",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "菠萝",
+      "aliases": [
+        "凤梨",
+        "菠萝块",
+        "菠萝干"
+      ],
+      "verdict": "limit",
+      "grade": "L3",
+      "why": "少量果肉可以，酸度高且含菠萝蛋白酶，可能刺激口腔引起软便",
+      "entryId": null,
+      "source": "International Cat Care",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "椰子",
+      "aliases": [
+        "椰肉",
+        "椰汁",
+        "椰蓉",
+        "椰奶"
+      ],
+      "verdict": "limit",
+      "grade": "L3",
+      "why": "少量原味椰肉可以，高脂易软便；椰汁饮料和椰蓉零食含糖别给",
+      "entryId": null,
+      "source": "ASPCA Animal Poison Control Center",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "板栗",
+      "aliases": [
+        "栗子",
+        "糖炒栗子",
+        "熟板栗"
+      ],
+      "verdict": "limit",
+      "grade": "NA",
+      "why": "煮熟去壳的原味板栗少量可以，淀粉高；糖炒栗子和带壳的别给",
+      "entryId": null,
+      "source": "Royal Canin 中国",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "鱼肝油",
+      "aliases": [
+        "鳕鱼肝油",
+        "鱼肝油滴剂",
+        "cod liver oil"
+      ],
+      "verdict": "no",
+      "grade": "L2",
+      "why": "维生素 A、D 含量很高，过量可致中毒和骨骼损伤，别自行给猫补",
+      "entryId": null,
+      "source": "ASPCA Animal Poison Control Center",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "芦荟",
+      "aliases": [
+        "芦荟胶",
+        "库拉索芦荟",
+        "木立芦荟",
+        "芦荟叶"
+      ],
+      "verdict": "toxic",
+      "grade": "L3",
+      "why": "含蒽醌类，误食可致呕吐、腹泻、精神差；芦荟胶和叶片都别让猫舔",
+      "entryId": null,
+      "source": "ASPCA Animal Poison Control Center",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "水仙",
+      "aliases": [
+        "水仙花",
+        "中国水仙",
+        "narcissus"
+      ],
+      "verdict": "toxic",
+      "grade": "L2",
+      "why": "全株有毒，球茎毒性最高，含石蒜碱，可致呕吐、流涎甚至抽搐",
+      "entryId": null,
+      "source": "ASPCA Animal Poison Control Center",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "郁金香",
+      "aliases": [
+        "郁金香花",
+        "tulip"
+      ],
+      "verdict": "toxic",
+      "grade": "L2",
+      "why": "含郁金香苷，球茎毒性最高，误食会流涎、呕吐、腹泻",
+      "entryId": null,
+      "source": "ASPCA Animal Poison Control Center",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "夹竹桃",
+      "aliases": [
+        "夹竹桃花",
+        "oleander"
+      ],
+      "verdict": "toxic",
+      "grade": "L1",
+      "why": "含强心苷，极少量就可能致心律紊乱甚至死亡，误食立刻急诊",
+      "entryId": null,
+      "source": "ASPCA Animal Poison Control Center",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "风信子",
+      "aliases": [
+        "风信子花",
+        "hyacinth"
+      ],
+      "verdict": "toxic",
+      "grade": "L2",
+      "why": "球茎毒性最高，误食可致流涎、呕吐、腹泻；种球别放猫够得到的地方",
+      "entryId": null,
+      "source": "ASPCA Animal Poison Control Center",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "万年青",
+      "aliases": [
+        "广东万年青",
+        "花叶万年青",
+        "黛粉叶"
+      ],
+      "verdict": "no",
+      "grade": "L3",
+      "why": "常见观赏万年青多含草酸钙针晶，啃咬会口腔灼痛、流涎，别让猫碰",
+      "entryId": null,
+      "source": "ASPCA Animal Poison Control Center",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "滴水观音",
+      "aliases": [
+        "滴水莲",
+        "海芋",
+        "巨型海芋"
+      ],
+      "verdict": "no",
+      "grade": "L3",
+      "why": "含草酸钙针晶，啃咬会口腔灼痛、流涎肿胀；汁液别碰眼睛",
+      "entryId": null,
+      "source": "ASPCA Animal Poison Control Center",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "蚊香/电蚊香液",
+      "aliases": [
+        "蚊香",
+        "电蚊香",
+        "电蚊香液",
+        "灭蚊液",
+        "蚊香片"
+      ],
+      "verdict": "toxic",
+      "grade": "L2",
+      "why": "含除虫菊酯，猫代谢差；误舔蚊香液会流涎、震颤、抽搐，烟也刺激呼吸道",
+      "entryId": "permethrin_poisoning",
+      "source": "ASPCA Animal Poison Control Center",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "樟脑丸",
+      "aliases": [
+        "樟脑球",
+        "卫生球",
+        "臭丸",
+        "萘丸"
+      ],
+      "verdict": "toxic",
+      "grade": "L2",
+      "why": "含樟脑、萘或对二氯苯，误食可致呕吐、震颤、抽搐甚至溶血",
+      "entryId": null,
+      "source": "ASPCA Animal Poison Control Center",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "干燥剂",
+      "aliases": [
+        "硅胶干燥剂",
+        "生石灰干燥剂",
+        "脱氧剂",
+        "防潮珠"
+      ],
+      "verdict": "no",
+      "grade": "L3",
+      "why": "硅胶多无毒但会刺激肠胃；生石灰、氯化钙会灼伤口腔，误食别催吐",
+      "entryId": null,
+      "source": "ASPCA Animal Poison Control Center",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "洗手液/洗洁精",
+      "aliases": [
+        "洗手液",
+        "洗洁精",
+        "洗洁液",
+        "果蔬洗洁精"
+      ],
+      "verdict": "no",
+      "grade": "L3",
+      "why": "表面活性剂刺激口腔，误舔会流涎、呕吐；免洗酒精洗手液按酒精中毒处理",
+      "entryId": null,
+      "source": "ASPCA Animal Poison Control Center",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "漂白水",
+      "aliases": [
+        "84消毒液",
+        "漂白剂",
+        "次氯酸钠",
+        "含氯消毒液"
+      ],
+      "verdict": "toxic",
+      "grade": "L2",
+      "why": "次氯酸钠腐蚀性强，误舔原液会灼伤口腔食道；稀释用后要清水擦净",
+      "entryId": null,
+      "source": "ASPCA Animal Poison Control Center",
+      "updated": "2026-12-20",
+      "doctorOk": false
     }
   ]
 }
