@@ -146,6 +146,11 @@
             <text class="fb-b" role="button" @tap="fb(false)">{{ $t('wikiIn.fbNo') }}</text>
           </template>
         </view>
+        <!-- 93 号：时间表卡 → 显示你家的记录；去档案可记一笔 -->
+        <view v-if="recordLine" class="rec-row">
+          <text class="rec-t">{{ recordLine }}</text>
+          <text class="rec-go" role="button" @tap="goRecord">{{ $t('wikiIn.recGo') }}</text>
+        </view>
         <!-- 与检索无关的安全网：句子里有高危词就提示，哪怕没命中词条 -->
         <view v-if="urgent" class="warn">
           <text class="warn-t">{{$t('wiki.t07')}}</text>
@@ -251,6 +256,8 @@ import type { WikiAnswer, AnswerCard as AnswerCardType } from '../../services/wi
 import wizData from '../../data/wiki2/wiz.v1.json'
 import foodData from '../../data/wiki2/foods.v1.json'
 import tableData from '../../data/wiki2/tables.v1.json'
+import { listShots } from '../../services/vaccine-plan'
+import { lastCareAt } from '../../services/care-log'
 
 const q = ref('')
 const activeCat = ref('')
@@ -384,6 +391,7 @@ function onInput() {
   results.value = key ? filterHits(search(key)) : []
   answer.value = { version: '', cards: [], rows: [], citations: [], actions: [], confidence: 'none' }
   fbDone.value = false
+  recordLine.value = ''
   if (!key) wizGroup.value = ''
   rev.value++
   if (key && v2Enabled()) {
@@ -398,11 +406,33 @@ function onInput() {
       if (prof && typeof (prof as any).weightKg === 'number' && (prof as any).weightKg > 0) weightKg = (prof as any).weightKg
     } catch { /* 无档案 */ }
     answerWiki2(key, { locale: localStorage.getItem('cat_locale_v1') || 'zh-Hans', ageMonths, weightKg })
-      .then(a => { if (seq === answerSeq) answer.value = a })
+      .then(a => { if (seq === answerSeq) answer.value = a; refreshRecordLine() })
       .catch(() => { /* 懒加载失败：保留旧检索结果 */ })
   }
 }
 let answerSeq = 0
+/* 93 号：时间表卡 ↔ 现有记录（疫苗 / 驱虫 / 洗澡 / 剪指甲）显示「上次记录」，去档案可记一笔 */
+const recordLine = ref('')
+function fmtMD(ts: number) { const d = new Date(ts); return (d.getMonth() + 1) + '/' + d.getDate() }
+function refreshRecordLine() {
+  try {
+    const c = answer.value.cards[0]
+    if (!c || c.kind !== 'timeline') { recordLine.value = ''; return }
+    if (c.id === 'vaccine') {
+      const shots = listShots()
+      recordLine.value = shots.length
+        ? t('wikiIn.recVaccine', [String(shots.filter(x => x.kind === 'core').length), String(shots.filter(x => x.kind === 'rabies').length)])
+        : t('wikiIn.recNone')
+    } else if (c.id === 'deworm') {
+      const a = lastCareAt('deworm_in'); const b = lastCareAt('deworm_out')
+      recordLine.value = (a || b) ? t('wikiIn.recLast', [fmtMD((a || b) as number)]) : t('wikiIn.recNone')
+    } else if (c.id === 'bath' || c.id === 'nail') {
+      const at = lastCareAt(c.id)
+      recordLine.value = at ? t('wikiIn.recLast', [fmtMD(at)]) : t('wikiIn.recNone')
+    } else recordLine.value = ''
+  } catch { recordLine.value = '' }
+}
+function goRecord() { uni.switchTab({ url: '/pages/profile/profile', fail: () => {} }) }
 
 /* ===== 93 号：速查入口 / 需求 chips / 本地反馈 / 空态向导 ===== */
 const QUICK = [
@@ -1010,6 +1040,9 @@ const _unused: Kind[] = []
 .qk-h { display: block; font: 600 max(22rpx, 11px)/1.3 var(--sans); color: var(--muted); margin-bottom: 10rpx; }
 .qk-chips { display: flex; flex-wrap: wrap; gap: 10rpx; }
 .qk-chip { padding: 10rpx 20rpx; border-radius: 999rpx; background: var(--paper); border: 2rpx solid var(--line); font: 500 max(24rpx, 11px)/1.2 var(--sans); color: var(--ink); }
+.rec-row { display: flex; align-items: center; justify-content: space-between; gap: 14rpx; margin: 4rpx 0 16rpx; padding: 14rpx 20rpx; border-radius: 14rpx; background: rgba(255,255,255,.55); border: 2rpx solid var(--line); }
+.rec-t { flex: 1; font: 400 max(22rpx, 11px)/1.4 var(--sans); color: var(--ink); }
+.rec-go { font: 600 max(22rpx, 11px)/1.2 var(--sans); color: var(--rust-deep); }
 .need-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10rpx; margin: 4rpx 0 14rpx; }
 .need-h { font: 600 max(22rpx, 11px)/1.3 var(--sans); color: var(--muted); }
 .need-chip { padding: 10rpx 20rpx; border-radius: 999rpx; background: var(--paper); border: 2rpx solid var(--line); font: 500 max(24rpx, 11px)/1.2 var(--sans); color: var(--ink); }

@@ -782,6 +782,10 @@ export default {
     wizTitle: '沒找到？點一下你說的情況',
     wizBack: '‹ 重選',
     wizAsk: '哪兒？',
+    recVaccine: '已記：貓三聯 {0} 針 · 狂犬 {1} 針',
+    recLast: '上次記錄：{0}',
+    recNone: '還沒記過，去檔案可以記一次',
+    recGo: '去檔案記錄 ›',
     t105: '每條都標註出處 · Cornell Feline Health Center / International Cat Care / ASPCA',
   },
 
