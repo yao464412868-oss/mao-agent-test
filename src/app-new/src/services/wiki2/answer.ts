@@ -180,8 +180,48 @@ export function answerLite(q: string): WikiLite | null {
 }
 
 /** 完整答案（wiki 页用）：lite 优先，词条兜底只在 wiki 页加载 */
+function feedingLeadWithSlot(c: CardRow, ageWeeks?: number, weightG?: number): string {
+  if (!ageWeeks || !c.rows || !c.rows.length) return c.lead
+  const buckets = c.rows.map(r => {
+    const m = String(r[0]).match(/(\d+)\s*[–\-—~]\s*(\d+)/)
+    return m ? { lo: Number(m[1]), hi: Number(m[2]) } : { lo: -1, hi: -1 }
+  })
+  const last = buckets[buckets.length - 1]
+  if (last.lo < 0 || ageWeeks > last.hi) return c.lead
+  const idx = buckets.findIndex((b, i) => b.lo >= 0 && ageWeeks >= b.lo && (i === buckets.length - 1 ? ageWeeks <= b.hi : ageWeeks < b.hi))
+  if (idx < 0) return c.lead
+  const row = c.rows[idx]
+  const per = String(row[1])
+  let calc = ''
+  if (weightG) {
+    const mm = per.match(/(\d+(?:\.\d+)?)\s*[–\-—~]\s*(\d+(?:\.\d+)?)/)
+    if (mm) calc = `（${weightG}g ≈ ${Math.round(Number(mm[1]) * weightG / 100)}–${Math.round(Number(mm[2]) * weightG / 100)} ml）`
+  }
+  const unit = /^\d/.test(per) ? ' ml/100g' : ''
+  return `按约 ${ageWeeks} 周龄${weightG ? ` · ${weightG}g` : ''}：每次 ${per}${unit}${calc}，每天 ${row[2]} 次，每天总量 ${row[3]}；奶温 35–37.8℃，窝温 28–30℃ 并留凉角。`
+}
+
 export async function answerWiki(q: string, ctx?: { petId?: string; ageMonths?: number; weightKg?: number; locale?: string }): Promise<WikiAnswer> {
-  const lite = answerLite(q)
+  // 槽位抽取：「小猫怎么养 3周」「3周 400g」→ 剥离后再查，喂奶量按周龄选行（93 号澄清 chips）
+  let ageWeeks: number | undefined
+  let weightG: number | undefined
+  const mw = q.match(/(\d+(?:\.\d+)?)\s*(?:周龄|周)\+?/)
+  if (mw) ageWeeks = Math.round(Number(mw[1]))
+  const mg = q.match(/(\d+(?:\.\d+)?)\s*(?:g|克)\b/i)
+  if (mg) weightG = Math.round(Number(mg[1]))
+  let cleanQ = q
+  if (mw) cleanQ = cleanQ.replace(mw[0], ' ')
+  if (mg) cleanQ = cleanQ.replace(mg[0], ' ')
+  cleanQ = cleanQ.replace(/\s+/g, ' ').trim() || q
+  if (ageWeeks == null && ctx?.ageMonths != null) {
+    const w = Math.round(ctx.ageMonths * 4.345)
+    if (w >= 0 && w <= 5) ageWeeks = w
+  }
+  if (weightG == null && ctx?.weightKg != null && ctx.weightKg > 0) {
+    const g = Math.round(ctx.weightKg * 1000)
+    if (g <= 1500) weightG = g
+  }
+  const lite = answerLite(cleanQ)
   const cards: AnswerCard[] = []
   const rows: WikiHit[] = []
   const actions: AnswerCard['actions'] = []
@@ -221,13 +261,18 @@ export async function answerWiki(q: string, ctx?: { petId?: string; ageMonths?: 
     })
     citations = cite(c)
   } else if (lite && lite.kind === 'feeding' && lite.lead) {
+    let fc = FEED.find(x => x.id === lite.cardId) || null
+    if (fc && fc.id === 'f_kitten' && ageWeeks != null && ageWeeks >= 6) fc = FEED.find(x => x.id === 'f_wean') || fc
+    const lead = fc ? feedingLeadWithSlot(fc, ageWeeks, weightG) : lite.lead
+    const cs: Citation[] = fc ? [{ org: fc.source, title: fc.title, updated: fc.updated }] : (lite.citation ? [lite.citation] : [])
     cards.push({
-      id: lite.cardId || 'f_kitten', kind: 'feeding', title: lite.title || '喂养',
-      lead: lite.lead, now: lite.now, dont: lite.dont, red: lite.red, cols: lite.cols, rows: lite.rows,
-      entryId: lite.entryId, citations: lite.citation ? [lite.citation] : [], actions: []
+      id: fc?.id || lite.cardId || 'f_kitten', kind: 'feeding', title: fc?.title || lite.title || '喂养',
+      lead, now: fc?.now || lite.now, dont: fc?.dont || lite.dont, red: fc?.red || lite.red,
+      cols: fc?.cols || lite.cols, rows: fc?.rows || lite.rows, entryId: fc?.entryId || lite.entryId,
+      citations: cs, actions: []
     })
-    citations = lite.citation ? [lite.citation] : []
-    if (!/\d+\s*(周|周龄)/.test(q)) need = { slot: 'age', chips: ['2周', '3周', '4周', '6周', '8周+'] }
+    citations = cs
+    if ((fc?.id || lite.cardId) === 'f_kitten' && ageWeeks == null) need = { slot: 'age', chips: ['2周', '3周', '4周', '6周', '8周+'] }
   } else if (lite && lite.kind === 'feeding') {
     need = { slot: 'age', chips: ['2周', '3周', '4周', '6周', '8周+'] }
   }

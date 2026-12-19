@@ -35,6 +35,34 @@
           <text class="s-go" aria-hidden="true">›</text>
         </view>
 
+        <!-- 93 号：4 个速查入口（点开一组 chips，点 chip = 问一句直接出答案卡） -->
+        <view class="quick">
+          <view class="qk-bar">
+            <text
+              v-for="k in QUICK" :key="k.key" class="qk-btn" :class="{ on: quickOpen === k.key }"
+              role="button" @tap="toggleQuick(k.key)"
+            >{{ $t(k.lk) }}</text>
+          </view>
+          <view v-if="quickOpen === 'food'" class="qk-panel">
+            <text class="qk-h">{{ $t('wikiIn.qkFoodH') }}</text>
+            <view class="qk-chips">
+              <text v-for="n in foodQuick" :key="n" class="qk-chip" role="button" @tap="askQuick('猫可以吃' + n + '吗')">{{ n }}</text>
+            </view>
+          </view>
+          <view v-else-if="quickOpen === 'norm'" class="qk-panel">
+            <text class="qk-h">{{ $t('wikiIn.qkNormH') }}</text>
+            <view class="qk-chips">
+              <text v-for="t in normQuick" :key="t.id" class="qk-chip" role="button" @tap="askQuick(t.title)">{{ t.title }}</text>
+            </view>
+          </view>
+          <view v-else-if="quickOpen === 'time'" class="qk-panel">
+            <text class="qk-h">{{ $t('wikiIn.qkTimeH') }}</text>
+            <view class="qk-chips">
+              <text v-for="t in timeQuick" :key="t.id" class="qk-chip" role="button" @tap="askQuick(t.title)">{{ t.title }}</text>
+            </view>
+          </view>
+        </view>
+
         <!-- 年龄推荐：猫到了成熟期/老年才出现。只做推荐不做过滤，
              全部词条照旧可搜可看，这里只是给个入口 -->
         <view v-if="ageReco && ageReco.list.length" class="age-reco">
@@ -96,6 +124,11 @@
       <!-- ==================== ③ 搜索结果 ==================== -->
       <block v-else>
         <!-- 93 号：答案卡置顶（一句话 + 现在做 + 红线 + 来源），词条列表退到下面 -->
+        <!-- 93 号：缺「几周大」时给 chips，点一下带槽位重问（就地重算） -->
+        <view v-if="answer.need" class="need-row">
+          <text class="need-h">{{ $t('wikiIn.needAge') }}</text>
+          <text v-for="c in answer.need.chips" :key="c" class="need-chip" role="button" @tap="pickNeed(c)">{{ c }}</text>
+        </view>
         <AnswerCard v-if="answer.cards.length" :cards="answer.cards">
           <template #actions="{ card }">
             <view class="ans-acts-row">
@@ -105,6 +138,14 @@
             </view>
           </template>
         </AnswerCard>
+        <!-- 93 号：答案卡本地反馈（只存本机，不上传） -->
+        <view v-if="answer.cards.length" class="fb-row">
+          <text class="fb-t">{{ fbDone ? $t('wikiIn.fbDone') : $t('wikiIn.fbAsk') }}</text>
+          <template v-if="!fbDone">
+            <text class="fb-b" role="button" @tap="fb(true)">{{ $t('wikiIn.fbYes') }}</text>
+            <text class="fb-b" role="button" @tap="fb(false)">{{ $t('wikiIn.fbNo') }}</text>
+          </template>
+        </view>
         <!-- 与检索无关的安全网：句子里有高危词就提示，哪怕没命中词条 -->
         <view v-if="urgent" class="warn">
           <text class="warn-t">{{$t('wiki.t07')}}</text>
@@ -142,6 +183,21 @@
               <text class="fb-t">{{ e.title }}</text>
               <text class="fb-l">{{ e.one_liner }}</text>
             </view>
+          </view>
+          <!-- 93 号：没找到 → 点一下你说的情况（部位 → 现象 → 直接问） -->
+          <view class="wiz">
+            <text class="wiz-h">{{ $t('wikiIn.wizTitle') }}</text>
+            <template v-if="!wizGroup">
+              <view class="wiz-chips">
+                <text v-for="g in WIZ.groups" :key="g.id" class="wiz-chip" role="button" @tap="wizPickGroup(g.id)">{{ wizLabel(g.label) }}</text>
+              </view>
+            </template>
+            <template v-else>
+              <text class="wiz-back" role="button" @tap="wizPickGroup('')">{{ $t('wikiIn.wizBack') }}</text>
+              <view class="wiz-chips">
+                <text v-for="it in wizItems" :key="it.q" class="wiz-chip" role="button" @tap="askQuick(it.q)">{{ wizLabel({ hans: it.hans, hant: it.hant }) }}</text>
+              </view>
+            </template>
           </view>
           <!-- 这里打开的是地图搜索，不是已排序的医院列表，文案不能说成「最近的」 -->
           <view class="empty-cta" @tap="openMap">
@@ -192,6 +248,9 @@ import {
 import AnswerCard from '../../components/answer-card/answer-card.vue'
 import { answerWiki as answerWiki2, wikiAddTodo, v2Enabled } from '../../services/wiki2'
 import type { WikiAnswer, AnswerCard as AnswerCardType } from '../../services/wiki2/types'
+import wizData from '../../data/wiki2/wiz.v1.json'
+import foodData from '../../data/wiki2/foods.v1.json'
+import tableData from '../../data/wiki2/tables.v1.json'
 
 const q = ref('')
 const activeCat = ref('')
@@ -323,15 +382,61 @@ function onInput() {
   activeCat.value = ''
   results.value = key ? filterHits(search(key)) : []
   answer.value = { version: '', cards: [], rows: [], citations: [], actions: [], confidence: 'none' }
+  fbDone.value = false
+  if (!key) wizGroup.value = ''
   rev.value++
   if (key && v2Enabled()) {
     const seq = ++answerSeq
-    answerWiki2(key, { locale: localStorage.getItem('cat_locale_v1') || 'zh-Hans' })
+    let ageMonths: number | undefined
+    try {
+      const pid = activePetId() || ''
+      const y = pid ? ageYearsOf(pid) : null
+      if (y != null) ageMonths = y * 12
+    } catch { /* 无档案 */ }
+    answerWiki2(key, { locale: localStorage.getItem('cat_locale_v1') || 'zh-Hans', ageMonths })
       .then(a => { if (seq === answerSeq) answer.value = a })
       .catch(() => { /* 懒加载失败：保留旧检索结果 */ })
   }
 }
 let answerSeq = 0
+
+/* ===== 93 号：速查入口 / 需求 chips / 本地反馈 / 空态向导 ===== */
+const QUICK = [
+  { key: 'food', lk: 'wikiIn.qkFood' },
+  { key: 'norm', lk: 'wikiIn.qkNorm' },
+  { key: 'time', lk: 'wikiIn.qkTime' }
+] as const
+const quickOpen = ref('')
+const foodQuick = ['苹果', '牛奶', '鸡蛋', '火腿肠', '葡萄', '西瓜', '香蕉', '巧克力']
+const normQuick = ((tableData as any).tables || []).filter((t: any) => t.kind === 'norm')
+const timeQuick = ((tableData as any).tables || []).filter((t: any) => t.kind === 'timeline')
+const WIZ = wizData as { groups: Array<{ id: string; label: { hans: string; hant: string }; items: Array<{ q: string; hans: string; hant: string }> }> }
+const wizGroup = ref('')
+const wizItems = computed(() => WIZ.groups.find(g => g.id === wizGroup.value)?.items || [])
+const isHant = () => { try { return (localStorage.getItem('cat_locale_v1') || '') === 'zh-Hant' } catch { return false } }
+function wizLabel(l: { hans: string; hant: string }) { return isHant() ? l.hant : l.hans }
+function toggleQuick(k: string) { quickOpen.value = quickOpen.value === k ? '' : k }
+function askQuick(text: string) {
+  quickOpen.value = ''
+  q.value = text
+  onInput()
+}
+function wizPickGroup(id: string) { wizGroup.value = id }
+function pickNeed(chip: string) {
+  q.value = (q.value.trim() + ' ' + chip).trim()
+  onInput()
+}
+const fbDone = ref(false)
+function fb(helpful: boolean) {
+  try {
+    const KEY = 'cat_wiki_feedback_v1'
+    const arr = JSON.parse(localStorage.getItem(KEY) || '[]')
+    arr.push({ q: q.value.trim().slice(0, 60), cardId: answer.value.cards[0]?.id || '', helpful: !!helpful, at: Date.now() })
+    while (arr.length > 100) arr.shift()
+    localStorage.setItem(KEY, JSON.stringify(arr))
+  } catch { /* 忽略 */ }
+  fbDone.value = true
+}
 
 async function addTodo(card: AnswerCardType) {
   const ok = await wikiAddTodo(card)
@@ -892,4 +997,24 @@ const _unused: Kind[] = []
   font: 600 max(24rpx, 11px)/1 var(--sans); color: var(--ink); background: rgba(255,255,255,.6);
 }
 .ans-act.primary { background: var(--rust); color: #fff; border-color: var(--rust); }
+/* 93 号：速查入口 / 需求 chips / 反馈 / 空态向导 */
+.quick { margin: 18rpx 0 6rpx; }
+.qk-bar { display: flex; flex-wrap: wrap; gap: 12rpx; }
+.qk-btn { padding: 12rpx 22rpx; border-radius: 999rpx; border: 2rpx solid var(--line); background: rgba(255,255,255,.6); font: 600 max(24rpx, 11px)/1 var(--sans); color: var(--ink); }
+.qk-btn.on { background: var(--rust); color: #fff; border-color: var(--rust); }
+.qk-panel { margin-top: 14rpx; padding: 18rpx 20rpx; border-radius: 16rpx; background: rgba(255,255,255,.62); border: 2rpx solid var(--line); }
+.qk-h { display: block; font: 600 max(22rpx, 11px)/1.3 var(--sans); color: var(--muted); margin-bottom: 10rpx; }
+.qk-chips { display: flex; flex-wrap: wrap; gap: 10rpx; }
+.qk-chip { padding: 10rpx 20rpx; border-radius: 999rpx; background: var(--paper); border: 2rpx solid var(--line); font: 500 max(24rpx, 11px)/1.2 var(--sans); color: var(--ink); }
+.need-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10rpx; margin: 4rpx 0 14rpx; }
+.need-h { font: 600 max(22rpx, 11px)/1.3 var(--sans); color: var(--muted); }
+.need-chip { padding: 10rpx 20rpx; border-radius: 999rpx; background: var(--paper); border: 2rpx solid var(--line); font: 500 max(24rpx, 11px)/1.2 var(--sans); color: var(--ink); }
+.fb-row { display: flex; align-items: center; gap: 16rpx; margin: 6rpx 0 16rpx; }
+.fb-t { font: 400 max(22rpx, 11px)/1.3 var(--sans); color: var(--faint); }
+.fb-b { padding: 8rpx 18rpx; border-radius: 999rpx; border: 2rpx solid var(--line); font: 600 max(22rpx, 11px)/1.2 var(--sans); color: var(--rust-deep); background: rgba(255,255,255,.6); }
+.wiz { margin-top: 10rpx; padding: 18rpx 20rpx; border-radius: 16rpx; background: rgba(255,255,255,.55); border: 2rpx solid var(--line); }
+.wiz-h { display: block; font: 600 max(24rpx, 11px)/1.4 var(--sans); color: var(--ink); margin-bottom: 12rpx; }
+.wiz-back { display: inline-block; font: 600 max(22rpx, 11px)/1.2 var(--sans); color: var(--rust-deep); margin-bottom: 10rpx; }
+.wiz-chips { display: flex; flex-wrap: wrap; gap: 10rpx; }
+.wiz-chip { padding: 10rpx 20rpx; border-radius: 999rpx; background: var(--paper); border: 2rpx solid var(--line); font: 500 max(24rpx, 11px)/1.2 var(--sans); color: var(--ink); }
 </style>
