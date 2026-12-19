@@ -2694,6 +2694,23 @@ async function triggerReply(userText = '', turn: TodoTurn = {}) {
 
   // ===== 医嘱安全层：必须在调模型之前 =====
   // ① 急症 / 剂量调整 / 提前停药 → 固定话术，根本不进模型
+  // 93 号：百科 2.0 高置信直答（能不能吃/分诊/正常值/时间表/喂养/误区）—— 先于「记观察」引导
+  const tryWikiLite = async (text: string): Promise<boolean> => {
+    if (!text) return false
+    try {
+      const w2 = await import('../../services/wiki2')
+      if (!w2.v2Enabled()) return false
+      const wl = await w2.answerLite(text)
+      if (wl && wl.confidence === 'high' && wl.lead) {
+        line = wl.lead
+        wikiCite = wl.citation?.org ? ('来自百科 · ' + wl.citation.org) : '来自百科'
+        wikiEntryId = wl.entryId || 'human_food_bad'
+        hardBlocked = true
+        return true
+      }
+    } catch { /* 懒加载失败：放行原逻辑 */ }
+    return false
+  }
   const guard = classifyRxIntent(userText)
   if (guard.intercepted && guard.reply) {
     line = guard.reply
@@ -2707,6 +2724,8 @@ async function triggerReply(userText = '', turn: TodoTurn = {}) {
         uni.navigateTo({ url: '/pages/wiki/detail' + q, fail: () => {} })
       }, 900)
     }
+  } else if (await tryWikiLite(userText)) {
+    // line / wikiCite / wikiEntryId / hardBlocked 已在 tryWikiLite 里设好
   } else if (rxGuide) {
     // 医嘱类指令：不建普通待办，也不进模型，直接回一句引导去「记医嘱」
     line = rxGuide
@@ -2725,22 +2744,6 @@ async function triggerReply(userText = '', turn: TodoTurn = {}) {
     }
   }
 
-  // ②.3 百科 2.0 直答：高置信的「能不能吃 / 分诊 / 正常值 / 时间表」先查百科，不进模型。
-  //      低置信/没命中一律放行给原逻辑，猫格不被百科语气污染。
-  if (!hardBlocked && !line && userText) {
-    try {
-      const w2 = await import('../../services/wiki2')
-      if (w2.v2Enabled()) {
-        const wl = await w2.answerLite(userText)
-        if (wl && wl.confidence === 'high' && wl.lead) {
-          line = wl.lead
-          wikiCite = wl.citation?.org ? `来自百科 · ${wl.citation.org}` : '来自百科'
-          wikiEntryId = wl.entryId || 'human_food_bad'
-          hardBlocked = true
-        }
-      }
-    } catch { /* 懒加载失败：降级到原逻辑，不打断聊天 */ }
-  }
 
   // ②.4 问年龄：档案里有就直接答，短路掉模型。
   //      端侧 0.6B 对 prompt 里的年龄基本无感（实测问「你多大了」只回「哦。」），

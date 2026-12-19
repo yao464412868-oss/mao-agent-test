@@ -38,6 +38,33 @@ function toS(input: string): string {
   return out
 }
 /** 食物结论的显示词（原先把 limit/toxic 这种代码直接拼给用户了 —— 一并修掉） */
+/** 口语容错查 syn：精确 → 小猫/幼猫/猫咪→猫 → 去「怎么办/怎么治…」尾缀 → 去「为什么/我家」等 */
+function synLookup(raw: string) {
+  const b = norm(toS(raw))
+  if (!b) return null
+  const cands = new Set<string>([b])
+  const swaps = [b, b.replace(/小猫|幼猫|猫咪|猫猫/g, '猫')]
+  for (const p of swaps) {
+    cands.add(p)
+    const q = p.replace(/(为什么|为啥)/g, '')
+    if (q !== p) cands.add(q)
+    const w = p.replace(/^(我家|家里|我的)/, '')
+    if (w !== p) cands.add(w)
+  }
+  const suffixes = ['怎么办', '怎么治', '怎么处理', '应该怎么办', '该怎么做', '咋办', '怎么回事', '正常吗', '要不要紧', '严重吗', '行不行', '行吗', '可以吗', '好吗', '吗', '呢', '啊', '呀', '吧', '了']
+  for (let round = 0; round < 2; round++) {
+    for (const p of Array.from(cands)) {
+      for (const suf of suffixes) {
+        if (p.endsWith(suf) && p.length - suf.length >= 2) cands.add(p.slice(0, -suf.length))
+      }
+    }
+  }
+  for (const k of cands) {
+    const hit = SYN[k]
+    if (hit) return hit
+  }
+  return null
+}
 function l1Script(): string {
   return isHant() ? '這個可能很急，立刻聯絡 24 小時醫院，別催吐。' : '这个可能很急，立刻联系 24 小时医院，别催吐。'
 }
@@ -129,7 +156,7 @@ export function answerLite(q: string): WikiLite | null {
   const qq = toS(q)
   const s = norm(qq)
   if (!s) return null
-  const hit = SYN[s] || SYN[qq.trim()]
+  const hit = synLookup(qq)
   const urgent = detectUrgent(q) || undefined
 
   if (hit) {
