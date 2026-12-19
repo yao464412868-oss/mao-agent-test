@@ -40,30 +40,31 @@ function toS(input: string): string {
   return out
 }
 /** 食物结论的显示词（原先把 limit/toxic 这种代码直接拼给用户了 —— 一并修掉） */
-/** 口语容错查 syn：精确 → 小猫/幼猫/猫咪→猫 → 去「怎么办/怎么治…」尾缀 → 去「为什么/我家」等 */
+/** 口语容错查 syn：精确 → 迭代归一（去尾缀/去前缀/小猫猫咪→猫/去为什么/去「的」）→ 命中即回 */
 function synLookup(raw: string) {
-  const b = norm(toS(raw))
-  if (!b) return null
-  const cands = new Set<string>([b])
-  const swaps = [b, b.replace(/小猫|幼猫|猫咪|猫猫/g, '猫')]
-  for (const p of swaps) {
-    cands.add(p)
-    const q = p.replace(/(为什么|为啥)/g, '')
-    if (q !== p) cands.add(q)
-    const w = p.replace(/^(我家|家里|我的)/, '')
-    if (w !== p) cands.add(w)
-  }
-  const suffixes = ['怎么办', '怎么治', '怎么处理', '应该怎么办', '该怎么做', '咋办', '怎么回事', '正常吗', '要不要紧', '严重吗', '行不行', '行吗', '可以吗', '好吗', '吗', '呢', '啊', '呀', '吧', '了']
-  for (let round = 0; round < 2; round++) {
-    for (const p of Array.from(cands)) {
-      for (const suf of suffixes) {
-        if (p.endsWith(suf) && p.length - suf.length >= 2) cands.add(p.slice(0, -suf.length))
-      }
-    }
-  }
-  for (const k of cands) {
-    const hit = SYN[k]
+  const start = norm(toS(raw))
+  if (!start) return null
+  const seen = new Set<string>()
+  const queue: string[] = [start]
+  const suffixes = ['怎么办', '怎么治', '怎么处理', '应该怎么办', '该怎么做', '咋办', '怎么回事', '正常吗', '要不要紧', '要紧吗', '严重吗', '行不行', '行吗', '可以吗', '好吗', '吗', '呢', '啊', '呀', '吧', '了']
+  const prefixes = ['我家的', '我家', '家里的', '家里', '我的', '俺家']
+  while (queue.length && seen.size < 96) {
+    const p = queue.shift() as string
+    if (!p || seen.has(p)) continue
+    seen.add(p)
+    const hit = SYN[p]
     if (hit) return hit
+    for (const suf of suffixes) {
+      if (p.endsWith(suf) && p.length - suf.length >= 2) queue.push(p.slice(0, -suf.length))
+    }
+    for (const pre of prefixes) {
+      if (p.startsWith(pre) && p.length - pre.length >= 2) queue.push(p.slice(pre.length))
+    }
+    const sw = p.replace(/小猫|幼猫|猫咪|猫猫/g, '猫')
+    if (sw !== p) queue.push(sw)
+    const noWhy = p.replace(/(为什么|为啥)/g, '')
+    if (noWhy !== p && noWhy.length >= 2) queue.push(noWhy)
+    if (p.startsWith('的') && p.length > 2) queue.push(p.slice(1))
   }
   return null
 }
