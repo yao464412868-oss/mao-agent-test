@@ -19,6 +19,8 @@ import feedingHantData from '../../data/wiki2/feeding.v1.hant.json'
 import behaviorHantData from '../../data/wiki2/cards.behavior.v1.hant.json'
 import misuseHantData from '../../data/wiki2/misuse.v1.hant.json'
 import t2sData from '../../data/wiki2/t2s.v1.json'
+import briefData from '../../data/wiki2/brief.v1.json'
+import briefHantData from '../../data/wiki2/brief.v1.hant.json'
 import { WIKI2_VERSION } from './repo'
 import { detectUrgent } from './triage'
 import type { AnswerCard, Citation, UrgentHit, WikiAnswer, WikiHit, WikiLite, WikiIntent } from './types'
@@ -93,6 +95,8 @@ function dCards(): CardRow[] {
 }
 function dTables(): TableRow[] { return (((isHant() ? tableHantData : tableData) as any).tables || []) as TableRow[] }
 function dFeed(): CardRow[] { return (((isHant() ? feedingHantData : feedingData) as any).cards || []) as CardRow[] }
+/** 词条一句话速答索引（220 条 id→{t,l,o,u}，给对话低置信 entry/gap 直答用） */
+function dBrief(): Record<string, { t: string; l: string; o?: string; u?: string }> { return (((isHant() ? briefHantData : briefData) as any).map || {}) }
 function feedCardOf(q: string) {
   const s = norm(toS(q))
   let id = 'f_kitten'
@@ -193,6 +197,16 @@ export function answerLite(q: string): WikiLite | null {
           kind: c.kind === 'misuse' ? 'misuse' : 'behavior', lead: c.lead, cardId: c.id, entryId: c.entryId || hit.entryId,
           title: c.title, now: c.now, dont: c.dont, red: c.red, triage: c.triage,
           citation: cite(c)[0], confidence: 'high'
+        }
+      }
+      // 低置信 entry/gap：用 brief 索引给一句话速答（含出处）——对话里也能直答「猫藓怎么治 / 为什么踩奶」
+      const bid = hit.entryId || ''
+      const b = bid ? dBrief()[bid] : null
+      if (b && b.l) {
+        return {
+          kind: intent, lead: b.l, entryId: bid, title: b.t,
+          citation: b.o ? { org: b.o, title: b.t, updated: b.u || undefined } : { title: b.t, updated: b.u || undefined },
+          confidence: 'high'
         }
       }
       return { kind: intent, lead: '', entryId: hit.entryId, confidence: 'low' }

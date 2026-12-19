@@ -1533,6 +1533,22 @@
     "猫喝了酒精": {
       "intent": "misuse",
       "cardId": "m_human_med"
+    },
+    "猫丢了怎么办": {
+      "intent": "entry",
+      "entryId": "lost_cat"
+    },
+    "猫丢了": {
+      "intent": "entry",
+      "entryId": "lost_cat"
+    },
+    "猫走丢了": {
+      "intent": "entry",
+      "entryId": "lost_cat"
+    },
+    "猫走丢": {
+      "intent": "entry",
+      "entryId": "lost_cat"
     }
   }
 }
