@@ -146,6 +146,7 @@
             <text class="fb-b" role="button" @tap="fb(false)">{{ $t('wikiIn.fbNo') }}</text>
           </template>
           <text class="fb-b" role="button" @tap="copyAns">{{ $t('wikiIn.fbCopy') }}</text>
+          <text class="fb-b" role="button" @tap="sendAuthor">{{ $t('wikiIn.fbSend') }}</text>
         </view>
         <!-- 93 号：时间表卡 → 显示你家的记录；去档案可记一笔 -->
         <view v-if="recordLine" class="rec-row">
@@ -252,7 +253,8 @@ import {
   type Entry, type Hit, type Kind
 } from '../../services/wiki'
 import AnswerCard from '../../components/answer-card/answer-card.vue'
-import { answerWiki as answerWiki2, wikiAddTodo, v2Enabled } from '../../services/wiki2'
+import { answerWiki as answerWiki2, wikiAddTodo, v2Enabled, WIKI2_VERSION } from '../../services/wiki2'
+import { SUPPORT_EMAIL } from '../../config/support'
 import type { WikiAnswer, AnswerCard as AnswerCardType } from '../../services/wiki2/types'
 import wizData from '../../data/wiki2/wiz.v1.json'
 import foodData from '../../data/wiki2/foods.v1.json'
@@ -467,6 +469,7 @@ function pickNeed(chip: string) {
   onInput()
 }
 const fbDone = ref(false)
+const fbLast = ref(true)
 function fb(helpful: boolean) {
   try {
     const KEY = 'cat_wiki_feedback_v1'
@@ -475,6 +478,7 @@ function fb(helpful: boolean) {
     while (arr.length > 100) arr.shift()
     localStorage.setItem(KEY, JSON.stringify(arr))
   } catch { /* 忽略 */ }
+  fbLast.value = !!helpful
   fbDone.value = true
 }
 /** 93 号 P2：复制这张答案卡（纯文本带走） */
@@ -495,6 +499,33 @@ function copyAns() {
       success: () => { uni.showToast({ title: t('wikiIn.fbCopied'), icon: 'none' }) },
     })
   } catch { /* 忽略 */ }
+}
+
+/** 96 号：把这条问答一句话反馈给作者（复制正文+收件人，粘进邮箱就能发） */
+function copyPlain(data: string): Promise<boolean> {
+  return new Promise(resolve => {
+    try {
+      const ns: any = (globalThis as any).NativeSave
+      if (ns && typeof ns.copyText === 'function' && String(ns.copyText(data) || '') === 'ok') { resolve(true); return }
+    } catch { /* 落到 uni */ }
+    uni.setClipboardData({
+      data, showToast: false,
+      success: () => resolve(true), fail: () => resolve(false)
+    } as any)
+  })
+}
+async function sendAuthor() {
+  const c = answer.value.cards[0]
+  const qq = q.value.trim().slice(0, 80)
+  const tag = !fbDone.value ? '反馈' : (fbLast.value ? '有用' : '没用')
+  const lines = [
+    '【' + tag + '】' + qq,
+    '回答：' + (c ? c.title : '没出答案卡'),
+    '百科：v' + WIKI2_VERSION,
+    '发到：' + SUPPORT_EMAIL
+  ]
+  const ok = await copyPlain(lines.join('\n'))
+  uni.showToast({ title: ok ? say('wikiIn.fbSent', [SUPPORT_EMAIL]) : say('toast.t026'), icon: 'none' })
 }
 
 /** 93 号 P2：缺口池 —— 没答上的问题只存本机（≤100 条，去重），供后续补内容 */
@@ -1091,7 +1122,7 @@ const _unused: Kind[] = []
 .need-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10rpx; margin: 4rpx 0 14rpx; }
 .need-h { font: 600 max(22rpx, 11px)/1.3 var(--sans); color: var(--muted); }
 .need-chip { padding: 10rpx 20rpx; border-radius: 999rpx; background: var(--paper); border: 2rpx solid var(--line); font: 500 max(24rpx, 11px)/1.2 var(--sans); color: var(--ink); }
-.fb-row { display: flex; align-items: center; gap: 16rpx; margin: 6rpx 0 16rpx; }
+.fb-row { display: flex; align-items: center; flex-wrap: wrap; gap: 16rpx; margin: 6rpx 0 16rpx; }
 .fb-t { font: 400 max(22rpx, 11px)/1.3 var(--sans); color: var(--faint); }
 .fb-b { padding: 8rpx 18rpx; border-radius: 999rpx; border: 2rpx solid var(--line); font: 600 max(22rpx, 11px)/1.2 var(--sans); color: var(--rust-deep); background: rgba(255,255,255,.6); }
 .wiz { margin-top: 10rpx; padding: 18rpx 20rpx; border-radius: 16rpx; background: rgba(255,255,255,.55); border: 2rpx solid var(--line); }

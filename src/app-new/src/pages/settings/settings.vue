@@ -1471,6 +1471,7 @@ function archiveCurrent() {
 /* ===== ① 对话引擎 ===== */
 import { loadEngine, saveEngine, type EngineId } from '../../services/ai-engine'
 import { isH5 } from '../../services/platform'
+import { WIKI2_VERSION } from '../../services/wiki2/repo'
 
 const initialEngine = loadEngine()
 const engine = ref<EngineId>(initialEngine.engine)
@@ -2173,6 +2174,22 @@ function closeFeedback() {
 }
 
 /** 正文带版本与设备，作者不用追问「你哪台机器」 */
+/** 百科 2.0 诊断信息：最近缺口词 + 最近「没用」记录 + 词库版本（只读本机，自动附带） */
+function wikiDiag(): string {
+  try {
+    const gaps: any[] = JSON.parse(localStorage.getItem('cat_wiki_gap_v1') || '[]')
+    const fbs: any[] = JSON.parse(localStorage.getItem('cat_wiki_feedback_v1') || '[]')
+    const gapQs = (Array.isArray(gaps) ? gaps : []).slice(-10)
+      .map((x: any) => String(x && x.q || '')).filter(Boolean)
+    const bad = (Array.isArray(fbs) ? fbs : []).filter((x: any) => x && x.helpful === false).slice(-5)
+      .map((x: any) => String(x.q || '') + (x.cardId ? ' [' + x.cardId + ']' : ''))
+    const out: string[] = []
+    if (gapQs.length) out.push('百科缺口：' + gapQs.join(' / '))
+    if (bad.length) out.push('百科没用：' + bad.join(' / '))
+    out.push('百科：v' + WIKI2_VERSION)
+    return out.join('\n')
+  } catch { return '' }
+}
 function feedbackBody() {
   let device = ''
   try {
@@ -2180,11 +2197,13 @@ function feedbackBody() {
     device = [info.platform, info.system, info.model].filter(Boolean).join(' · ')
   } catch { /* 取不到就不带，不影响发送 */ }
   const text = fbText.value.trim()
+  const diag = wikiDiag()
   // 正文里附带收件地址：粘到邮件里不用再回来抄一遍
   return [
     text || t('engineFix.fbPlaceholder'),
     '',
     '——',
+    ...(diag ? [diag] : []),
     t('settings.t108', [APP_VERSION]) + (device ? ' · ' + device : ''),
     t('engineFix.fbTo', [SUPPORT_EMAIL])
   ].join('\n')
@@ -2290,7 +2309,7 @@ async function sendFeedback() {
         '&body=' + encodeURIComponent(body)
     } catch { /* 拉不起来就只靠剪贴板 */ }
   }
-  showToast(ok ? say('toast.t037') : say('toast.t026'))
+  showToast(ok ? say('toast.t037', [SUPPORT_EMAIL]) : say('toast.t026'))
   fbOpen.value = false
   fbText.value = ''
 }
