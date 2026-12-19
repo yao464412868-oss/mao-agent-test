@@ -32,7 +32,7 @@
       </view>
 
       <view v-if="c.citations && c.citations.length" class="ans-src">
-        <text v-for="(s, j) in c.citations" :key="'s' + j">来源 {{ s.org || s.title }} · {{ s.updated || '' }}</text>
+        <text v-for="(s, j) in c.citations" :key="'s' + j">{{ $t('wikiIn.ansSource') }} {{ s.org || s.title }} · {{ s.updated || '' }}</text>
       </view>
       <view class="ans-acts">
         <slot name="actions" :card="c" />
@@ -46,11 +46,16 @@ import type { AnswerCard } from '../../services/wiki2/types'
 
 defineProps<{ cards: AnswerCard[] }>()
 
+const isHantC = (() => { try { return (localStorage.getItem('cat_locale_v1') || '') === 'zh-Hant' } catch { return false } })()
+const LABEL_T: Record<string, string> = {
+  food: '能不能吃', triage: '分診', norm: '正常值', timeline: '時間表',
+  behavior: '行為', feeding: '餵養', misuse: '別這樣做', quick: '直接答', entry: '直接答', gap: '暫無答案'
+}
 const LABEL: Record<string, string> = {
   food: '能不能吃', triage: '分诊', norm: '正常值', timeline: '时间表',
   behavior: '行为', feeding: '喂养', misuse: '别这样做', quick: '直接答', entry: '直接答', gap: '暂无答案'
 }
-function kindLabel(k: string) { return LABEL[k] || '直接答' }
+function kindLabel(k: string) { return (isHantC ? LABEL_T : LABEL)[k] || (isHantC ? '直接答' : '直接答') }
 </script>
 
 <style scoped>

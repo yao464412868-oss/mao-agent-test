@@ -11,6 +11,14 @@ import tableData from '../../data/wiki2/tables.v1.json'
 import feedingData from '../../data/wiki2/feeding.v1.json'
 import behaviorData from '../../data/wiki2/cards.behavior.v1.json'
 import misuseData from '../../data/wiki2/misuse.v1.json'
+import foodHantData from '../../data/wiki2/foods.v1.hant.json'
+import cardHantData from '../../data/wiki2/cards.v1.hant.json'
+import extraHantData from '../../data/wiki2/cards.extra.v1.hant.json'
+import tableHantData from '../../data/wiki2/tables.v1.hant.json'
+import feedingHantData from '../../data/wiki2/feeding.v1.hant.json'
+import behaviorHantData from '../../data/wiki2/cards.behavior.v1.hant.json'
+import misuseHantData from '../../data/wiki2/misuse.v1.hant.json'
+import t2sData from '../../data/wiki2/t2s.v1.json'
 import { WIKI2_VERSION } from './repo'
 import { detectUrgent } from './triage'
 import type { AnswerCard, Citation, UrgentHit, WikiAnswer, WikiHit, WikiLite, WikiIntent } from './types'
@@ -19,30 +27,51 @@ const PUNC = /[\s，。！？、,.!?:：;；""''「」『』（）()【】\[\]�
 const norm = (s: string) => String(s || '').toLowerCase().replace(PUNC, '')
 
 const SYN = ((synData as any).map || {}) as Record<string, { intent: string; food?: string; cardId?: string; entryId?: string; norm?: string; topic?: string }>
-const FOODS = ((foodData as any).items || []) as Array<{
-  name: string; aliases?: string[]; verdict: string; grade: string; why: string
-  entryId?: string | null; source?: string; updated?: string; doctorOk?: boolean
-}>
+const isHant = () => { try { return (localStorage.getItem('cat_locale_v1') || '') === 'zh-Hant' } catch { return false } }
+let _t2s: Record<string, string> | null = null
+/** 查询归一：繁体输入先转简体再查 syn/句式（值都来自 t2s.v1.json，查不到的字原样保留） */
+function toS(input: string): string {
+  if (!input) return ''
+  if (!_t2s) _t2s = ((t2sData as any).map || {}) as Record<string, string>
+  let out = ''
+  for (const ch of String(input)) out += _t2s[ch] || ch
+  return out
+}
+/** 食物结论的显示词（原先把 limit/toxic 这种代码直接拼给用户了 —— 一并修掉） */
+function l1Script(): string {
+  return isHant() ? '這個可能很急，立刻聯絡 24 小時醫院，別催吐。' : '这个可能很急，立刻联系 24 小时医院，别催吐。'
+}
+function verdictLabel(v: string): string {
+  const h = isHant()
+  const m: Record<string, string> = h
+    ? { safe: '可以', limit: '少量可以', no: '不建議', toxic: '有毒' }
+    : { safe: '可以', limit: '少量可以', no: '不建议', toxic: '有毒' }
+  return m[v] || v
+}
 type CardRow = {
   id: string; kind: string; entryId?: string | null; title: string; triage?: string
   lead: string; now?: string[]; dont?: string[]; red?: string[]; source?: string
   updated?: string; doctorOk?: boolean
   cols?: string[]; rows?: Array<Array<string | number>>; unitNote?: string
 }
-const CARDS: CardRow[] = [((cardData as any).cards || []), ((extraData as any).cards || []), ((behaviorData as any).cards || []), ((misuseData as any).cards || [])].flat()
-const TABLES = ((tableData as any).tables || []) as Array<{
-  id: string; kind: 'norm' | 'timeline'; title: string; lead: string
-  cols: string[]; rows: Array<Array<string | number>>; source?: string
-  updated?: string; doctorOk?: boolean
-}>
+type FoodRow = { name: string; aliases?: string[]; verdict: string; grade: string; why: string; entryId?: string | null; source?: string; updated?: string; doctorOk?: boolean }
+type TableRow = { id: string; kind: 'norm' | 'timeline'; title: string; lead: string; cols: string[]; rows: Array<Array<string | number>>; source?: string; updated?: string; doctorOk?: boolean }
 
-const FEED = ((feedingData as any).cards || []) as CardRow[]
+function dFoods(): FoodRow[] { return (((isHant() ? foodHantData : foodData) as any).items || []) as FoodRow[] }
+function dCards(): CardRow[] {
+  const src = isHant()
+    ? [cardHantData, extraHantData, behaviorHantData, misuseHantData]
+    : [cardData, extraData, behaviorData, misuseData]
+  return src.flatMap((x: any) => (x.cards || []) as CardRow[])
+}
+function dTables(): TableRow[] { return (((isHant() ? tableHantData : tableData) as any).tables || []) as TableRow[] }
+function dFeed(): CardRow[] { return (((isHant() ? feedingHantData : feedingData) as any).cards || []) as CardRow[] }
 function feedCardOf(q: string) {
-  const s = norm(q)
+  const s = norm(toS(q))
   let id = 'f_kitten'
   if (/换粮|换猫粮|换食/.test(s) || /喂药|吃药|给药/.test(s)) id = 'f_switch'
   else if (/热量|卡路里|多少克|几克|吃多少克|成猫.*吃多少|成猫.*喂多少/.test(s)) id = 'f_adult'
-  return FEED.find(x => x.id === id) || FEED[0]
+  return dFeed().find(x => x.id === id) || dFeed()[0]
 }
 
 /** syn 里的别名 id → 实际卡 id（专家产出里 t_urinary 等是同义写法） */
@@ -53,23 +82,24 @@ const FOOD_ALIAS: Record<string, string> = {
   鸡蛋: '鸡蛋', 鸡蛋黄: '熟蛋黄', 蛋黄: '熟蛋黄', 蛋白: '生蛋清', 生鸡蛋: '生蛋清'
 }
 function findFood(name: string) {
-  const n = norm(name)
+  // 两边都先过 toS：简体输入（苹果）也能命中繁体数据（蘋果），反之亦然
+  const n = norm(toS(name))
   const alias = FOOD_ALIAS[n]
   if (alias) {
-    const exact = FOODS.find(f => norm(f.name) === norm(alias))
+    const exact = dFoods().find(f => norm(toS(f.name)) === norm(toS(alias)))
     if (exact) return exact
   }
-  return FOODS.find(f => norm(f.name) === n)
-    || FOODS.find(f => (f.aliases || []).some(a => norm(a) === n))
-    || FOODS.find(f => norm(f.name).includes(n) || n.includes(norm(f.name)))
+  return dFoods().find(f => norm(toS(f.name)) === n)
+    || dFoods().find(f => (f.aliases || []).some(a => norm(toS(a)) === n))
+    || dFoods().find(f => norm(toS(f.name)).includes(n) || n.includes(norm(toS(f.name))))
 }
 
 function cardOf(id?: string) {
   const real = id ? (CARD_ALIAS[id] || id) : ''
-  return CARDS.find(c => c.id === real)
+  return dCards().find(c => c.id === real)
 }
 function tableOf(kind: 'norm' | 'timeline', key?: string) {
-  return TABLES.find(t => t.kind === kind && (t.id === key || t.id.includes(key || '')))
+  return dTables().find(t => t.kind === kind && (t.id === key || t.id.includes(key || '')))
 }
 function cite(card?: { source?: string; title?: string; updated?: string }): Citation[] {
   if (!card) return []
@@ -78,7 +108,7 @@ function cite(card?: { source?: string; title?: string; updated?: string }): Cit
 
 /** 能不能吃句式：必须有 能/可以/能不能/可不可以 + 吃/喝；排除 不吃饭/没吃/不喝/拒食（F1） */
 function foodQuery(q: string): string | null {
-  const s = norm(q)
+  const s = norm(toS(q))
   if (/(不吃饭|不吃|没吃|不喝|拒食)/.test(s)) return null
   // 「吃了/误食 X」不要求能不能句式（如：猫吃了巧克力）
   if (/(吃了|误食)/.test(s)) {
@@ -96,9 +126,10 @@ function foodQuery(q: string): string | null {
 
 /** 轻量答案：对话里用，绝不碰 787KB 词条库 */
 export function answerLite(q: string): WikiLite | null {
-  const s = norm(q)
+  const qq = toS(q)
+  const s = norm(qq)
   if (!s) return null
-  const hit = SYN[s] || SYN[q.trim()]
+  const hit = SYN[s] || SYN[qq.trim()]
   const urgent = detectUrgent(q) || undefined
 
   if (hit) {
@@ -109,10 +140,10 @@ export function answerLite(q: string): WikiLite | null {
         return {
           kind: 'food',
           title: `${f.name} · 能不能吃`,
-          lead: `${f.name}：${f.verdict}。${f.why}`,
+          lead: `${f.name}：${verdictLabel(f.verdict)}。${f.why}`,
           entryId: f.entryId || undefined,
           citation: { org: f.source, title: `${f.name} · 能不能吃`, updated: f.updated },
-          urgent: f.grade === 'L1' ? (urgent || { level: 'L1', script: '这个可能很急，立刻联系 24 小时医院，别催吐。', reason: 'foodL1' }) : undefined,
+          urgent: f.grade === 'L1' ? (urgent || { level: 'L1', script: l1Script(), reason: 'foodL1' }) : undefined,
           confidence: 'high'
         }
       }
@@ -179,15 +210,33 @@ export function answerLite(q: string): WikiLite | null {
     const f = findFood(name)
     if (f) {
       return {
-        kind: 'food', title: `${f.name} · 能不能吃`, lead: `${f.name}：${f.verdict}。${f.why}`, entryId: f.entryId || undefined,
+        kind: 'food', title: `${f.name} · 能不能吃`, lead: `${f.name}：${verdictLabel(f.verdict)}。${f.why}`, entryId: f.entryId || undefined,
         citation: { org: f.source, title: `${f.name} · 能不能吃`, updated: f.updated },
-        urgent: f.grade === 'L1' ? (urgent || { level: 'L1', script: '这个可能很急，立刻联系 24 小时医院，别催吐。', reason: 'foodL1' }) : undefined,
+        urgent: f.grade === 'L1' ? (urgent || { level: 'L1', script: l1Script(), reason: 'foodL1' }) : undefined,
         confidence: 'high'
       }
     }
     return {
-      kind: 'food', lead: `「${name}」没收录。默认先别喂人吃的东西——对猫常太咸太油，或者有毒；正餐只给猫粮/猫罐头。`,
+      kind: 'food', lead: isHant()
+        ? `「${name}」未收錄。預設先別餵人吃的東西——對貓常太鹹太油，或者有毒；正餐只給貓糧／貓罐頭。`
+        : `「${name}」没收录。默认先别喂人吃的东西——对猫常太咸太油，或者有毒；正餐只给猫粮/猫罐头。`,
       citation: { title: '人吃的不能给猫' }, confidence: 'low'
+    }
+  }
+  // 「猫吃巧克力 / 猫吃洋葱」这类没说「能不能」的误食句：认得出食物就走食物卡（L1 带横幅），不只回通用急诊
+  const s2 = norm(qq)
+  if (!/(不吃饭|不吃|没吃|不喝|拒食)/.test(s2) && /吃/.test(s2)) {
+    const mEat = s2.match(/吃(?:了)?([\u4e00-\u9fa5]{1,6})$/)
+    if (mEat) {
+      const ff = findFood(mEat[1])
+      if (ff) {
+        return {
+          kind: 'food', title: ff.name + ' · 能不能吃', lead: ff.name + '：' + verdictLabel(ff.verdict) + '。' + ff.why, entryId: ff.entryId || undefined,
+          citation: { org: ff.source, title: ff.name + ' · 能不能吃', updated: ff.updated },
+          urgent: ff.grade === 'L1' ? (urgent || { level: 'L1', script: l1Script(), reason: 'foodL1' }) : undefined,
+          confidence: 'high'
+        }
+      }
     }
   }
   if (urgent) return { kind: 'triage', lead: urgent.script, urgent, confidence: 'high' }
@@ -217,14 +266,16 @@ function feedingLeadWithSlot(c: CardRow, ageWeeks?: number, weightG?: number): s
 }
 
 export async function answerWiki(q: string, ctx?: { petId?: string; ageMonths?: number; weightKg?: number; locale?: string }): Promise<WikiAnswer> {
+  // 繁体查询先归一（週→周、貓→猫…），槽位与 syn 都按简体匹配
+  const q0 = toS(q)
   // 槽位抽取：「小猫怎么养 3周」「3周 400g」→ 剥离后再查，喂奶量按周龄选行（93 号澄清 chips）
   let ageWeeks: number | undefined
   let weightG: number | undefined
-  const mw = q.match(/(\d+(?:\.\d+)?)\s*(?:周龄|周)\+?/)
+  const mw = q0.match(/(\d+(?:\.\d+)?)\s*(?:周龄|周)\+?/)
   if (mw) ageWeeks = Math.round(Number(mw[1]))
-  const mg = q.match(/(\d+(?:\.\d+)?)\s*(?:g|克)\b/i)
+  const mg = q0.match(/(\d+(?:\.\d+)?)\s*(?:g|克)\b/i)
   if (mg) weightG = Math.round(Number(mg[1]))
-  let cleanQ = q
+  let cleanQ = q0
   if (mw) cleanQ = cleanQ.replace(mw[0], ' ')
   if (mg) cleanQ = cleanQ.replace(mg[0], ' ')
   cleanQ = cleanQ.replace(/\s+/g, ' ').trim() || q
@@ -254,13 +305,13 @@ export async function answerWiki(q: string, ctx?: { petId?: string; ageMonths?: 
   } else if (lite && lite.kind === 'triage' && lite.lead) {
     const c = cardOf(lite.cardId)
     cards.push({
-      id: c?.id || 'triage_quick', kind: 'triage', title: c?.title || '分诊', lead: lite.lead,
+      id: c?.id || 'triage_quick', kind: 'triage', title: c?.title || (isHant() ? '分診' : '分诊'), lead: lite.lead,
       now: c?.now, dont: c?.dont, red: c?.red, triage: c?.triage, entryId: lite.entryId,
       citations: cite(c), actions: []
     })
     citations = cite(c)
   } else if (lite && (lite.kind === 'norm' || lite.kind === 'timeline') && lite.lead) {
-    const t = TABLES.find(x => x.id === lite.cardId)
+    const t = dTables().find(x => x.id === lite.cardId)
     cards.push({
       id: t?.id || 'table_quick', kind: lite.kind, title: t?.title || (lite.kind === 'norm' ? '正常值' : '时间表'),
       lead: lite.lead, now: t?.rows.map(r => `${r[0]}：${r[1]}`), red: [],
@@ -270,14 +321,14 @@ export async function answerWiki(q: string, ctx?: { petId?: string; ageMonths?: 
   } else if (lite && (lite.kind === 'behavior' || lite.kind === 'misuse') && lite.lead) {
     const c = cardOf(lite.cardId)
     cards.push({
-      id: c?.id || lite.kind + '_quick', kind: lite.kind, title: c?.title || (lite.kind === 'misuse' ? '别这样做' : '行为'), lead: lite.lead,
+      id: c?.id || lite.kind + '_quick', kind: lite.kind, title: c?.title || (lite.kind === 'misuse' ? (isHant() ? '別這樣做' : '别这样做') : (isHant() ? '行為' : '行为')), lead: lite.lead,
       now: c?.now, dont: c?.dont, red: c?.red, entryId: c?.entryId || undefined,
       citations: cite(c), actions: []
     })
     citations = cite(c)
   } else if (lite && lite.kind === 'feeding' && lite.lead) {
-    let fc = FEED.find(x => x.id === lite.cardId) || null
-    if (fc && fc.id === 'f_kitten' && ageWeeks != null && ageWeeks >= 6) fc = FEED.find(x => x.id === 'f_wean') || fc
+    let fc = dFeed().find(x => x.id === lite.cardId) || null
+    if (fc && fc.id === 'f_kitten' && ageWeeks != null && ageWeeks >= 6) fc = dFeed().find(x => x.id === 'f_wean') || fc
     const lead = fc ? feedingLeadWithSlot(fc, ageWeeks, weightG) : lite.lead
     const cs: Citation[] = fc ? [{ org: fc.source, title: fc.title, updated: fc.updated }] : (lite.citation ? [lite.citation] : [])
     cards.push({
@@ -336,7 +387,7 @@ export async function answerWiki(q: string, ctx?: { petId?: string; ageMonths?: 
 
 /** 详情页按 entryId 找关联速查卡 */
 export function wikiCardsOf(entryId: string): AnswerCard[] {
-  return CARDS.filter(c => c.entryId === entryId).map(c => ({
+  return dCards().filter(c => c.entryId === entryId).map(c => ({
     id: c.id, kind: 'triage', title: c.title, lead: c.lead,
     now: c.now, dont: c.dont, red: c.red, triage: c.triage, entryId: c.entryId || undefined,
     citations: cite(c), actions: []

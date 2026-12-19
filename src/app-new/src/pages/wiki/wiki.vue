@@ -132,9 +132,9 @@
         <AnswerCard v-if="answer.cards.length" :cards="answer.cards">
           <template #actions="{ card }">
             <view class="ans-acts-row">
-              <text v-if="card.entryId" class="ans-act" @tap="open(card.entryId)">看词条 ›</text>
-              <text v-if="card.entryId && (card.triage === 'L1' || card.triage === 'L2')" class="ans-act primary" @tap="addTodo(card)">记到待办</text>
-              <text v-if="card.kind === 'triage' || card.kind === 'behavior'" class="ans-act" @tap="goObserve">去记观察</text>
+              <text v-if="card.entryId" class="ans-act" @tap="open(card.entryId)">{{ $t('wikiIn.actDetail') }}</text>
+              <text v-if="card.entryId && (card.triage === 'L1' || card.triage === 'L2')" class="ans-act primary" @tap="addTodo(card)">{{ $t('wikiIn.actTodo') }}</text>
+              <text v-if="card.kind === 'triage' || card.kind === 'behavior'" class="ans-act" @tap="goObserve">{{ $t('wikiIn.actObserve') }}</text>
             </view>
           </template>
         </AnswerCard>

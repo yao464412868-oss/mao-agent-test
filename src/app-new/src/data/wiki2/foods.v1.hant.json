@@ -1,0 +1,1901 @@
+{
+  "version": "1.0.0",
+  "builtAt": "2026-12-20",
+  "reviewedBy": "pending-vet",
+  "items": [
+    {
+      "name": "蘋果",
+      "aliases": [
+        "蘋果果肉",
+        "紅富士"
+      ],
+      "verdict": "limit",
+      "grade": "NA",
+      "why": "果肉少量可以；籽／核含氰苷，不能吃，去核後再給",
+      "entryId": "gap_watermelon",
+      "source": "ASPCA Animal Poison Control Center",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "香蕉",
+      "aliases": [
+        "香蕉果肉"
+      ],
+      "verdict": "limit",
+      "grade": "NA",
+      "why": "本身無毒，但糖分高，少量嘗味即可，別當主食",
+      "entryId": "gap_watermelon",
+      "source": "Royal Canin 中國",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "西瓜",
+      "aliases": [
+        "西瓜果肉"
+      ],
+      "verdict": "limit",
+      "grade": "NA",
+      "why": "去籽去瓜皮，少量果肉可以；水分糖分高，別多給",
+      "entryId": "gap_watermelon",
+      "source": "ASPCA Animal Poison Control Center",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "葡萄",
+      "aliases": [
+        "青提",
+        "紅提",
+        "葡萄果肉"
+      ],
+      "verdict": "no",
+      "grade": "L2",
+      "why": "犬有明確急性腎衰風險，貓資料有限但存在個體差異，不建議冒險",
+      "entryId": null,
+      "source": "ASPCA Animal Poison Control Center",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "葡萄乾",
+      "aliases": [
+        "提子乾"
+      ],
+      "verdict": "no",
+      "grade": "L2",
+      "why": "濃縮後風險更高，貓資料有限，不建議冒險",
+      "entryId": null,
+      "source": "ASPCA Animal Poison Control Center",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "榴槤",
+      "aliases": [
+        "榴槤果肉",
+        "榴蓮"
+      ],
+      "verdict": "limit",
+      "grade": "L3",
+      "why": "高糖高脂、氣味刺激，少量也可能軟便；資料有限，不建議冒險",
+      "entryId": "gap_watermelon",
+      "source": "International Cat Care",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "藍莓",
+      "aliases": [
+        "藍莓果肉"
+      ],
+      "verdict": "limit",
+      "grade": "NA",
+      "why": "少量可以，糖分不高但仍屬零食，別替代正餐",
+      "entryId": "gap_watermelon",
+      "source": "Royal Canin 中國",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "草莓",
+      "aliases": [
+        "草莓果肉"
+      ],
+      "verdict": "limit",
+      "grade": "NA",
+      "why": "少量去蒂果肉可以，含糖，別給果醬或糖漬製品",
+      "entryId": "gap_watermelon",
+      "source": "Royal Canin 中國",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "櫻桃",
+      "aliases": [
+        "車厘子",
+        "櫻桃果肉"
+      ],
+      "verdict": "limit",
+      "grade": "L3",
+      "why": "果肉少量可以；核與梗含氰苷，誤嚼危險，務必去核去梗",
+      "entryId": "gap_watermelon",
+      "source": "ASPCA Animal Poison Control Center",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "桃子",
+      "aliases": [
+        "水蜜桃",
+        "油桃",
+        "桃肉"
+      ],
+      "verdict": "limit",
+      "grade": "L3",
+      "why": "果肉少量可以；桃核含氰苷且易卡住，務必去核",
+      "entryId": "gap_watermelon",
+      "source": "ASPCA Animal Poison Control Center",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "柿子",
+      "aliases": [
+        "西紅柿非同物",
+        "甜柿"
+      ],
+      "verdict": "limit",
+      "grade": "L3",
+      "why": "果肉少量可以；柿子可能形成胃石、引起便秘，資料有限不建議多給",
+      "entryId": "gap_watermelon",
+      "source": "International Cat Care",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "柑橘/檸檬",
+      "aliases": [
+        "橘子",
+        "橙子",
+        "檸檬",
+        "柳丁",
+        "柳橙"
+      ],
+      "verdict": "limit",
+      "grade": "L3",
+      "why": "柑橘油與果酸刺激口腔和腸胃，少量果肉可以，皮和汁別給",
+      "entryId": "gap_watermelon",
+      "source": "ASPCA Animal Poison Control Center",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "酪梨",
+      "aliases": [
+        "鱷梨",
+        "牛油果",
+        "酪梨果肉"
+      ],
+      "verdict": "limit",
+      "grade": "L3",
+      "why": "含 persin 且高脂，可能嘔吐腹瀉；貓敏感性資料有限，不建議冒險",
+      "entryId": null,
+      "source": "ASPCA Animal Poison Control Center",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "芒果",
+      "aliases": [
+        "芒果果肉",
+        "檬果"
+      ],
+      "verdict": "limit",
+      "grade": "L3",
+      "why": "少量成熟果肉可以；高糖、果皮樹脂可能刺激，資料有限不建議多給",
+      "entryId": "gap_watermelon",
+      "source": "International Cat Care",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "番茄",
+      "aliases": [
+        "西紅柿",
+        "西紅柿（番茄）",
+        "番茄果肉"
+      ],
+      "verdict": "limit",
+      "grade": "L3",
+      "why": "成熟果肉少量可以；青果、葉和梗含茄鹼，勿給",
+      "entryId": null,
+      "source": "ASPCA Animal Poison Control Center",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "胡蘿蔔",
+      "aliases": [
+        "紅蘿蔔",
+        "紅蘿蔔（胡蘿蔔）"
+      ],
+      "verdict": "limit",
+      "grade": "NA",
+      "why": "生或熟的原味胡蘿蔔少量可以，切小塊防卡；別加鹽和調料",
+      "entryId": null,
+      "source": "Royal Canin 中國",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "南瓜",
+      "aliases": [
+        "南瓜泥",
+        "金瓜"
+      ],
+      "verdict": "limit",
+      "grade": "NA",
+      "why": "不加調料的熟南瓜少量可以，纖維有助腸道；別給南瓜派餡料（含糖香料）",
+      "entryId": null,
+      "source": "Cornell Feline Health Center",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "玉米",
+      "aliases": [
+        "甜玉米",
+        "玉米粒"
+      ],
+      "verdict": "limit",
+      "grade": "L3",
+      "why": "本身少量不至於中毒，但貓難消化、易脹氣或卡喉，不建議主動餵",
+      "entryId": "human_food_bad",
+      "source": "International Cat Care",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "洋蔥",
+      "aliases": [
+        "洋蔥粉",
+        "紅蔥頭"
+      ],
+      "verdict": "toxic",
+      "grade": "L2",
+      "why": "可破壞紅血球引起海因茨小體貧血，熟食和洋蔥粉同樣危險",
+      "entryId": "onion_garlic",
+      "source": "ASPCA Animal Poison Control Center",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "大蒜",
+      "aliases": [
+        "蒜粉",
+        "蒜蓉"
+      ],
+      "verdict": "toxic",
+      "grade": "L2",
+      "why": "比洋蔥更濃縮，可致溶血性貧血，蒜粉和調味料同樣危險",
+      "entryId": "onion_garlic",
+      "source": "ASPCA Animal Poison Control Center",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "韭菜/蔥",
+      "aliases": [
+        "香蔥",
+        "韭黃",
+        "大蔥"
+      ],
+      "verdict": "toxic",
+      "grade": "L2",
+      "why": "同屬蔥屬植物，可致貧血，炒菜殘留也別給",
+      "entryId": "onion_garlic",
+      "source": "ASPCA Animal Poison Control Center",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "巧克力/可可",
+      "aliases": [
+        "可可粉",
+        "黑巧克力",
+        "牛奶巧克力"
+      ],
+      "verdict": "toxic",
+      "grade": "L1",
+      "why": "可可鹼和咖啡因可致心律不整、抽搐甚至死亡，越黑越危險",
+      "entryId": "chocolate",
+      "source": "ASPCA Animal Poison Control Center",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "咖啡",
+      "aliases": [
+        "咖啡豆",
+        "濃縮咖啡",
+        "咖啡渣"
+      ],
+      "verdict": "toxic",
+      "grade": "L2",
+      "why": "咖啡因可致躁動、心悸、抽搐；咖啡渣和豆子同等危險",
+      "entryId": null,
+      "source": "ASPCA Animal Poison Control Center",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "茶",
+      "aliases": [
+        "紅茶",
+        "綠茶",
+        "茶葉"
+      ],
+      "verdict": "toxic",
+      "grade": "L2",
+      "why": "含咖啡因和茶鹼，茶葉還含鞣酸，誤飲可致興奮與腸胃不適",
+      "entryId": null,
+      "source": "ASPCA Animal Poison Control Center",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "酒精",
+      "aliases": [
+        "啤酒",
+        "白酒",
+        "含酒精飲料"
+      ],
+      "verdict": "toxic",
+      "grade": "L2",
+      "why": "貓對乙醇極敏感，少量即可致嘔吐、共濟失調、呼吸抑制",
+      "entryId": null,
+      "source": "ASPCA Animal Poison Control Center",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "生麵團",
+      "aliases": [
+        "酵母麵團",
+        "發酵麵包團"
+      ],
+      "verdict": "no",
+      "grade": "L3",
+      "why": "酵母產氣產酒精，可致腹脹、嘔吐和酒精中毒；資料有限不建議冒險",
+      "entryId": null,
+      "source": "ASPCA Animal Poison Control Center",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "木糖醇",
+      "aliases": [
+        "木糖醇口香糖",
+        "無糖糖果"
+      ],
+      "verdict": "toxic",
+      "grade": "L3",
+      "why": "犬低血糖和肝損傷明確，貓資料有限，含木糖醇的無糖食品別給",
+      "entryId": null,
+      "source": "ASPCA Animal Poison Control Center",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "牛奶",
+      "aliases": [
+        "牛乳",
+        "全脂牛奶"
+      ],
+      "verdict": "limit",
+      "grade": "L3",
+      "why": "多數成年貓乳糖不耐，喝了可能腹瀉；幼貓用貓專用配方奶",
+      "entryId": "lactose",
+      "source": "Royal Canin 中國",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "優格",
+      "aliases": [
+        "酸奶",
+        "原味優格",
+        "原味酸奶",
+        "優酪乳"
+      ],
+      "verdict": "limit",
+      "grade": "L3",
+      "why": "乳糖較少但仍有，含糖／代糖優格更不合適；嘗一兩口即可",
+      "entryId": "lactose",
+      "source": "International Cat Care",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "起司",
+      "aliases": [
+        "奶酪",
+        "芝士",
+        "乾酪",
+        "起士"
+      ],
+      "verdict": "limit",
+      "grade": "L3",
+      "why": "高脂高鹽且含乳糖，少量可能可以，但容易軟便和發胖",
+      "entryId": "lactose",
+      "source": "Royal Canin 中國",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "熟蛋黃",
+      "aliases": [
+        "水煮蛋黃",
+        "蛋黃（熟）"
+      ],
+      "verdict": "limit",
+      "grade": "NA",
+      "why": "完全煮熟的蛋黃少量可以，含卵磷脂；不加鹽不加油",
+      "entryId": null,
+      "source": "Cornell Feline Health Center",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "生蛋清",
+      "aliases": [
+        "生蛋白",
+        "生雞蛋清"
+      ],
+      "verdict": "no",
+      "grade": "L3",
+      "why": "生蛋清含抗生物素蛋白，長期吃可致生物素缺乏，且有沙門氏菌風險",
+      "entryId": null,
+      "source": "ASPCA Animal Poison Control Center",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "雞胸肉",
+      "aliases": [
+        "白水煮雞胸",
+        "雞胸",
+        "雞胸肉（低脂）"
+      ],
+      "verdict": "safe",
+      "grade": "NA",
+      "why": "白水煮熟、無鹽無調料、去骨去皮的雞胸肉可以少量作為零食",
+      "entryId": null,
+      "source": "Royal Canin 中國",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "牛肉",
+      "aliases": [
+        "瘦牛肉",
+        "熟牛肉"
+      ],
+      "verdict": "safe",
+      "grade": "NA",
+      "why": "不加調料的熟瘦肉少量可以；別給調味牛肉乾和肥肉",
+      "entryId": null,
+      "source": "Royal Canin 中國",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "魚",
+      "aliases": [
+        "魚肉",
+        "鮭魚",
+        "鮪魚",
+        "三文魚",
+        "金槍魚"
+      ],
+      "verdict": "limit",
+      "grade": "L3",
+      "why": "煮熟去刺的魚肉少量可以；生魚含硫胺素酶、魚刺易卡喉，不建議生餵",
+      "entryId": null,
+      "source": "Cornell Feline Health Center",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "蝦",
+      "aliases": [
+        "蝦仁",
+        "基圍蝦",
+        "蝦子",
+        "白蝦"
+      ],
+      "verdict": "limit",
+      "grade": "L3",
+      "why": "煮熟去殼的蝦肉少量可以，但膽固醇和鈉偏高，別常吃",
+      "entryId": null,
+      "source": "International Cat Care",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "動物肝臟",
+      "aliases": [
+        "雞肝",
+        "豬肝",
+        "牛肝"
+      ],
+      "verdict": "limit",
+      "grade": "L3",
+      "why": "維生素 A 極高，少量偶爾可以，多吃會中毒；必須煮熟",
+      "entryId": null,
+      "source": "Royal Canin 中國",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "生肉",
+      "aliases": [
+        "生雞肉",
+        "生牛肉"
+      ],
+      "verdict": "no",
+      "grade": "L3",
+      "why": "有細菌和寄生蟲風險，家庭自製生食資料有限，不建議冒險",
+      "entryId": null,
+      "source": "Cornell Feline Health Center",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "熟雞骨/魚骨",
+      "aliases": [
+        "雞骨頭",
+        "魚刺",
+        "熟骨頭"
+      ],
+      "verdict": "toxic",
+      "grade": "L2",
+      "why": "煮熟的骨頭易碎裂，可刺穿食道腸道或造成梗阻，必須就醫",
+      "entryId": null,
+      "source": "ASPCA Animal Poison Control Center",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "火腿腸",
+      "aliases": [
+        "火腿",
+        "午餐肉",
+        "火腿片"
+      ],
+      "verdict": "no",
+      "grade": "L3",
+      "why": "高鈉、防腐劑和澱粉，長期吃加重腎臟負擔，別給人食製品",
+      "entryId": "human_food_bad",
+      "source": "Royal Canin 中國",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "香腸/培根",
+      "aliases": [
+        "臘腸",
+        "培根",
+        "煙肉",
+        "燻肉"
+      ],
+      "verdict": "no",
+      "grade": "L3",
+      "why": "高鹽高脂且常含蒜蔥調味，可能同時觸發貧血和胰腺炎風險",
+      "entryId": "onion_garlic",
+      "source": "ASPCA Animal Poison Control Center",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "鹽/鹹食",
+      "aliases": [
+        "食鹽",
+        "鹹魚",
+        "醃製品"
+      ],
+      "verdict": "toxic",
+      "grade": "L2",
+      "why": "貓對鈉耐受低，大量攝入可致食鹽中毒、腦水腫，出現嘔吐抽搐要急診",
+      "entryId": null,
+      "source": "ASPCA Animal Poison Control Center",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "糖果",
+      "aliases": [
+        "硬糖",
+        "軟糖",
+        "奶糖"
+      ],
+      "verdict": "no",
+      "grade": "L3",
+      "why": "糖分傷牙、易發胖，無糖款可能含木糖醇；資料有限不建議給",
+      "entryId": "human_food_bad",
+      "source": "Royal Canin 中國",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "冰淇淋",
+      "aliases": [
+        "雪糕",
+        "冰激凌",
+        "霜淇淋"
+      ],
+      "verdict": "no",
+      "grade": "L3",
+      "why": "乳糖、糖和奶油都可能引起腹瀉發胖，還可能含木糖醇或巧克力",
+      "entryId": "lactose",
+      "source": "International Cat Care",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "蘑菇",
+      "aliases": [
+        "菌菇",
+        "野蘑菇"
+      ],
+      "verdict": "no",
+      "grade": "L3",
+      "why": "野生蘑菇品種難辨，可能有毒；食用品種對貓也無必要，不建議冒險",
+      "entryId": null,
+      "source": "ASPCA Animal Poison Control Center",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "菠菜",
+      "aliases": [
+        "菠菜葉"
+      ],
+      "verdict": "limit",
+      "grade": "L3",
+      "why": "草酸高，長期大量吃可能影響泌尿系統；汆燙後極少量可以",
+      "entryId": null,
+      "source": "International Cat Care",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "青花菜",
+      "aliases": [
+        "西蘭花",
+        "綠花椰菜",
+        "綠花菜",
+        "青花椰菜"
+      ],
+      "verdict": "limit",
+      "grade": "L3",
+      "why": "少量汆燙可以，多吃會脹氣；莖塊大易卡喉，切碎",
+      "entryId": null,
+      "source": "Royal Canin 中國",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "豌豆",
+      "aliases": [
+        "青豆",
+        "豌豆粒"
+      ],
+      "verdict": "limit",
+      "grade": "L3",
+      "why": "少量熟豌豆可以，含碳水較高，別當日常零食；貓並不缺這口",
+      "entryId": null,
+      "source": "International Cat Care",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "貓草",
+      "aliases": [
+        "小麥草",
+        "大麥草",
+        "燕麥草"
+      ],
+      "verdict": "safe",
+      "grade": "NA",
+      "why": "貓草是禾本科嫩草，少量啃食有助吐出毛球；別給噴過農藥的草",
+      "entryId": null,
+      "source": "International Cat Care",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "百合",
+      "aliases": [
+        "百合花",
+        "香水百合",
+        "亞洲百合"
+      ],
+      "verdict": "toxic",
+      "grade": "L1",
+      "why": "極少劑量即可致貓急性腎衰，花粉和水也危險，誤食立刻急診",
+      "entryId": "lily_poisoning",
+      "source": "ASPCA Animal Poison Control Center",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "金針花",
+      "aliases": [
+        "黃花菜",
+        "萱草",
+        "金針菜"
+      ],
+      "verdict": "toxic",
+      "grade": "L1",
+      "why": "萱草屬與百合同屬高危，可致急性腎衰，花葉花粉都別接觸",
+      "entryId": "lily_poisoning",
+      "source": "ASPCA Animal Poison Control Center",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "杜鵑花",
+      "aliases": [
+        "映山紅",
+        "azalea"
+      ],
+      "verdict": "toxic",
+      "grade": "L2",
+      "why": "含木藜蘆烷類毒素，誤食可致嘔吐、流涎、心律異常",
+      "entryId": null,
+      "source": "ASPCA Animal Poison Control Center",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "綠蘿",
+      "aliases": [
+        "綠蘿藤",
+        "黃金葛"
+      ],
+      "verdict": "no",
+      "grade": "L3",
+      "why": "含不溶性草酸鈣，啃咬會口腔腫痛流涎；貓別接觸",
+      "entryId": null,
+      "source": "ASPCA Animal Poison Control Center",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "龜背竹",
+      "aliases": [
+        "龜背芋",
+        "蓬萊蕉"
+      ],
+      "verdict": "no",
+      "grade": "L3",
+      "why": "含草酸鈣針晶，誤食口腔腫痛、流口水；放高處別讓貓啃",
+      "entryId": null,
+      "source": "ASPCA Animal Poison Control Center",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "聖誕紅",
+      "aliases": [
+        "一品紅",
+        "聖誕花"
+      ],
+      "verdict": "limit",
+      "grade": "L3",
+      "why": "毒性常被誇大，多只是輕微口腔刺激；仍不建議讓貓啃咬",
+      "entryId": null,
+      "source": "ASPCA Animal Poison Control Center",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "精油（茶樹/薄荷/尤加利）",
+      "aliases": [
+        "茶樹精油",
+        "薄荷精油",
+        "尤加利精油",
+        "香薰油",
+        "香精油"
+      ],
+      "verdict": "toxic",
+      "grade": "L2",
+      "why": "貓代謝精油能力差，皮膚塗抹或香薰都可致中毒、肝損傷，別用於貓",
+      "entryId": null,
+      "source": "ASPCA Animal Poison Control Center",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "狗用驅蟲藥（除蟲菊酯）",
+      "aliases": [
+        "氯菊酯",
+        "permethrin",
+        "犬用體外驅蟲滴劑"
+      ],
+      "verdict": "toxic",
+      "grade": "L1",
+      "why": "除蟲菊酯對貓極毒，可致抽搐和死亡，犬用滴劑絕不能用在貓身上",
+      "entryId": "permethrin_poisoning",
+      "source": "ASPCA Animal Poison Control Center",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "老鼠藥",
+      "aliases": [
+        "滅鼠劑",
+        "殺鼠藥",
+        "蟑螂藥"
+      ],
+      "verdict": "toxic",
+      "grade": "L1",
+      "why": "抗凝血類可致內出血，數天內看起來正常也會致命，誤食立刻急診",
+      "entryId": null,
+      "source": "ASPCA Animal Poison Control Center",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "蜂蜜",
+      "aliases": [
+        "蜂蜜糖漿"
+      ],
+      "verdict": "limit",
+      "grade": "L3",
+      "why": "無明確毒性但純糖，幼貓有肉毒桿菌風險；資料有限不建議主動餵",
+      "entryId": null,
+      "source": "International Cat Care",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "熟米飯",
+      "aliases": [
+        "白米飯",
+        "米飯"
+      ],
+      "verdict": "limit",
+      "grade": "NA",
+      "why": "原味白米飯少量可以，常用於短期調理腸胃；別加油鹽或醬油",
+      "entryId": null,
+      "source": "Royal Canin 中國",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "雞蛋",
+      "aliases": [
+        "雞蛋（熟）",
+        "白煮蛋",
+        "水煮蛋"
+      ],
+      "verdict": "limit",
+      "grade": "NA",
+      "why": "完全煮熟的雞蛋少量可以，不加鹽油；生蛋清別餵（抗生物素＋細菌風險）",
+      "entryId": null,
+      "source": "Cornell Feline Health Center",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "豬肉",
+      "aliases": [
+        "豬瘦肉",
+        "豬里肌",
+        "瘦豬肉"
+      ],
+      "verdict": "safe",
+      "grade": "NA",
+      "why": "瘦豬肉煮熟、不加鹽和調料少量可以；肥肉、臘肉和調味肉乾別給",
+      "entryId": null,
+      "source": "Royal Canin 中國",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "鴨肉",
+      "aliases": [
+        "鴨胸肉",
+        "鴨腿肉",
+        "老鴨湯"
+      ],
+      "verdict": "limit",
+      "grade": "NA",
+      "why": "去皮去骨的原味熟鴨肉少量可以，脂肪偏高；烤鴨帶蔥和甜麵醬，不能給",
+      "entryId": null,
+      "source": "Royal Canin 中國",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "羊肉",
+      "aliases": [
+        "羊腿肉",
+        "羊肉片",
+        "羊排"
+      ],
+      "verdict": "limit",
+      "grade": "NA",
+      "why": "瘦肉煮熟不加調料少量可以；肥羊肉和調料重的烤羊排別給",
+      "entryId": null,
+      "source": "Royal Canin 中國",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "鮭魚",
+      "aliases": [
+        "三文魚",
+        "三文魚排",
+        "熟三文魚",
+        "鮭魚排",
+        "熟鮭魚"
+      ],
+      "verdict": "limit",
+      "grade": "L3",
+      "why": "徹底煮熟去刺的少量可以；生鮭魚有細菌和寄生蟲風險，高脂也別多餵",
+      "entryId": null,
+      "source": "Cornell Feline Health Center",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "鮪魚",
+      "aliases": [
+        "金槍魚",
+        "吞拿魚",
+        "金槍魚罐頭",
+        "鮪魚罐頭"
+      ],
+      "verdict": "limit",
+      "grade": "L3",
+      "why": "人吃的鮪魚罐頭鹽和汞偏高，只能偶爾極少量；別當主食長期餵",
+      "entryId": null,
+      "source": "Cornell Feline Health Center",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "魷魚",
+      "aliases": [
+        "魷魚鬚",
+        "魷魚絲",
+        "魷魚圈"
+      ],
+      "verdict": "limit",
+      "grade": "L3",
+      "why": "煮熟去軟骨的原味少量可以；生魷魚有寄生蟲風險，魷魚絲高鹽高糖別給",
+      "entryId": null,
+      "source": "Cornell Feline Health Center",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "章魚",
+      "aliases": [
+        "八爪魚",
+        "章魚足",
+        "章魚小丸子"
+      ],
+      "verdict": "limit",
+      "grade": "L3",
+      "why": "煮熟切碎的原味少量可以；生章魚難嚼且帶菌，章魚小丸子含調料別給",
+      "entryId": null,
+      "source": "International Cat Care",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "貝類",
+      "aliases": [
+        "扇貝",
+        "蛤蜊",
+        "生蠔",
+        "青口",
+        "花甲",
+        "蛤蠣"
+      ],
+      "verdict": "limit",
+      "grade": "L3",
+      "why": "煮熟去殼的原味貝肉極少量可以；生貝類帶菌且可能致敏，不建議冒險",
+      "entryId": null,
+      "source": "International Cat Care",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "熟蛋白",
+      "aliases": [
+        "煮熟的蛋白",
+        "蛋白（熟）"
+      ],
+      "verdict": "limit",
+      "grade": "NA",
+      "why": "完全煮熟的蛋白少量可以；生蛋白含抗生物素蛋白且帶菌，不能餵",
+      "entryId": null,
+      "source": "Cornell Feline Health Center",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "鵪鶉蛋",
+      "aliases": [
+        "熟鵪鶉蛋",
+        "鵪鶉蛋（熟）"
+      ],
+      "verdict": "limit",
+      "grade": "NA",
+      "why": "全熟去殼的原味少量可以；生鵪鶉蛋同樣有沙門氏菌風險，別餵",
+      "entryId": null,
+      "source": "PDSA",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "奶油",
+      "aliases": [
+        "黃油",
+        "無鹽奶油",
+        "牛油",
+        "牛油塊",
+        "butter"
+      ],
+      "verdict": "limit",
+      "grade": "L3",
+      "why": "無鹽奶油舔一點無明確毒性，但幾乎全是脂肪，易軟便甚至誘發胰腺炎",
+      "entryId": null,
+      "source": "PDSA",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "鮮奶油",
+      "aliases": [
+        "奶油（鮮奶油）",
+        "淡奶油",
+        "稀奶油",
+        "蛋糕鮮奶油",
+        "奶蓋"
+      ],
+      "verdict": "no",
+      "grade": "L3",
+      "why": "高脂高糖，鮮奶油蛋糕還可能含巧克力或木糖醇；易軟便、誘發胰腺炎",
+      "entryId": null,
+      "source": "PDSA",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "奶茶",
+      "aliases": [
+        "珍珠奶茶",
+        "奶茶粉",
+        "沖泡奶茶"
+      ],
+      "verdict": "no",
+      "grade": "L3",
+      "why": "含茶和糖，有些還加巧克力或木糖醇；咖啡因對貓有害，不能給",
+      "entryId": null,
+      "source": "ASPCA Animal Poison Control Center",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "汽水/碳酸飲料",
+      "aliases": [
+        "汽水",
+        "可樂",
+        "雪碧",
+        "碳酸飲料",
+        "氣泡水",
+        "芬達"
+      ],
+      "verdict": "no",
+      "grade": "L3",
+      "why": "高糖和磷酸，可樂類還含咖啡因；氣泡刺激腸胃，貓不能喝",
+      "entryId": null,
+      "source": "ASPCA Animal Poison Control Center",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "果汁",
+      "aliases": [
+        "橙汁",
+        "柳橙汁",
+        "蘋果汁",
+        "葡萄汁",
+        "鮮榨果汁"
+      ],
+      "verdict": "no",
+      "grade": "L3",
+      "why": "糖分高又不能替代飲水，葡萄汁等還有風險；不建議給任何果汁",
+      "entryId": null,
+      "source": "International Cat Care",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "堅果（混合）",
+      "aliases": [
+        "混合堅果",
+        "每日堅果",
+        "堅果"
+      ],
+      "verdict": "no",
+      "grade": "L3",
+      "why": "高脂易軟便，顆粒小易嗆，霉變的還可能含毒素；不建議餵",
+      "entryId": null,
+      "source": "ASPCA Animal Poison Control Center",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "夏威夷果",
+      "aliases": [
+        "澳洲堅果",
+        "夏威夷果仁",
+        "夏威夷豆"
+      ],
+      "verdict": "no",
+      "grade": "L3",
+      "why": "犬吃後明確出現無力、嘔吐、震顫；貓資料有限，不建議冒險",
+      "entryId": null,
+      "source": "ASPCA Animal Poison Control Center",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "杏仁",
+      "aliases": [
+        "巴旦木",
+        "苦杏仁",
+        "杏仁乾",
+        "杏仁露"
+      ],
+      "verdict": "no",
+      "grade": "L3",
+      "why": "苦杏仁含氰苷可致中毒；甜杏仁也高脂難消化易嗆，不建議餵",
+      "entryId": null,
+      "source": "ASPCA Animal Poison Control Center",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "核桃",
+      "aliases": [
+        "核桃仁",
+        "碧根果",
+        "山核桃"
+      ],
+      "verdict": "no",
+      "grade": "L3",
+      "why": "高脂難消化，霉變核桃可產生神經毒素引起震顫；帶殼更易卡喉",
+      "entryId": null,
+      "source": "ASPCA Animal Poison Control Center",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "花生",
+      "aliases": [
+        "花生米",
+        "花生醬",
+        "熟花生"
+      ],
+      "verdict": "limit",
+      "grade": "L3",
+      "why": "極少量原味花生偶爾可以，但高脂易脹氣；鹹味、霉變或含木糖醇的別給",
+      "entryId": null,
+      "source": "ASPCA Animal Poison Control Center",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "瓜子",
+      "aliases": [
+        "葵花籽",
+        "葵瓜子",
+        "南瓜子",
+        "西瓜子"
+      ],
+      "verdict": "no",
+      "grade": "L3",
+      "why": "高脂，鹽焗瓜子鈉更高，嗑瓜子時別順手餵貓",
+      "entryId": null,
+      "source": "PDSA",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "爆米花",
+      "aliases": [
+        "玉米花",
+        "奶油爆米花",
+        "焦糖爆米花"
+      ],
+      "verdict": "no",
+      "grade": "L3",
+      "why": "高鹽高油或高糖，顆粒小易嗆入氣管，不建議餵",
+      "entryId": null,
+      "source": "PDSA",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "薯片",
+      "aliases": [
+        "炸薯片",
+        "洋芋片",
+        "馬鈴薯片",
+        "土豆片"
+      ],
+      "verdict": "no",
+      "grade": "L3",
+      "why": "高鹽高油，調味薯片還可能含洋蔥蒜粉，屬於不能餵的人零食",
+      "entryId": "human_food_bad",
+      "source": "ASPCA Animal Poison Control Center",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "麵包",
+      "aliases": [
+        "吐司",
+        "全麥麵包",
+        "麵包片"
+      ],
+      "verdict": "limit",
+      "grade": "NA",
+      "why": "少量原味熟麵包可以，但只有碳水；含葡萄乾、巧克力或木糖醇的不能給",
+      "entryId": null,
+      "source": "Royal Canin 中國",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "饅頭",
+      "aliases": [
+        "白饅頭",
+        "花捲",
+        "刀切饅頭"
+      ],
+      "verdict": "limit",
+      "grade": "NA",
+      "why": "原味白饅頭少量可以，別蘸菜湯；帶蔥油、肉餡或糖的別給",
+      "entryId": null,
+      "source": "Royal Canin 中國",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "麵條",
+      "aliases": [
+        "掛麵",
+        "白麵條",
+        "陽春麵"
+      ],
+      "verdict": "limit",
+      "grade": "NA",
+      "why": "原味煮熟的麵條少量可以，別帶湯料和調料；澱粉多會佔去正餐份量",
+      "entryId": null,
+      "source": "Royal Canin 中國",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "燕麥",
+      "aliases": [
+        "燕麥片",
+        "麥片",
+        "即食燕麥"
+      ],
+      "verdict": "limit",
+      "grade": "NA",
+      "why": "原味熟燕麥少量可以；奶味、甜味即食麥片含糖和乳製品，別給",
+      "entryId": null,
+      "source": "PDSA",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "地瓜",
+      "aliases": [
+        "番薯",
+        "紅薯",
+        "烤地瓜",
+        "烤紅薯",
+        "甘藷"
+      ],
+      "verdict": "limit",
+      "grade": "NA",
+      "why": "煮熟的原味地瓜少量可以；生地瓜難消化，糖炒或加奶油的做法別給",
+      "entryId": null,
+      "source": "Royal Canin 中國",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "馬鈴薯",
+      "aliases": [
+        "土豆",
+        "洋芋",
+        "馬鈴薯泥",
+        "土豆泥"
+      ],
+      "verdict": "limit",
+      "grade": "L3",
+      "why": "煮熟的原味馬鈴薯少量可以；生馬鈴薯、發芽或發綠的皮含龍葵鹼，不能餵",
+      "entryId": null,
+      "source": "ASPCA Animal Poison Control Center",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "茄子",
+      "aliases": [
+        "紫茄子",
+        "長茄子",
+        "烤茄子"
+      ],
+      "verdict": "limit",
+      "grade": "L3",
+      "why": "成熟茄子煮熟少量可以；茄子的葉和莖含茄鹼，別讓貓啃",
+      "entryId": null,
+      "source": "ASPCA Animal Poison Control Center",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "黃瓜",
+      "aliases": [
+        "青瓜",
+        "黃瓜片",
+        "水果黃瓜",
+        "小黃瓜"
+      ],
+      "verdict": "limit",
+      "grade": "NA",
+      "why": "少量去皮去籽的黃瓜可以，水分多沒負擔；別蘸醬或調料",
+      "entryId": null,
+      "source": "PDSA",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "青椒",
+      "aliases": [
+        "甜椒",
+        "彩椒",
+        "燈籠椒"
+      ],
+      "verdict": "limit",
+      "grade": "NA",
+      "why": "不辣的甜椒、彩椒去籽少量可以；帶辣味的和辣椒葉別給",
+      "entryId": null,
+      "source": "ASPCA Animal Poison Control Center",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "辣椒",
+      "aliases": [
+        "紅辣椒",
+        "小米辣",
+        "辣椒油",
+        "辣椒粉"
+      ],
+      "verdict": "no",
+      "grade": "L3",
+      "why": "辣椒素刺激口腔和腸胃，會腹痛流涎；辣椒葉含茄鹼，不能碰",
+      "entryId": null,
+      "source": "ASPCA Animal Poison Control Center",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "芹菜",
+      "aliases": [
+        "西芹",
+        "芹菜葉",
+        "藥芹"
+      ],
+      "verdict": "limit",
+      "grade": "NA",
+      "why": "少量切碎的芹菜可以，但老筋大塊容易卡喉，貓也沒必要吃",
+      "entryId": null,
+      "source": "PDSA",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "生菜",
+      "aliases": [
+        "球生菜",
+        "油麥菜",
+        "羅馬生菜",
+        "萵苣"
+      ],
+      "verdict": "limit",
+      "grade": "NA",
+      "why": "少量洗淨生菜可以，基本只有水；吃多了也容易軟便",
+      "entryId": null,
+      "source": "Royal Canin 中國",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "高麗菜",
+      "aliases": [
+        "卷心菜",
+        "包菜",
+        "圓白菜",
+        "甘藍",
+        "紫甘藍",
+        "甘藍菜",
+        "包心菜"
+      ],
+      "verdict": "limit",
+      "grade": "L3",
+      "why": "少量汆燙可以；十字花科吃多易脹氣，長期大量還可能影響甲狀腺",
+      "entryId": null,
+      "source": "International Cat Care",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "白花椰菜",
+      "aliases": [
+        "花椰菜",
+        "菜花",
+        "白花菜",
+        "花菜",
+        "白菜花"
+      ],
+      "verdict": "limit",
+      "grade": "L3",
+      "why": "花球少量汆燙可以，莖塊大易卡要切碎；吃多脹氣，別當主食",
+      "entryId": null,
+      "source": "Royal Canin 中國",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "豆角",
+      "aliases": [
+        "四季豆",
+        "芸豆",
+        "扁豆",
+        "敏豆",
+        "豆角絲"
+      ],
+      "verdict": "limit",
+      "grade": "L3",
+      "why": "必須徹底煮熟；生豆角含凝集素，可引起嘔吐腹瀉，熟也不建議多餵",
+      "entryId": null,
+      "source": "科普中國",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "豆腐",
+      "aliases": [
+        "北豆腐",
+        "嫩豆腐",
+        "內酯豆腐",
+        "板豆腐"
+      ],
+      "verdict": "limit",
+      "grade": "NA",
+      "why": "原味豆腐少量可以；植物蛋白不適合當貓的主食，麻辣、醃製豆腐別給",
+      "entryId": null,
+      "source": "Royal Canin 中國",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "豆漿",
+      "aliases": [
+        "黃豆漿",
+        "無糖豆漿",
+        "現磨豆漿"
+      ],
+      "verdict": "no",
+      "grade": "L3",
+      "why": "植物蛋白貓不需要，還易脹氣；沒煮透的豆漿含皂苷等刺激物",
+      "entryId": null,
+      "source": "科普中國",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "生魚",
+      "aliases": [
+        "生魚片",
+        "魚生",
+        "刺身",
+        "鮭魚刺身",
+        "三文魚刺身"
+      ],
+      "verdict": "no",
+      "grade": "L3",
+      "why": "生魚含硫胺素酶，長期吃可致維生素 B1 缺乏；還有寄生蟲和細菌",
+      "entryId": null,
+      "source": "Cornell Feline Health Center",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "海苔/紫菜",
+      "aliases": [
+        "海苔",
+        "紫菜",
+        "即食海苔",
+        "海苔片",
+        "壽司海苔"
+      ],
+      "verdict": "no",
+      "grade": "L3",
+      "why": "即食海苔紫菜高鹽且調味重，碘也高；甲狀腺有問題的貓尤其別餵",
+      "entryId": null,
+      "source": "International Cat Care",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "荔枝",
+      "aliases": [
+        "妃子笑",
+        "荔枝肉",
+        "荔枝乾"
+      ],
+      "verdict": "limit",
+      "grade": "L3",
+      "why": "高糖，去核後極少量果肉可以；資料有限，不建議主動餵",
+      "entryId": null,
+      "source": "International Cat Care",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "龍眼",
+      "aliases": [
+        "桂圓",
+        "桂圓肉",
+        "龍眼乾"
+      ],
+      "verdict": "limit",
+      "grade": "L3",
+      "why": "高糖，去殼去核極少量可以；糖分太高易軟便，不建議多給",
+      "entryId": null,
+      "source": "International Cat Care",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "奇異果",
+      "aliases": [
+        "獼猴桃",
+        "奇異果果肉",
+        "獼猴桃果肉"
+      ],
+      "verdict": "limit",
+      "grade": "NA",
+      "why": "去皮少量果肉可以，酸度較高可能軟便；籽多，別多餵",
+      "entryId": null,
+      "source": "International Cat Care",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "火龍果",
+      "aliases": [
+        "紅心火龍果",
+        "白心火龍果",
+        "紅龍果"
+      ],
+      "verdict": "limit",
+      "grade": "NA",
+      "why": "少量果肉可以，籽多難消化；紅心火龍果會讓便便變紅，別慌",
+      "entryId": null,
+      "source": "International Cat Care",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "柚子",
+      "aliases": [
+        "蜜柚",
+        "紅心柚",
+        "西柚",
+        "葡萄柚",
+        "沙田柚",
+        "文旦"
+      ],
+      "verdict": "limit",
+      "grade": "L3",
+      "why": "同屬柑橘類，果酸和精油刺激腸胃；皮和汁別給，資料有限不建議冒險",
+      "entryId": null,
+      "source": "ASPCA Animal Poison Control Center",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "石榴",
+      "aliases": [
+        "石榴籽",
+        "軟籽石榴"
+      ],
+      "verdict": "limit",
+      "grade": "L3",
+      "why": "果肉少量可以，籽多難消化可能堵腸道；果皮和隔膜別給",
+      "entryId": null,
+      "source": "International Cat Care",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "鳳梨",
+      "aliases": [
+        "菠蘿",
+        "鳳梨塊",
+        "鳳梨乾",
+        "菠蘿塊",
+        "菠蘿乾"
+      ],
+      "verdict": "limit",
+      "grade": "L3",
+      "why": "少量果肉可以，酸度高且含鳳梨蛋白酶，可能刺激口腔引起軟便",
+      "entryId": null,
+      "source": "International Cat Care",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "椰子",
+      "aliases": [
+        "椰肉",
+        "椰汁",
+        "椰蓉",
+        "椰奶"
+      ],
+      "verdict": "limit",
+      "grade": "L3",
+      "why": "少量原味椰肉可以，高脂易軟便；椰汁飲料和椰蓉零食含糖別給",
+      "entryId": null,
+      "source": "ASPCA Animal Poison Control Center",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "板栗",
+      "aliases": [
+        "栗子",
+        "糖炒栗子",
+        "熟板栗"
+      ],
+      "verdict": "limit",
+      "grade": "NA",
+      "why": "煮熟去殼的原味板栗少量可以，澱粉高；糖炒栗子和帶殼的別給",
+      "entryId": null,
+      "source": "Royal Canin 中國",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "魚肝油",
+      "aliases": [
+        "鱈魚肝油",
+        "魚肝油滴劑",
+        "cod liver oil"
+      ],
+      "verdict": "no",
+      "grade": "L2",
+      "why": "維生素 A、D 含量很高，過量可致中毒和骨骼損傷，別自行給貓補",
+      "entryId": null,
+      "source": "ASPCA Animal Poison Control Center",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "蘆薈",
+      "aliases": [
+        "蘆薈膠",
+        "庫拉索蘆薈",
+        "木立蘆薈",
+        "蘆薈葉"
+      ],
+      "verdict": "toxic",
+      "grade": "L3",
+      "why": "含蒽醌類，誤食可致嘔吐、腹瀉、精神差；蘆薈膠和葉片都別讓貓舔",
+      "entryId": null,
+      "source": "ASPCA Animal Poison Control Center",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "水仙",
+      "aliases": [
+        "水仙花",
+        "中國水仙",
+        "narcissus"
+      ],
+      "verdict": "toxic",
+      "grade": "L2",
+      "why": "全株有毒，球莖毒性最高，含石蒜鹼，可致嘔吐、流涎甚至抽搐",
+      "entryId": null,
+      "source": "ASPCA Animal Poison Control Center",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "鬱金香",
+      "aliases": [
+        "鬱金香花",
+        "tulip"
+      ],
+      "verdict": "toxic",
+      "grade": "L2",
+      "why": "含鬱金香苷，球莖毒性最高，誤食會流涎、嘔吐、腹瀉",
+      "entryId": null,
+      "source": "ASPCA Animal Poison Control Center",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "夾竹桃",
+      "aliases": [
+        "夾竹桃花",
+        "oleander"
+      ],
+      "verdict": "toxic",
+      "grade": "L1",
+      "why": "含強心苷，極少量就可能致心律不整甚至死亡，誤食立刻急診",
+      "entryId": null,
+      "source": "ASPCA Animal Poison Control Center",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "風信子",
+      "aliases": [
+        "風信子花",
+        "hyacinth"
+      ],
+      "verdict": "toxic",
+      "grade": "L2",
+      "why": "球莖毒性最高，誤食可致流涎、嘔吐、腹瀉；種球別放貓夠得到的地方",
+      "entryId": null,
+      "source": "ASPCA Animal Poison Control Center",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "萬年青",
+      "aliases": [
+        "廣東萬年青",
+        "花葉萬年青",
+        "黛粉葉"
+      ],
+      "verdict": "no",
+      "grade": "L3",
+      "why": "常見觀賞萬年青多含草酸鈣針晶，啃咬會口腔灼痛、流涎，別讓貓碰",
+      "entryId": null,
+      "source": "ASPCA Animal Poison Control Center",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "滴水觀音",
+      "aliases": [
+        "滴水蓮",
+        "海芋",
+        "巨型海芋",
+        "姑婆芋"
+      ],
+      "verdict": "no",
+      "grade": "L3",
+      "why": "含草酸鈣針晶，啃咬會口腔灼痛、流涎腫脹；汁液別碰眼睛",
+      "entryId": null,
+      "source": "ASPCA Animal Poison Control Center",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "蚊香/電蚊香液",
+      "aliases": [
+        "蚊香",
+        "電蚊香",
+        "電蚊香液",
+        "滅蚊液",
+        "蚊香片"
+      ],
+      "verdict": "toxic",
+      "grade": "L2",
+      "why": "含除蟲菊酯，貓代謝差；誤舔蚊香液會流涎、震顫、抽搐，煙也刺激呼吸道",
+      "entryId": "permethrin_poisoning",
+      "source": "ASPCA Animal Poison Control Center",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "樟腦丸",
+      "aliases": [
+        "樟腦球",
+        "衛生球",
+        "臭丸",
+        "萘丸"
+      ],
+      "verdict": "toxic",
+      "grade": "L2",
+      "why": "含樟腦、萘或對二氯苯，誤食可致嘔吐、震顫、抽搐甚至溶血",
+      "entryId": null,
+      "source": "ASPCA Animal Poison Control Center",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "乾燥劑",
+      "aliases": [
+        "矽膠乾燥劑",
+        "生石灰乾燥劑",
+        "脫氧劑",
+        "防潮珠"
+      ],
+      "verdict": "no",
+      "grade": "L3",
+      "why": "矽膠多無毒但會刺激腸胃；生石灰、氯化鈣會灼傷口腔，誤食別催吐",
+      "entryId": null,
+      "source": "ASPCA Animal Poison Control Center",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "洗手液/洗潔精",
+      "aliases": [
+        "洗手液",
+        "洗潔精",
+        "洗潔液",
+        "果蔬洗潔精",
+        "洗碗精"
+      ],
+      "verdict": "no",
+      "grade": "L3",
+      "why": "界面活性劑刺激口腔，誤舔會流涎、嘔吐；免洗酒精洗手液按酒精中毒處理",
+      "entryId": null,
+      "source": "ASPCA Animal Poison Control Center",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "name": "漂白水",
+      "aliases": [
+        "84消毒液",
+        "漂白劑",
+        "次氯酸鈉",
+        "含氯消毒液"
+      ],
+      "verdict": "toxic",
+      "grade": "L2",
+      "why": "次氯酸鈉腐蝕性強，誤舔原液會灼傷口腔食道；稀釋用後要清水擦淨",
+      "entryId": null,
+      "source": "ASPCA Animal Poison Control Center",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    }
+  ]
+}

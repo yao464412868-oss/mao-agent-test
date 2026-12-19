@@ -11,6 +11,7 @@ import type { UrgentHit } from './types'
 
 const PUNC = /[\s，。！？、,.!?:：;；""''「」『』（）()【】\[\]…·—_\-/\\~`]/g
 const norm = (s: string) => String(s || '').toLowerCase().replace(PUNC, '')
+const isHantT = () => { try { return (localStorage.getItem('cat_locale_v1') || '') === 'zh-Hant' } catch { return false } }
 
 /** L1 词表：只有真正「立刻去医院」的说法才进来 */
 const L1_WORDS = [
@@ -59,9 +60,9 @@ export function detectUrgent(text: string): UrgentHit | null {
       entryId: m.entryId,
       cardId: m.cardId,
       reason: m.reason,
-      script: '先别在家观察。这个可能很急，我现在就把对应的处理卡翻给你——照上面做，同时联系医院。'
+      script: isHantT() ? '先別在家觀察。這個可能很急，我現在就把對應的處理卡翻給你看——照上面做，同時聯絡醫院。' : '先别在家观察。这个可能很急，我现在就把对应的处理卡翻给你——照上面做，同时联系医院。'
     }
   }
   if (!looksUrgent(s)) return null
-  return { level: 'L1', reason: 'general', script: '先别在家观察。这个可能很急，我现在就把急诊那页翻给你，先看「别等」那几条。' }
+  return { level: 'L1', reason: 'general', script: isHantT() ? '先別在家觀察。這個可能很急，我現在就把急診那頁翻給你看，先看「別等」那幾條。' : '先别在家观察。这个可能很急，我现在就把急诊那页翻给你，先看「别等」那几条。' }
 }

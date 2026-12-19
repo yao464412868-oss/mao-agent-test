@@ -1,0 +1,256 @@
+{
+  "version": "1.0.0",
+  "builtAt": "2026-12-20",
+  "cards": [
+    {
+      "id": "t_urine",
+      "kind": "triage",
+      "entryId": "urinary_obstruction",
+      "title": "尿不出來（可能尿閉）",
+      "triage": "L1",
+      "lead": "公貓蹲不出+叫+舔尿道 = 急症，立刻去醫院（24–48h 可致死）。",
+      "now": [
+        "馬上聯絡 24 小時醫院",
+        "別按壓肚子、別餵藥",
+        "記錄最後一次正常排尿時間"
+      ],
+      "dont": [
+        "別在家等",
+        "別催尿或按壓腹部"
+      ],
+      "red": [
+        "一滴都尿不出",
+        "蹲很久只滴幾滴",
+        "肚子發硬、叫"
+      ],
+      "source": "Cornell Feline Health Center",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "id": "t_choc",
+      "kind": "triage",
+      "entryId": "chocolate",
+      "title": "巧克力誤食",
+      "triage": "L1",
+      "lead": "誤食巧克力/可可後 6–12 小時內可出現心律失控，立刻帶包裝去醫院。",
+      "now": [
+        "帶上包裝和剩餘巧克力",
+        "記下誤食時間和大致量",
+        "不要自行催吐"
+      ],
+      "dont": [
+        "別在家觀察過夜",
+        "別自行餵藥或活性炭"
+      ],
+      "red": [
+        "躁動、心跳很快",
+        "嘔吐、流口水",
+        "抽搐或倒地"
+      ],
+      "source": "ASPCA Animal Poison Control Center",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "id": "t_lily",
+      "kind": "triage",
+      "entryId": "lily_poisoning",
+      "title": "百合誤食",
+      "triage": "L1",
+      "lead": "百合/金針花誤食後 24–72 小時內可急性腎衰，2 小時內就醫仍有救。",
+      "now": [
+        "帶上花或葉片去醫院",
+        "記錄誤食時間和啃咬量",
+        "配合醫院做血檢和輸液"
+      ],
+      "dont": [
+        "別等出現症狀再去",
+        "別自行餵藥或催吐"
+      ],
+      "red": [
+        "流口水、嘔吐",
+        "精神沉鬱、不吃",
+        "尿量明顯減少"
+      ],
+      "source": "ASPCA Animal Poison Control Center",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "id": "t_line",
+      "kind": "triage",
+      "entryId": "swallowed_object",
+      "title": "吞線/繩/異物",
+      "triage": "L1",
+      "lead": "吞下線繩後 24 小時內可能割穿腸管，別拉扯，立刻就醫。",
+      "now": [
+        "帶上同款線繩或包裝",
+        "限制活動、別讓牠再吞",
+        "禁食禁水遵醫囑"
+      ],
+      "dont": [
+        "別拽露在外面的線頭",
+        "別自行餵化毛膏或瀉藥"
+      ],
+      "red": [
+        "反覆乾嘔、吐黃水",
+        "線從嘴或肛門露出",
+        "不吃、精神差、腹痛"
+      ],
+      "source": "Cornell Feline Health Center",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "id": "t_breath",
+      "kind": "triage",
+      "entryId": "breathing_difficulty",
+      "title": "張嘴呼吸/喘",
+      "triage": "L1",
+      "lead": "張嘴呼吸是急症，30 分鐘內到院，途中儘量少搬動。",
+      "now": [
+        "安靜保溫、減少應激",
+        "別強行抱起或塞進小包",
+        "馬上聯絡醫院"
+      ],
+      "dont": [
+        "別餵水餵藥",
+        "別當成普通喘氣在家等"
+      ],
+      "red": [
+        "張口喘、舌頭或牙齦發紫",
+        "腹部用力起伏",
+        "站不穩或倒地"
+      ],
+      "source": "International Cat Care",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "id": "t_unsteady",
+      "kind": "triage",
+      "entryId": "sudden_unsteady",
+      "title": "後腿突然癱/血栓",
+      "triage": "L1",
+      "lead": "後腿突然癱軟、拖行疑似血栓，2 小時內到院，越晚越難保肢。",
+      "now": [
+        "平躺保溫、減少搬動",
+        "記錄發作時間",
+        "立刻聯絡醫院"
+      ],
+      "dont": [
+        "別揉搓後腿或熱敷",
+        "別餵人用止痛藥"
+      ],
+      "red": [
+        "後腿冰冷、腳墊發白",
+        "拖著後腿走或完全不能站",
+        "痛苦叫、呼吸急促"
+      ],
+      "source": "Cornell Feline Health Center",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "id": "t_seizure",
+      "kind": "triage",
+      "entryId": "seizure",
+      "title": "抽搐",
+      "triage": "L1",
+      "lead": "首次抽搐或持續超過 5 分鐘按急症處理，30 分鐘內出發去醫院。",
+      "now": [
+        "移開周圍硬物、關燈降噪",
+        "錄一段影片並記起止時間",
+        "發作停止後聯絡醫院"
+      ],
+      "dont": [
+        "別把手伸進嘴裡",
+        "別強行按住或餵水餵藥"
+      ],
+      "red": [
+        "連續發作或超過 5 分鐘",
+        "1 小時內反覆發作",
+        "發作後意識不清、轉圈"
+      ],
+      "source": "International Cat Care",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "id": "t_medicine",
+      "kind": "triage",
+      "entryId": "paracetamol_poisoning",
+      "title": "人藥中毒",
+      "triage": "L1",
+      "lead": "對乙醯胺基酚、布洛芬等人藥對貓極毒，2 小時內就醫，別等症狀。",
+      "now": [
+        "帶上藥盒或藥板",
+        "記錄吃了什麼、多少、何時",
+        "不要自行催吐或餵偏方"
+      ],
+      "dont": [
+        "別餵牛奶或油",
+        "別拖到第二天"
+      ],
+      "red": [
+        "嘔吐、流口水",
+        "牙齦發紫或呼吸快",
+        "臉或爪水腫、精神沉鬱"
+      ],
+      "source": "ASPCA Animal Poison Control Center",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "id": "t_heat",
+      "kind": "triage",
+      "entryId": "heat_stroke",
+      "title": "中暑",
+      "triage": "L1",
+      "lead": "體溫超過 40℃ 的中暑可在數小時內致死，立刻降溫並 30 分鐘內送醫。",
+      "now": [
+        "移到陰涼通風處",
+        "用常溫水沾濕毛髮加風扇",
+        "聯絡醫院並說明體溫"
+      ],
+      "dont": [
+        "別用冰水浸泡或冰袋直敷",
+        "別強行灌水"
+      ],
+      "red": [
+        "張口喘、流涎",
+        "舌頭牙齦鮮紅或發紫",
+        "站立不穩、意識模糊"
+      ],
+      "source": "PDSA",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    },
+    {
+      "id": "t_vomit",
+      "kind": "triage",
+      "entryId": "vomiting",
+      "title": "反覆吐黃水/帶血",
+      "triage": "L1",
+      "lead": "反覆吐黃水或帶血、24 小時內未止或一天吐 3 次以上，當天就醫。",
+      "now": [
+        "記錄次數、顏色和內容物並拍照",
+        "保留樣本帶去醫院",
+        "說明是否可能吞了異物"
+      ],
+      "dont": [
+        "別自行餵止吐藥或人藥",
+        "別一次灌大量水"
+      ],
+      "red": [
+        "帶血或咖啡渣樣嘔吐物",
+        "一天吐 3 次以上或持續 24 小時",
+        "不吃、精神差、肚子脹"
+      ],
+      "source": "Cornell Feline Health Center",
+      "updated": "2026-12-20",
+      "doctorOk": false
+    }
+  ]
+}

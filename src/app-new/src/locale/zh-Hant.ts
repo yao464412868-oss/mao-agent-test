@@ -787,6 +787,10 @@ export default {
     recLast: '上次記錄：{0}',
     recNone: '還沒記過，去檔案可以記一次',
     recGo: '去檔案記錄 ›',
+    actDetail: '看詞條 ›',
+    actTodo: '記到待辦',
+    actObserve: '去記觀察',
+    ansSource: '來源',
     t105: '每條都標註出處 · Cornell Feline Health Center / International Cat Care / ASPCA',
   },
 

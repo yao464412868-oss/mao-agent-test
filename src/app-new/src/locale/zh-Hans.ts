@@ -778,6 +778,10 @@ export default {
     recLast: '上次记录：{0}',
     recNone: '还没记过，去档案可以记一次',
     recGo: '去档案记录 ›',
+    actDetail: '看词条 ›',
+    actTodo: '记到待办',
+    actObserve: '去记观察',
+    ansSource: '来源',
     t105: '每条都标注出处 · Cornell Feline Health Center / International Cat Care / ASPCA',
   },
 
