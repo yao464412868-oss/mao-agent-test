@@ -105,6 +105,7 @@ export type CloudPayload = LocalPayload & { systemPrompt: string }
 export type GeneratePayload = LocalPayload & { systemPrompt?: string }
 
 import { generateOnDevice } from './device-llm'
+import { REPLY_MAX_TOKENS, HISTORY_USER_CHARS, HISTORY_CAT_CHARS } from './chat-limits'
 
 /**
  * 按当前引擎路由生成。
@@ -125,7 +126,7 @@ export function cancelGenerate(): void {
   activeAbort = null
 }
 
-export async function generate(payload: GeneratePayload, maxTokens = 500, forceEngine?: EngineId): Promise<string> {
+export async function generate(payload: GeneratePayload, maxTokens = REPLY_MAX_TOKENS, forceEngine?: EngineId): Promise<string> {
   const cfg = loadEngine()
   // 混合模式的"补话"需要无视全局引擎：用户可能选了「秒回」，但这句话值得模型说，
   // 这时上层会显式传 forceEngine='local-device'，不能因为全局是 preset 就抛错。
@@ -178,7 +179,7 @@ export async function generate(payload: GeneratePayload, maxTokens = 500, forceE
           userText: payload.userText,
           // 端侧别放开了生成：模拟器上 20 个字要 100 秒，真机也要十几秒。
           // 猫台词本来就是一句话，60 tokens 足够，等得久比说得短更伤体验。
-          maxTokens: Math.min(maxTokens, 60)
+          maxTokens: Math.min(maxTokens, 120)
         })
       } catch (e) {
         console.warn('[engine] 端侧模型不可用，尝试本机服务', e)
@@ -214,18 +215,20 @@ export async function generate(payload: GeneratePayload, maxTokens = 500, forceE
         // 所以每句都像新话题。走标准多轮结构，模型才会真的接着聊。
         messages: [
           { role: 'system', content: payload.systemPrompt },
-          ...(Array.isArray(payload.history) ? payload.history.slice(-5).flatMap((h: any) => [
-            { role: 'user', content: String(h.user || '').slice(0, 80) },
+          // 多轮历史：条数 / 总字数已在 buildHistory() 按 HISTORY_ROUNDS / HISTORY_TOTAL_CHARS 裁好；
+          // 这里逐条按单轮字数上限兜底截断，不再写死只带 5 轮
+          ...(Array.isArray(payload.history) ? payload.history.flatMap((h: any) => [
+            { role: 'user', content: String(h.user || '').slice(0, HISTORY_USER_CHARS) },
             {
               role: 'assistant',
               // 别的猫说的话要标上名字，否则模型会当成"我自己说过的"
               content: ((h.catName && h.catName !== payload.petName ? '（' + h.catName + '）' : '') +
-                String(h.cat || '')).slice(0, 90)
+                String(h.cat || '')).slice(0, HISTORY_CAT_CHARS)
             }
           ]).filter((m: any) => m.content) : []),
           { role: 'user', content: payload.userText }
         ],
-        max_tokens: Math.min(maxTokens, 300),
+        max_tokens: Math.min(maxTokens, REPLY_MAX_TOKENS),
         temperature: 0.85
       }),
       signal: controller.signal

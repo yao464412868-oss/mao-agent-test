@@ -439,6 +439,10 @@ import NearbySheet from '../../components/nearby-sheet/nearby-sheet.vue'
 // 只读判定：查今天有没有该喂没喂的药。写入口（打卡）仍在医嘱卡片里，聊天页不碰处方数据
 import { dueDose } from '../../services/prescription'
 import { generate, loadEngine, cancelGenerate } from '../../services/ai-engine'
+import {
+  REPLY_TARGET_MIN, REPLY_TARGET_MAX, REPLY_MAX_TOKENS, REPLY_HARD_CHARS,
+  HISTORY_ROUNDS, HISTORY_USER_CHARS, HISTORY_CAT_CHARS, HISTORY_TOTAL_CHARS
+} from '../../services/chat-limits'
 import { buildCloudSystemPrompt, detectOwnerMood, personaBrief } from '../../domain/persona-brief'
 import { generateOnDevice } from '../../services/device-llm'
 
@@ -2306,9 +2310,10 @@ function onReminderAction(m: Msg, action: ReminderAction) {
  * 接着 B 的话往下说，这正是"串味"的另一半原因。
  */
 function buildHistory(): { user: string; cat: string; catName?: string }[] {
+  // 群聊一轮最多 3–4 条（主人 1 + 2–3 只猫），按轮数×4 往前多取一些原始消息
   const recent = messages.value
     .filter(m => m.type === 'me' || m.type === 'cat')
-    .slice(-12)
+    .slice(-(HISTORY_ROUNDS * 4))
   const turns: { user: string; cat: string; catName?: string }[] = []
   let cur: { user: string; cat: string; catName?: string } = { user: '', cat: '' }
   for (const m of recent) {
@@ -2329,11 +2334,27 @@ function buildHistory(): { user: string; cat: string; catName?: string }[] {
     }
   }
   if (cur.user || cur.cat) turns.push(cur)
-  return turns.slice(-5)
+  // 统一口径（services/chat-limits.ts）：最近 HISTORY_ROUNDS 轮、单轮字数上限 + 总字数预算；
+  // 从最新一轮往前装，超预算就丢最旧的 —— 便宜模型不会超窗、费用/延迟不会随聊天记录无限涨。
+  const limited = turns.slice(-HISTORY_ROUNDS).map(x => ({
+    user: String(x.user || '').slice(0, HISTORY_USER_CHARS),
+    cat: String(x.cat || '').slice(0, HISTORY_CAT_CHARS),
+    catName: x.catName
+  }))
+  let total = 0
+  const kept: { user: string; cat: string; catName?: string }[] = []
+  for (let i = limited.length - 1; i >= 0; i--) {
+    const it = limited[i]
+    const len = it.user.length + it.cat.length
+    if (kept.length && total + len > HISTORY_TOTAL_CHARS) break
+    kept.unshift(it)
+    total += len
+  }
+  return kept
 }
 
 /**
- * 台词清洗：去思考标签 / 压空白 / 去首尾引号 / 限长 100 字。
+ * 台词清洗：去思考标签 / 压空白 / 去首尾引号 / 限长 REPLY_HARD_CHARS 字（chat-limits.ts）。
  *
  * 动作描写（如「（耳朵抖抖）」）不再粗暴删掉——那是人格的一部分，
  * SillyTavern / Character.ai 都把动作当作角色表达保留。
@@ -2351,7 +2372,7 @@ function cleanAIText(raw: any): string {
   s = stripInternalMarks(s)
   s = s.replace(/\s+/g, ' ').trim()
   s = s.replace(/^[「『"'“”]+/, '').replace(/[」』"'“”]+$/, '')
-  return s.slice(0, 100).trim()
+  return s.slice(0, REPLY_HARD_CHARS).trim()
 }
 
 /** 给语音用的纯台词：去掉括号动作和星号旁白，免得念出「（耳朵抖抖）」露馅 */
@@ -2389,6 +2410,10 @@ async function generateLineWithAI(
       + peer.name + '接着说「' + peer.line + '」。' + (hint || '你接它一句。')
     : userText
   const history = buildHistory()
+  // 云端引擎：历史已经通过标准 messages（user/assistant）带进去了，systemPrompt 里不再重复塞一份，
+  // 否则轮数放大后同一段历史要算两遍 token；端侧/本地预览仍放 systemPrompt 里。
+  const engNow = forceEngine || loadEngine().engine
+  const promptHistory = engNow === 'cloud' ? [] : history
   const catId = speaker?.id || activePetId() || 'legacy'
   // 记忆必须按"这只猫"检索：A 猫的检索里绝不能出现 B 猫的偏好
   const memories = searchMemories(catId, peer ? peer.line : promptText, 4)
@@ -2421,7 +2446,7 @@ async function generateLineWithAI(
       mood: mood.value.label,
       intimacy: readIntimacy(catId),
       addressName: readAddressName(),
-      history,
+      history: promptHistory,
       memories,
       ownerFacts,
       housemates,
@@ -2435,7 +2460,7 @@ async function generateLineWithAI(
       // 自己的年纪：能应「你多大了」，但不许给健康建议
       ageBrief
     })
-  }, 500, forceEngine)
+  }, REPLY_MAX_TOKENS, forceEngine)
   const clean = cleanAIText(text)
   if (!clean) throw new Error('AI empty text')
   // 模型偶发吐英文 / 乱码时按脏数据降级到预设台词，不让怪台词进气泡
@@ -2590,12 +2615,12 @@ async function generateShortLine(userText: string, speaker: CatSpeaker): Promise
   const ageShort = ageShortOf(speaker?.id || activePetId() || 'legacy')
   const sys = '你是' + speaker.name + '，一只猫。你的性格：' + p.voice + '。'
     + (ageShort ? '你今年' + ageShort + '。' : '')
-    + '说话只用一个短句，15-25 字，用你自己的语气，像真猫说话。'
+    + '说话用一到两个短句，' + REPLY_TARGET_MIN + '-' + REPLY_TARGET_MAX + ' 字，用你自己的语气，像真猫说话。'
     + (hist ? '\n\n之前的对话：\n' + hist : '')
   const text = await generateOnDevice({
     systemPrompt: sys,
     userText: '\n主人：' + userText + '\n你：',
-    maxTokens: 60,
+    maxTokens: 100,
     temperature: 1.0
   })
   const clean = cleanAIText(text)
@@ -3088,7 +3113,7 @@ function replyRhythm(line: string): number {
   const t = String(line || '')
   // 字数只算台词本身：动作描写"（甩甩尾巴）"不算在说话里，但它需要额外时间
   const bare = t.replace(/（[^）]*）/g, '').replace(/[「」\s]/g, '')
-  let base = bare.length <= 8 ? 620 : bare.length <= 16 ? 900 : 1150
+  let base = bare.length <= 8 ? 620 : bare.length <= 16 ? 900 : bare.length <= 40 ? 1150 : 1400
   // 带动作的：它得先把爪子抬起来
   if (/（[^）]*）/.test(t)) base += 260
   // 刚聊过（60 秒内）：熟人越聊越快

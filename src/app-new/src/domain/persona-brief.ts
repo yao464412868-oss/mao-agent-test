@@ -6,6 +6,7 @@
  * 本地引擎仍由服务端读完整卡，不受本文件影响。
  */
 import { currentLocale } from '../locale'
+import { REPLY_TARGET_MIN, REPLY_TARGET_MAX, HISTORY_ROUNDS, HISTORY_USER_CHARS, HISTORY_CAT_CHARS } from '../services/chat-limits'
 
 export const PERSONA_BRIEF: Record<string, {
   code: string
@@ -77,7 +78,8 @@ export function buildCloudSystemPrompt(opts: {
   const p = personaBrief(opts.persona)
   // 给足最近 5 轮；原来只给最后 1 轮还写着"别照抄"，等于叫模型失忆，
   // 结果每句都是新话题。这里改成明确要求接着聊。
-  const turns = (opts.history || []).slice(-5)
+  // buildHistory() 已按 HISTORY_ROUNDS / 总字数预算裁好；这里只做兜底上限
+  const turns = (opts.history || []).slice(-HISTORY_ROUNDS)
   // Mem0 的做法：只注入和当前问题相关的少数几条，不把全部历史塞进 prompt。
   const allMems = (opts.memories || []).filter(Boolean)
   const watching = allMems.filter(m => m.startsWith('[盯着] ')).map(m => m.slice(5))
@@ -164,8 +166,8 @@ export function buildCloudSystemPrompt(opts: {
 
   const recent = turns.length    ? '\n【你们刚才的对话（按时间从旧到新，真实发生过，要接着聊）】\n' +
       turns.map(h => (h.catName && h.catName !== opts.petName)
-        ? '主人说「' + (h.user || '') + '」，' + h.catName + '说「' + (h.cat || '') + '」'
-        : '主人说「' + (h.user || '') + '」，你回「' + (h.cat || '') + '」').join('\n') +
+        ? '主人说「' + String(h.user || '').slice(0, HISTORY_USER_CHARS) + '」，' + h.catName + '说「' + String(h.cat || '').slice(0, HISTORY_CAT_CHARS) + '」'
+        : '主人说「' + String(h.user || '').slice(0, HISTORY_USER_CHARS) + '」，你回「' + String(h.cat || '').slice(0, HISTORY_CAT_CHARS) + '」').join('\n') +
       '\n要接住上面聊过的事：追问细节、接着吐槽、回应没说完的话都行。别当失忆，别每句开新话题。'
     : ''
   // 情绪优先：这条必须放在所有人格规则之前，且写死"不许毒舌"。
@@ -194,7 +196,7 @@ export function buildCloudSystemPrompt(opts: {
 - 主人提到前面说过的事（"刚才那个""你上次说的"）时必须接得上，别装不知道
 - 主人问「我爱吃什么 / 你还记得我吗」时，答的是主人的事；你自己的口味只在你自己的事里，两者绝不能混
 - 动作每句换一个，别和上一句用同样的动作；没有合适的动作就不写
-- 只输出一句中文台词，15-25 字，不要解释、不要标签
+- 只输出中文台词，一般 ${REPLY_TARGET_MIN}-${REPLY_TARGET_MAX} 字、最多两句（动作描写另算），不要解释、不要标签
 - 如需动作，用中文括号包住放在台词前，每句换一个；动作会被单独显示、不会被念出来
 - 绝不解释自己的性格，不说"我是某种性格的猫"
 - 绝不用"他/她/它"来指主人，哪怕在跟别的猫说话
