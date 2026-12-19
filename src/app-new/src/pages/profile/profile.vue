@@ -692,7 +692,10 @@
             <text class="ms-d">{{ milestone === 'senior' ? $t('age.msSeniorD') : $t('age.msMatureD') }}</text>
             <text class="ms-src">{{ $t('age.msSrc') }}</text>
           </view>
-          <text class="ms-x" role="button" :aria-label="$t('age.msGot')">{{ $t('age.msGot') }}</text>
+          <view class="ms-acts">
+            <text class="ms-todo" role="button" @tap.stop="addMilestoneTodo">{{ $t('age.msTodoBtn') }}</text>
+            <text class="ms-x" role="button" :aria-label="$t('age.msGot')" @tap.stop="dismissMilestone">{{ $t('age.msGot') }}</text>
+          </view>
         </view>
         <view class="card-foot">{{ $t('profile.t59') }}</view>
       </view>
@@ -1236,7 +1239,7 @@ function saveList(key: string, list: unknown[]) { writeStore(key, JSON.stringify
 import {
   listPets, activePetId, setActivePet, addPet, renamePet, archivePet, purgePetScoped, type Pet
 } from '../../services/store'
-import { loadReminders, cancelReminder } from '../../services/reminder-scheduler'
+import { loadReminders, saveReminders, scheduleReminder, cancelReminder, type Reminder } from '../../services/reminder-scheduler'
 import { rawGet as readStore, rawSet as writeStore } from '../../services/store'
 import ExpenseForm from '../../components/expense-form/expense-form.vue'
 import {
@@ -2631,6 +2634,40 @@ function dismissMilestone() {
   if (!m) return
   catProfile.value = markMilestone(m)
   showToast(say('toast.t045'))
+}
+
+/* 93 号：里程碑 → 待办（记一条体检提醒；复用 reminder-scheduler，同标题未完成不重复建） */
+async function addMilestoneTodo() {
+  const m = milestone.value
+  if (!m) return
+  try {
+    const title = m === 'senior' ? t('age.msTodoSenior') : t('age.msTodoMature')
+    const list = loadReminders()
+    if (list.some(r => r.title === title && r.status !== 'done' && r.status !== 'cancelled')) {
+      showToast(t('age.msTodoDup'))
+      return
+    }
+    const now = Date.now()
+    const d = new Date(now); d.setDate(d.getDate() + 1); d.setHours(9, 0, 0, 0)
+    const rec: Reminder = {
+      id: 'r_' + now + '_' + Math.floor(Math.random() * 1000),
+      title,
+      originalText: title,
+      timeText: t('age.msTodoTime'),
+      remindAt: d.getTime(),
+      createdAt: now,
+      status: 'pending',
+      repeat: 'none',
+      category: 'checkup',
+      important: false,
+      source: 'manual',
+      petId: currentPetId.value,
+    }
+    list.push(rec)
+    saveReminders(list)
+    await scheduleReminder(rec).catch(() => { /* 通知不可用也保留待办 */ })
+    showToast(t('age.msTodoOk'))
+  } catch { showToast(say('toast.t045')) }
 }
 /* ===== 体检计划：年龄 → 频率 → 下次日期 ===== */
 const checkupPlan = computed(() => {
@@ -4804,6 +4841,8 @@ onShow(() => {
 .ms-t { font: 600 max(26rpx, 12px)/1.2 var(--sans); color: var(--rust-deep); }
 .ms-d { font: 400 max(24rpx, 11px)/1.55 var(--sans); color: var(--ink-soft, var(--ink)); opacity: .82; }
 .ms-src { font: 400 max(22rpx, 11px)/1.3 var(--sans); color: var(--faint); }
+.ms-acts { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 4rpx; }
+.ms-todo { min-height: 44px; display: inline-flex; align-items: center; padding: 0 14rpx; border-radius: 999rpx; border: 2rpx solid rgba(169, 80, 47, .45); font: 600 max(22rpx, 11px)/1.1 var(--sans); color: var(--rust-deep); background: rgba(255, 255, 255, .55); }
 .ms-x {
   flex: none; min-height: 44px; display: inline-flex; align-items: center;
   padding: 0 6rpx; font: 600 max(24rpx, 11px)/1 var(--sans); color: var(--rust);
