@@ -28,6 +28,7 @@ import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.util.zip.CRC32;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 import java.util.zip.ZipOutputStream;
@@ -115,6 +116,12 @@ public class BackupStore {
     private ZipOutputStream zipOut;
     private File zipTmp;
     private String zipErr;
+    /** 当前媒体条目先落到 .part 临时文件；收齐后以 STORED（不压缩）写进 zip —— 鸿蒙端纯 ArkTS 也能解 */
+    private File zipPart;
+    private OutputStream zipPartOut;
+    private String zipPartName;
+    private long zipPartSize;
+    private CRC32 zipPartCrc;
     /** 最近一次解 zip 出来的媒体条目名（media/<id>__full.jpg 等） */
     private final List<String> extractedMedia = new ArrayList<String>();
 
@@ -284,10 +291,7 @@ public class BackupStore {
             if (!dir.exists()) dir.mkdirs();
             zipTmp = new File(dir, "full.zip");
             zipOut = new ZipOutputStream(new BufferedOutputStream(new FileOutputStream(zipTmp)));
-            ZipEntry e = new ZipEntry("backup.json");
-            zipOut.putNextEntry(e);
-            zipOut.write((json == null ? "" : json).getBytes(StandardCharsets.UTF_8));
-            zipOut.closeEntry();
+            putStoredBytes("backup.json", (json == null ? "" : json).getBytes(StandardCharsets.UTF_8));
         } catch (Throwable t) {
             zipErr = shortMsg(t);
             closeZipQuiet();
@@ -301,7 +305,15 @@ public class BackupStore {
         if (zipOut == null) return zipErr != null ? ("打包失败：" + zipErr) : "未开始打包";
         if (!validMediaName(name)) return "文件名不合法";
         try {
-            zipOut.putNextEntry(new ZipEntry(name));
+            finishStoredPart();
+            File dir = zipTmp != null && zipTmp.getParentFile() != null
+                    ? zipTmp.getParentFile() : new File(ctx.getCacheDir(), "backup_tmp");
+            if (!dir.exists()) dir.mkdirs();
+            zipPart = new File(dir, "entry.part");
+            zipPartOut = new BufferedOutputStream(new FileOutputStream(zipPart));
+            zipPartName = name;
+            zipPartSize = 0;
+            zipPartCrc = new CRC32();
             return "ok";
         } catch (Throwable t) {
             zipErr = shortMsg(t);
@@ -313,18 +325,64 @@ public class BackupStore {
     /** 追加 base64 分块（每块长度是 4 的倍数，可独立解码）；last=true 关掉当前条目 */
     @JavascriptInterface
     public String zipEntryChunk(String b64, boolean last) {
-        if (zipOut == null) return "打包已中断";
+        if (zipOut == null || zipPartOut == null) return "打包已中断";
         try {
             if (b64 != null && b64.length() > 0) {
                 byte[] d = Base64.decode(b64, Base64.DEFAULT);
-                zipOut.write(d);
+                zipPartOut.write(d);
+                zipPartCrc.update(d);
+                zipPartSize += d.length;
             }
-            if (last) zipOut.closeEntry();
+            if (last) finishStoredPart();
             return "ok";
         } catch (Throwable t) {
             zipErr = shortMsg(t);
             Log.w(TAG, "zipEntryChunk failed", t);
             return zipErr;
+        }
+    }
+
+    /** 写一个已知字节的 STORED 条目（不压缩；鸿蒙端同步解压只用 store 方法） */
+    private void putStoredBytes(String name, byte[] data) throws Exception {
+        CRC32 c = new CRC32();
+        c.update(data);
+        ZipEntry e = new ZipEntry(name);
+        e.setMethod(ZipEntry.STORED);
+        e.setSize(data.length);
+        e.setCompressedSize(data.length);
+        e.setCrc(c.getValue());
+        zipOut.putNextEntry(e);
+        zipOut.write(data);
+        zipOut.closeEntry();
+    }
+
+    /** 把当前媒体条目的 .part 临时文件按 STORED 写进 zip，并删掉临时文件 */
+    private void finishStoredPart() throws Exception {
+        if (zipPartOut == null) return;
+        try { zipPartOut.close(); } catch (Throwable ignored) { }
+        zipPartOut = null;
+        File part = zipPart;
+        String nm = zipPartName;
+        long sz = zipPartSize;
+        long crc = zipPartCrc != null ? zipPartCrc.getValue() : 0L;
+        zipPart = null; zipPartName = null; zipPartSize = 0; zipPartCrc = null;
+        if (part == null || nm == null) return;
+        try {
+            if (zipOut == null) return;
+            ZipEntry e = new ZipEntry(nm);
+            e.setMethod(ZipEntry.STORED);
+            e.setSize(sz);
+            e.setCompressedSize(sz);
+            e.setCrc(crc);
+            zipOut.putNextEntry(e);
+            InputStream in = new BufferedInputStream(new FileInputStream(part));
+            byte[] buf = new byte[65536];
+            int n;
+            while ((n = in.read(buf)) > 0) zipOut.write(buf, 0, n);
+            in.close();
+            zipOut.closeEntry();
+        } finally {
+            try { part.delete(); } catch (Throwable ignored) { }
         }
     }
 
@@ -337,6 +395,7 @@ public class BackupStore {
     @JavascriptInterface
     public String zipFinish() {
         try {
+            finishStoredPart();
             if (zipOut != null) {
                 zipOut.finish();
                 zipOut.close();
@@ -664,6 +723,9 @@ public class BackupStore {
     }
 
     private void closeZipQuiet() {
+        if (zipPartOut != null) { try { zipPartOut.close(); } catch (Throwable ignored) { } zipPartOut = null; }
+        if (zipPart != null) { try { zipPart.delete(); } catch (Throwable ignored) { } zipPart = null; }
+        zipPartName = null; zipPartSize = 0; zipPartCrc = null;
         if (zipOut != null) {
             try { zipOut.close(); } catch (Throwable ignored) { }
             zipOut = null;

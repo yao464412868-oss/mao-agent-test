@@ -2,8 +2,8 @@
     "name" : "AI猫记",
     "appid" : "",
     "description" : "打开摄像头对着真猫说话，它当场回嘴，对话自动存成视频。娱乐工具，非真实翻译。",
-    "versionName" : "1.0.2",
-    "versionCode" : "102",
+    "versionName" : "1.0.3",
+    "versionCode" : "103",
     "transformPx" : false,
     /* 5+App特有相关 */
     "app-plus" : {

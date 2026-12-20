@@ -10,7 +10,7 @@
 export const SUPPORT_EMAIL = '754002287@qq.com'
 
 /** 意见正文里带上版本号，方便对上是哪一版出的问题 */
-export const APP_VERSION = '1.0.2'
+export const APP_VERSION = '1.0.3'
 
 /**
  * APP 备案号（工信部）。小米等商店要求「应用内可查」。

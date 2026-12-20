@@ -1270,9 +1270,13 @@ async function doBackupNow(fromSheet = false): Promise<void> {
         const nb: any = (globalThis as any).NativeBackup
         if (nb && typeof nb.zipName === 'function') { const nm = String(nb.zipName() || ''); if (nm) fileName = nm }
       } catch { /* 忽略 */ }
+      const nbNow: any = (globalThis as any).NativeBackup
+      const sandboxZip = !!(nbNow && typeof nbNow.isSandbox === 'function' && nbNow.isSandbox())
       bkTip.value = downloadReady()
         ? t('bk2.savedOk', [fileName, time, String(bkCount.value), String(zr.moments)]) + keyLeftNote()
-        : t('bk2.savedOkDoc', [time, String(bkCount.value), String(zr.moments)]) + keyLeftNote()
+        : sandboxZip
+          ? t('bk2.savedOkSandbox', [fileName, time, String(bkCount.value), String(zr.moments)]) + keyLeftNote()
+          : t('bk2.savedOkDoc', [time, String(bkCount.value), String(zr.moments)]) + keyLeftNote()
       showToast(say('toast.t114', [bkCount.value]))
     } else if (zr.msg === 'NEED_TREE') {
       // 老壳 zip 写文档目录时授权失效：让用户补一次授权再重试
@@ -1995,7 +1999,7 @@ async function editTtsBase() {
     en: t('eyebrow.ttsEndpoint'),
     title: t('settings.t132'),
     value: ttsBaseUrl.value,
-    placeholder: 'http://192.168.1.2:8000',
+    placeholder: 'http://192.168.1.100:8000',
     confirmText: t('common.save')
   })
   if (v == null) return
