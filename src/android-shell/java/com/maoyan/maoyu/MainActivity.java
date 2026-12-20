@@ -59,6 +59,8 @@ import java.io.InputStream;
 public class MainActivity extends Activity {
 
     private static final String TAG = "MaoApp";
+    /** 正式包（debuggable=false）静默全部日志与 WebView 远程调试，只在调试包里打开 */
+    private static boolean DBG = false;
     private static final String HOST = "app.local";
     private static final String BASE = "http://" + HOST + "/";
     /** 前置相机拍的照片走这条同源路径回给页面，见 shouldInterceptRequest */
@@ -142,11 +144,11 @@ public class MainActivity extends Activity {
             win.getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
         }
 
-        // 打开 WebView 远程调试：adb forward 之后可用 CDP 精确定位元素，
-        // 免去"按截图猜坐标"点到隔壁 tab。
-        // TODO 上架前关掉：正式包开着等于任何人插 USB 都能读 App 数据。
+        // 调试包才打开 WebView 远程调试（adb forward 后可用 CDP 定位元素）；
+        // 正式包 debuggable=false → DBG=false，远程调试关闭，任何人插 USB 都读不到 App 数据。
+        DBG = (getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0;
         if (Build.VERSION.SDK_INT >= 19) {
-            WebView.setWebContentsDebuggingEnabled(true);
+            WebView.setWebContentsDebuggingEnabled(DBG);
         }
 
         final FrameLayout root = new FrameLayout(this);
@@ -185,7 +187,7 @@ public class MainActivity extends Activity {
                         lp.topMargin = top;
                         lp.bottomMargin = bottom;
                         web.setLayoutParams(lp);
-                        Log.i(TAG, "insets top=" + top + " bottom=" + bottom);
+                        if (DBG) Log.i(TAG, "insets top=" + top + " bottom=" + bottom);
                     }
                     return insets;
                 }
@@ -232,7 +234,7 @@ public class MainActivity extends Activity {
                                 return new WebResourceResponse("image/jpeg", null,
                                         200, "OK", null, new FileInputStream(f));
                             } catch (IOException e) {
-                                Log.w(TAG, "shot read fail " + name);
+                                if (DBG) Log.w(TAG, "shot read fail " + name);
                             }
                         }
                     }
@@ -247,7 +249,7 @@ public class MainActivity extends Activity {
                                 return new WebResourceResponse("video/mp4", null,
                                         200, "OK", null, new FileInputStream(f));
                             } catch (IOException e) {
-                                Log.w(TAG, "video read fail " + name);
+                                if (DBG) Log.w(TAG, "video read fail " + name);
                             }
                         }
                     }
@@ -261,7 +263,7 @@ public class MainActivity extends Activity {
                     try {
                         return asset("www/index.html", "index.html");
                     } catch (IOException e2) {
-                        Log.w(TAG, "miss " + path);
+                        if (DBG) Log.w(TAG, "miss " + path);
                         return null;
                     }
                 }
@@ -274,14 +276,14 @@ public class MainActivity extends Activity {
                 try {
                     startActivity(new Intent(Intent.ACTION_VIEW, u));
                 } catch (Exception e) {
-                    Log.w(TAG, "no handler for " + u);
+                    if (DBG) Log.w(TAG, "no handler for " + u);
                 }
                 return true;
             }
 
             @Override
             public void onReceivedError(WebView v, WebResourceRequest req, android.webkit.WebResourceError err) {
-                Log.e(TAG, "weberror " + req.getUrl() + " -> " + err.getDescription());
+                if (DBG) Log.e(TAG, "weberror " + req.getUrl() + " -> " + err.getDescription());
             }
         });
 
@@ -304,7 +306,7 @@ public class MainActivity extends Activity {
 
             @Override
             public boolean onConsoleMessage(ConsoleMessage m) {
-                Log.i(TAG, "[js] " + m.message() + "  @" + m.sourceId() + ":" + m.lineNumber());
+                if (DBG) Log.i(TAG, "[js] " + m.message() + "  @" + m.sourceId() + ":" + m.lineNumber());
                 return true;
             }
 
@@ -344,7 +346,7 @@ public class MainActivity extends Activity {
                     startActivityForResult(pick, REQ_FILE);
                     return true;
                 } catch (Throwable t) {
-                    Log.e(TAG, "filechooser failed: " + t);
+                    if (DBG) Log.e(TAG, "filechooser failed: " + t);
                     fileCb = null;
                     pendingCapture = null;
                     return false;
@@ -461,7 +463,7 @@ public class MainActivity extends Activity {
                 i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                 startActivity(i);
             } catch (Exception e) {
-                Log.w(TAG, "open settings fail", e);
+                if (DBG) Log.w(TAG, "open settings fail", e);
             }
         }
 
@@ -543,7 +545,7 @@ public class MainActivity extends Activity {
                         org.json.JSONObject o = new org.json.JSONObject(r);
                         Uri uri = Uri.parse(o.optString("uri", ""));
                         if (k.length() == 0) k = o.optString("k", "");
-                        Log.i(TAG, "keepCamUnsaved mode=" + mode + " k=" + k + " uri=" + uri);
+                        if (DBG) Log.i(TAG, "keepCamUnsaved mode=" + mode + " k=" + k + " uri=" + uri);
                         if ("photo".equals(k)) {
                             processSystemPhoto(uri, live);
                         } else if ("video".equals(k)) {
@@ -553,7 +555,7 @@ public class MainActivity extends Activity {
                         }
                         if (!live) jsCallback("window.__onCamRecoverReady && window.__onCamRecoverReady()");
                     } catch (Throwable t) {
-                        Log.w(TAG, "keepCamUnsaved fail", t);
+                        if (DBG) Log.w(TAG, "keepCamUnsaved fail", t);
                         if (live) deliverKeepFailCancel(k);
                     } finally {
                         clearCamRecover();
@@ -677,7 +679,7 @@ public class MainActivity extends Activity {
             camArmed = true;
             startActivityForResult(i, REQ_SELFIE);
         } catch (Exception e) {
-            Log.w(TAG, "system photo start fail", e);
+            if (DBG) Log.w(TAG, "system photo start fail", e);
             dropPending(K_PEND_PHOTO, out);
             startSelfieWithPerm();
         }
@@ -709,7 +711,7 @@ public class MainActivity extends Activity {
             camArmed = true;
             startActivityForResult(i, REQ_VIDEO_CAPTURE);
         } catch (Exception e) {
-            Log.w(TAG, "system video start fail", e);
+            if (DBG) Log.w(TAG, "system video start fail", e);
             dropPending(K_PEND_VIDEO, out);
             startVideoWithPerm();
         }
@@ -724,7 +726,7 @@ public class MainActivity extends Activity {
             if (d > 0) o.put("d", d);
             if (c != null) o.put("c", c);
             camPrefs().edit().putString(K_CAM_RESULT, o.toString()).apply();
-            Log.i(TAG, "stashCamResult " + o);
+            if (DBG) Log.i(TAG, "stashCamResult " + o);
         } catch (Throwable ignored) { }
     }
 
@@ -753,7 +755,7 @@ public class MainActivity extends Activity {
             o.put("live", live);
             o.put("at", System.currentTimeMillis());
             camPrefs().edit().putString(K_CAM_RECOVER, o.toString()).apply();
-            Log.i(TAG, "saveCamRecover " + kind + " live=" + live);
+            if (DBG) Log.i(TAG, "saveCamRecover " + kind + " live=" + live);
         } catch (Throwable ignored) { }
     }
 
@@ -782,7 +784,7 @@ public class MainActivity extends Activity {
         final boolean armed = camArmed;
         camArmed = false;
         try { camPrefs().edit().remove(K_PEND_PHOTO).apply(); } catch (Throwable ignored) { }
-        Log.i(TAG, "sysPhoto res=" + res + " uri=" + uri + " armed=" + armed);
+        if (DBG) Log.i(TAG, "sysPhoto res=" + res + " uri=" + uri + " armed=" + armed);
         try {
             if (res == RESULT_OK) { processSystemPhoto(uri, armed); return; }
             if (probeNonEmpty(uri)) {
@@ -793,7 +795,7 @@ public class MainActivity extends Activity {
                 if (armed) jsCallback("window.__onSelfieCancel && window.__onSelfieCancel()");
             }
         } catch (Throwable t) {
-            Log.w(TAG, "system photo finish fail", t);
+            if (DBG) Log.w(TAG, "system photo finish fail", t);
             if (armed) jsCallback("window.__onSelfieCancel && window.__onSelfieCancel()");
         }
     }
@@ -855,7 +857,7 @@ public class MainActivity extends Activity {
             if (live) jsCallback("window.__onSelfie && window.__onSelfie('" + shotUrl + "')");
             else stashCamResult("photo", shotUrl, 0, null);
         } catch (Throwable t) {
-            Log.w(TAG, "system photo process fail", t);
+            if (DBG) Log.w(TAG, "system photo process fail", t);
             if (live) jsCallback("window.__onSelfieCancel && window.__onSelfieCancel()");
         }
     }
@@ -886,7 +888,7 @@ public class MainActivity extends Activity {
         final boolean armed = camArmed;
         camArmed = false;
         try { camPrefs().edit().remove(K_PEND_VIDEO).apply(); } catch (Throwable ignored) { }
-        Log.i(TAG, "sysVideo res=" + res + " uri=" + uri + " armed=" + armed);
+        if (DBG) Log.i(TAG, "sysVideo res=" + res + " uri=" + uri + " armed=" + armed);
         try {
             if (res == RESULT_OK) { processSystemVideo(uri, armed); return; }
             if (probeNonEmpty(uri)) {
@@ -897,7 +899,7 @@ public class MainActivity extends Activity {
                 if (armed) jsCallback("window.__onVideoCancel && window.__onVideoCancel()");
             }
         } catch (Throwable t) {
-            Log.w(TAG, "system video finish fail", t);
+            if (DBG) Log.w(TAG, "system video finish fail", t);
             if (armed) jsCallback("window.__onVideoCancel && window.__onVideoCancel()");
         }
     }
@@ -915,14 +917,14 @@ public class MainActivity extends Activity {
                 c = getContentResolver().query(uri, new String[]{OpenableColumns.SIZE}, null, null, null);
                 if (c != null && c.moveToFirst()) size = c.getLong(0);
             } catch (Throwable ignored) { } finally { try { if (c != null) c.close(); } catch (Throwable ignored) { } }
-            Log.i(TAG, "sysVideo size=" + size + " live=" + live);
+            if (DBG) Log.i(TAG, "sysVideo size=" + size + " live=" + live);
             if (size == 0) {
                 // 有的 ROM 返回结果时 MediaStore 的 SIZE 还没回填，先真读一遍，读不到才当空文件删
                 long probe = 0;
                 try (InputStream pi = getContentResolver().openInputStream(uri)) {
                     if (pi != null) { byte[] pb = new byte[8192]; int pn; while ((pn = pi.read(pb)) > 0) probe += pn; }
                 } catch (Throwable ignored) { }
-                Log.i(TAG, "sysVideo size0 probe=" + probe);
+                if (DBG) Log.i(TAG, "sysVideo size0 probe=" + probe);
                 if (probe == 0) {
                     deleteUriQuiet(uri);
                     if (live) jsCallback("window.__onVideoCancel && window.__onVideoCancel()");
@@ -937,7 +939,7 @@ public class MainActivity extends Activity {
                 String d = mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION);
                 if (d != null) durMs = Long.parseLong(d);
             } catch (Throwable ignored) { } finally { try { mmr.release(); } catch (Throwable ignored) { } }
-            Log.i(TAG, "sysVideo durMs=" + durMs);
+            if (DBG) Log.i(TAG, "sysVideo durMs=" + durMs);
             if (durMs <= 0) {
                 // 没录完整/损坏的视频（如未 finalize 的 mp4）不能收进瞬间
                 deleteUriQuiet(uri);
@@ -978,7 +980,7 @@ public class MainActivity extends Activity {
                 try { in.close(); } catch (Throwable ignored) { }
                 try { fos.close(); } catch (Throwable ignored) { }
             }
-            Log.i(TAG, "sysVideo copied=" + copied + " tooBig=" + tooBig);
+            if (DBG) Log.i(TAG, "sysVideo copied=" + copied + " tooBig=" + tooBig);
             if (tooBig || copied == 0) {
                 try { out.delete(); } catch (Throwable ignored) { }
                 if (copied == 0) deleteUriQuiet(uri);
@@ -992,7 +994,7 @@ public class MainActivity extends Activity {
             if (live) jsCallback("window.__onVideo && window.__onVideo('" + vidUrl + "'," + durSec + ")");
             else stashCamResult("video", vidUrl, durSec, null);
         } catch (Throwable t) {
-            Log.w(TAG, "system video process fail", t);
+            if (DBG) Log.w(TAG, "system video process fail", t);
             if (live) jsCallback("window.__onVideoCancel && window.__onVideoCancel()");
         }
     }
@@ -1006,7 +1008,7 @@ public class MainActivity extends Activity {
             pendingShotHint = null;
             startActivityForResult(i, REQ_SELFIE);
         } catch (Exception e) {
-            Log.w(TAG, "selfie start fail", e);
+            if (DBG) Log.w(TAG, "selfie start fail", e);
             jsCallback("window.__onSelfieCancel && window.__onSelfieCancel()");
         }
     }
@@ -1017,7 +1019,7 @@ public class MainActivity extends Activity {
                还会误导成「权限问题」。App 内录完点停止即保存，一步到位。 */
             startActivityForResult(new Intent(this, VideoRecordActivity.class), REQ_VIDEO_CAPTURE);
         } catch (Exception e) {
-            Log.w(TAG, "video start fail", e);
+            if (DBG) Log.w(TAG, "video start fail", e);
             jsCallback("window.__onVideoCancel && window.__onVideoCancel()");
         }
     }
@@ -1103,7 +1105,7 @@ public class MainActivity extends Activity {
     /** 把选择器/拍照的结果交还给 H5 的那个 <input> */
     private void deliverFileChoice(int res, Intent data) {
         if (fileCb == null) {
-            Log.w(TAG, "filecb gone, drop result");
+            if (DBG) Log.w(TAG, "filecb gone, drop result");
             return;
         }
         android.net.Uri picked = null;
@@ -1151,7 +1153,7 @@ public class MainActivity extends Activity {
             return;
         }
         if (req == REQ_VIDEO_CAPTURE || req == REQ_SELFIE) {
-            Log.i(TAG, "camResult req=" + req + " res=" + res + " data=" + (data == null ? "null" : String.valueOf(data.getData())) + " pendV=" + camPrefs().getString(K_PEND_VIDEO, null) + " pendP=" + camPrefs().getString(K_PEND_PHOTO, null));
+            if (DBG) Log.i(TAG, "camResult req=" + req + " res=" + res + " data=" + (data == null ? "null" : String.valueOf(data.getData())) + " pendV=" + camPrefs().getString(K_PEND_VIDEO, null) + " pendP=" + camPrefs().getString(K_PEND_PHOTO, null));
         }
         if (req == REQ_VIDEO_CAPTURE) {
             // 系统相机录像回来的（占位 URI 在 prefs 里）；没占位才是自研录像页的结果
@@ -1228,7 +1230,7 @@ public class MainActivity extends Activity {
             for (int i = 0; i < results.length; i++) {
                 boolean ok = results[i] == PackageManager.PERMISSION_GRANTED;
                 allOk = allOk && ok;
-                Log.i(TAG, "perm " + perms[i] + " -> " + (ok ? "granted" : "denied"));
+                if (DBG) Log.i(TAG, "perm " + perms[i] + " -> " + (ok ? "granted" : "denied"));
             }
             // 把挂起的 getUserMedia 请求结掉：拒了就 deny，别让页面一直转圈
             if (pendingRequest != null) {
@@ -1258,7 +1260,7 @@ public class MainActivity extends Activity {
                 // evaluateJavascript 回调拿到的是带引号的字符串字面量，
                 // 用 trim + 去引号后严格 equals，比 contains 可靠（之前 contains 误判导致弹层直接退出）
                 String act = value == null ? "" : value.trim().replace("\"", "").trim();
-                android.util.Log.d("MaoBack", "action=" + act + " raw=" + value);
+                if (DBG) android.util.Log.d("MaoBack", "action=" + act + " raw=" + value);
 
                 runOnUiThread(() -> {
                     // 1) 弹层优先：关掉最上层，绝不退出
@@ -1322,7 +1324,7 @@ public class MainActivity extends Activity {
                         Uri.parse("package:" + getPackageName())));
                 return true;
             } catch (Exception e) {
-                Log.w("AppBridge", "ACTION_DELETE failed, fallback to app details", e);
+                if (DBG) Log.w("AppBridge", "ACTION_DELETE failed, fallback to app details", e);
                 try {
                     startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                             Uri.parse("package:" + getPackageName())));

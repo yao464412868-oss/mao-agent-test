@@ -1,0 +1,1 @@
+const t="1.0.0";let n=0;const e=new Set;function a(){n++,e.forEach(t=>{try{t()}catch(n){}})}function c(){return n}function r(t){return e.add(t),()=>e.delete(t)}function o(){try{return"0"!==localStorage.getItem("cat_wiki2_flag_v1")}catch(t){return!0}}export{t as W,a as b,c as g,r as o,o as v};

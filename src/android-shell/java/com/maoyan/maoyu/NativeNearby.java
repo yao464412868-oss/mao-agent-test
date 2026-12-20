@@ -72,6 +72,8 @@ import javax.crypto.spec.SecretKeySpec;
 public class NativeNearby {
 
     private static final String TAG = "MaoNearby";
+    /** 正式包关闭 nearby_dbg.log 与全部 Log，仅调试包写 */
+    private static boolean DBG = false;
     private static final int UDP_PORT = 45678;
     private static final int PROTO = 1;
     private static final int WAIT_REQ_MS = 120000;   // 发送方核对卡 120 秒没人确认就作废
@@ -137,6 +139,8 @@ public class NativeNearby {
         this.web = w;
         this.backup = b;
         this.ctx = a.getApplicationContext();
+        // NativeNearby DBG init
+        DBG = (ctx.getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0;
     }
 
     /* ==================== 给 H5 的桥 ==================== */
@@ -275,7 +279,7 @@ public class NativeNearby {
                 mcast.setReferenceCounted(false);
             }
             if (!mcast.isHeld()) mcast.acquire();
-        } catch (Throwable t) { Log.w(TAG, "mcast lock fail", t); }
+        } catch (Throwable t) { if (DBG) Log.w(TAG, "mcast lock fail", t); }
     }
 
     private synchronized void unlockMcast() {
@@ -386,7 +390,7 @@ public class NativeNearby {
             sRun = true;
             bcCount = 0; sRecvN = 0;
             lockMcast();
-            Log.i(TAG, "startSend ok id=" + sId + " bytes=" + sBytes + " tcp=" + (sSrv != null ? sSrv.getLocalPort() : 0) + " mcast=" + (mcast != null && mcast.isHeld()));
+            if (DBG) Log.i(TAG, "startSend ok id=" + sId + " bytes=" + sBytes + " tcp=" + (sSrv != null ? sSrv.getLocalPort() : 0) + " mcast=" + (mcast != null && mcast.isHeld()));
             dbg("== startSend ok id=" + sId + " bytes=" + sBytes + " tcp=" + (sSrv != null ? sSrv.getLocalPort() : 0));
 
             Thread ann = new Thread(new Runnable() { @Override public void run() { senderAnnounceLoop(); } }, "nearby-ann");
@@ -404,7 +408,7 @@ public class NativeNearby {
             ev.put("pets", sum.optJSONArray("pets") != null ? sum.optJSONArray("pets") : new JSONArray());
             emit(ev);
         } catch (Throwable t) {
-            Log.w(TAG, "startSend failed", t);
+            if (DBG) Log.w(TAG, "startSend failed", t);
             stopSend();
             emitErr("send", "START");
         }
@@ -456,7 +460,7 @@ public class NativeNearby {
                 String t = o.optString("t");
                 InetAddress from = p.getAddress();
                 int fport = p.getPort();
-                if (sRecvN < 6) { sRecvN++; Log.i(TAG, "snd recv " + t + " from " + from.getHostAddress() + ":" + fport); }
+                if (sRecvN < 6) { sRecvN++; if (DBG) Log.i(TAG, "snd recv " + t + " from " + from.getHostAddress() + ":" + fport); }
                 dbg("snd recv " + t + " from " + from.getHostAddress() + ":" + fport);
                 if ("probe".equals(t)) {
                     DatagramSocket tx = sTx;
@@ -637,7 +641,7 @@ public class NativeNearby {
             try { if (sUdp != null) sUdp.close(); } catch (Throwable ignored) { }
             sUdp = null;
         } catch (Throwable t) {
-            Log.w(TAG, "acceptAndSend end", t);
+            if (DBG) Log.w(TAG, "acceptAndSend end", t);
             boolean mine;
             synchronized (lock) {
                 mine = (sPending == pd);
@@ -672,7 +676,7 @@ public class NativeNearby {
             rRecvN = 0;
             bcCount = 0;
             lockMcast();
-            Log.i(TAG, "startScan ok id=" + rId + " mcast=" + (mcast != null && mcast.isHeld()));
+            if (DBG) Log.i(TAG, "startScan ok id=" + rId + " mcast=" + (mcast != null && mcast.isHeld()));
             dbg("== startScan ok id=" + rId);
             Thread pr = new Thread(new Runnable() { @Override public void run() { receiverProbeLoop(); } }, "nearby-prb");
             pr.setDaemon(true); pr.start();
@@ -683,7 +687,7 @@ public class NativeNearby {
             ev.put("state", "scanning");
             emit(ev);
         } catch (Throwable t) {
-            Log.w(TAG, "startScan failed", t);
+            if (DBG) Log.w(TAG, "startScan failed", t);
             stopReceiverInternal();
             emitErr("recv", "START");
         }
@@ -758,7 +762,7 @@ public class NativeNearby {
                 String t = o.optString("t");
                 InetAddress from = p.getAddress();
                 int fport = p.getPort();
-                if (rRecvN < 6) { rRecvN++; Log.i(TAG, "rcv recv " + t + " from " + from.getHostAddress() + ":" + fport); }
+                if (rRecvN < 6) { rRecvN++; if (DBG) Log.i(TAG, "rcv recv " + t + " from " + from.getHostAddress() + ":" + fport); }
                 dbg("rcv recv " + t + " from " + from.getHostAddress() + ":" + fport);
                 if ("announce".equals(t)) {
                     String sid = o.optString("id");
@@ -1001,7 +1005,7 @@ public class NativeNearby {
             ev.put("bytes", total);
             emit(ev);
         } catch (Throwable t) {
-            Log.w(TAG, "connectAndReceive end", t);
+            if (DBG) Log.w(TAG, "connectAndReceive end", t);
             try { if (fos != null) fos.close(); } catch (Throwable ignored) { }
             try { if (c != null) c.close(); } catch (Throwable ignored) { }
             rClient = null;
@@ -1094,6 +1098,7 @@ public class NativeNearby {
     }
 
     private void dbg(String s) {
+        if (!DBG) return;
         try {
             File f = new File(ctx.getCacheDir(), "nearby_dbg.log");
             if (f.length() > 150000) f.delete();
@@ -1138,14 +1143,14 @@ public class NativeNearby {
                     dbg("sent " + a + " ok");
                 } catch (Throwable t) {
                     dbg("send fail " + a + " " + t);
-                    if (bcCount < 3) Log.w(TAG, "bcast to " + a + " fail", t);
+                    if (bcCount < 3) if (DBG) Log.w(TAG, "bcast to " + a + " fail", t);
                 }
             }
             bcCount++;
             dbg("bcast done ok=" + ok + "/" + addrs.size() + " n=" + bcCount);
-            if (bcCount <= 3 || bcCount % 60 == 0) Log.i(TAG, "bcast n=" + bcCount + " ok=" + ok + "/" + addrs.size() + " addrs=" + addrs);
+            if (bcCount <= 3 || bcCount % 60 == 0) if (DBG) Log.i(TAG, "bcast n=" + bcCount + " ok=" + ok + "/" + addrs.size() + " addrs=" + addrs);
         } catch (Throwable t) {
-            if (bcCount < 3) Log.w(TAG, "bcast fail", t);
+            if (bcCount < 3) if (DBG) Log.w(TAG, "bcast fail", t);
         }
     }
 

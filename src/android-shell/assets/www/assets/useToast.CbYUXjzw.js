@@ -1,0 +1,1 @@
+import{r as e,o as l}from"./index-CyI3FrEy.js";function t(t=2e3){const u=e("");let o=null;const n=()=>{o&&(clearTimeout(o),o=null),u.value=""};return l(()=>{o&&clearTimeout(o)}),{text:u,show:(e,l)=>{e?(u.value=e,o&&clearTimeout(o),o=setTimeout(()=>{u.value="",o=null},null!=l?l:t)):n()},hide:n}}export{t as u};
