@@ -159,6 +159,18 @@
           <text class="warn-s">{{$t('wiki.t08')}}</text>
         </view>
 
+        <!-- AI 兜底：百科没收录/只有泛化兜底时，已配云端 AI 可「让 AI 答一答」（标注来源+免责） -->
+        <view v-if="showAi" class="ai-ans">
+          <view class="ai-head">
+            <text class="ai-badge">AI</text>
+            <text class="ai-t">{{ $t('wikiIn.aiTitle') }}</text>
+          </view>
+          <view v-if="!aiText" class="ai-btn" role="button" @tap="askAi">
+            <text>{{ aiBusy ? $t('wikiIn.aiBusy') : $t('wikiIn.aiAsk') }}</text>
+          </view>
+          <text v-else class="ai-text">{{ aiText }}</text>
+          <text v-if="aiText || aiErr" class="ai-disc">{{ aiErr ? $t('wikiIn.aiFail') : $t('wikiIn.aiDisc') }}</text>        </view>
+
         <view v-if="results.length">
           <!-- 「按标题/说法匹配」是检索层的内部说法，用户只想知道「找到几条」；
                只有近似命中才需要坦白「不是完全匹配」 -->
@@ -254,6 +266,7 @@ import {
 } from '../../services/wiki'
 import AnswerCard from '../../components/answer-card/answer-card.vue'
 import { answerWiki as answerWiki2, wikiAddTodo, v2Enabled, WIKI2_VERSION } from '../../services/wiki2'
+import { wikiAiReady, wikiAiCached, askWikiAI } from '../../services/wiki2/ai-answer'
 import { SUPPORT_EMAIL } from '../../config/support'
 import type { WikiAnswer, AnswerCard as AnswerCardType } from '../../services/wiki2/types'
 import wizData from '../../data/wiki2/wiz.v1.json'
@@ -266,6 +279,22 @@ const q = ref('')
 const activeCat = ref('')
 const results = ref<Hit[]>([])
 const answer = ref<WikiAnswer>({ version: '', cards: [], rows: [], citations: [], actions: [], confidence: 'none' })
+/* 百科没收录 / 只有泛化兜底时：配置了云端 AI 可「让 AI 答一答」（标注来源+免责，本机缓存） */
+const aiReady = ref(false)
+const aiText = ref('')
+const aiBusy = ref(false)
+const aiErr = ref(false)
+const showAi = computed(() => aiReady.value && (!answer.value.cards.length || answer.value.confidence === 'low'))
+async function askAi() {
+  const key = q.value.trim()
+  if (!key || aiBusy.value) return
+  aiBusy.value = true; aiErr.value = false
+  try {
+    const t = await askWikiAI(key)
+    aiText.value = t || ''
+    if (!t) aiErr.value = true
+  } catch { aiErr.value = true } finally { aiBusy.value = false }
+}
 
 /* ===== 输入条：按 v3 方案落在底部，键盘弹起时整页垫高，输入条始终在键盘上沿 ===== */
 const searching = ref(false)
@@ -393,12 +422,16 @@ function onInput() {
   activeCat.value = ''
   results.value = key ? filterHits(search(key)) : []
   answer.value = { version: '', cards: [], rows: [], citations: [], actions: [], confidence: 'none' }
+  // AI 兜底状态复位（答案回来后再看有没有可问的）
+  aiReady.value = false; aiText.value = ''; aiBusy.value = false; aiErr.value = false
   fbDone.value = false
   recordLine.value = ''
   if (!key) wizGroup.value = ''
   rev.value++
   if (key && v2Enabled()) {
     const seq = ++answerSeq
+    aiReady.value = wikiAiReady()
+    if (aiReady.value) { const c0 = wikiAiCached(key); if (c0) aiText.value = c0 }
     let ageMonths: number | undefined
     let weightKg: number | undefined
     try {
@@ -1088,6 +1121,15 @@ const _unused: Kind[] = []
 }
 
 /* ================= 免责 ================= */
+.ai-ans { margin: 8rpx 0 18rpx; padding: 20rpx 22rpx; border-radius: 20rpx; background: rgba(255, 255, 255, .72); border: 2rpx solid var(--line-soft); }
+.ai-head { display: flex; align-items: center; gap: 10rpx; margin-bottom: 10rpx; }
+.ai-badge { font: 600 20rpx/1 var(--mono); color: #fff; background: var(--rust); border-radius: 8rpx; padding: 4rpx 10rpx; letter-spacing: 1rpx; }
+.ai-t { font: 500 max(22rpx, 11px)/1.3 var(--sans); color: var(--muted); }
+.ai-btn { display: flex; align-items: center; justify-content: center; min-height: 72rpx; border-radius: 36rpx; background: var(--rust-soft); }
+.ai-btn text { font: 600 max(24rpx, 12px)/1.2 var(--sans); color: var(--rust-deep); }
+.ai-text { display: block; font: 400 max(26rpx, 13px)/1.7 var(--sans); color: var(--ink); white-space: pre-wrap; }
+.ai-disc { display: block; margin-top: 8rpx; font: 400 max(20rpx, 11px)/1.4 var(--sans); color: var(--faint); }
+.ai-act { display: inline-block; margin-top: 6rpx; font: 500 max(22rpx, 11px)/1.3 var(--sans); color: var(--rust-deep); }
 .disc {
   display: block;
   padding: 22rpx 0 40rpx;

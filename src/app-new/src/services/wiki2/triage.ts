@@ -19,9 +19,13 @@ const L1_WORDS = [
   '张嘴呼吸', '张嘴喘', '呼吸急', '喘不上', '呼吸困难', '舌头发紫', '一直喘',
   '抽搐', '抽风', '痉挛', '昏迷', '站不起来', '突然站不起来', '突然瘫', '后腿瘫', '瘫倒',
   '巧克力', '百合', '老鼠药', '感冒药', '扑热息痛', '对乙酰氨基酚', '布洛芬', '阿司匹林', '人用药',
-  '吃了线', '吃了线头', '吞了线', '误食线', '吃到线', '吞了线', '酒精', '消毒液', '昏过去', '误食', '中毒', '误服',
+  '吃了线', '吃到了线', '吃了线头', '吞了线', '误食线', '吃到线', '吞了线', '酒精', '消毒液', '昏过去', '误食', '中毒', '误服',
   '中暑', '烫伤', '大量出血', '吐血', '拉血', '便血', '鼻孔出血',
-  '猫瘟', '瘟热', '蓄脓', '积脓', '失温', '体温过低', '生不出', '难产'
+  '猫瘟', '瘟热', '蓄脓', '积脓', '失温', '体温过低', '生不出', '难产',
+  // 2026-12-21 补：电池/电线/门夹/车祸/坠落/烫伤/化学品/异物/鼻血/昏倒（原来这些致命场景直接空态）
+  '电池', '电线', '触电', '电击', '门夹', '被车撞', '车祸', '摔下来', '从高处', '坠楼',
+  '喝了酒', '喝酒', '饮酒', '蚊香液', '杀虫剂', '蟑螂药', '指甲油',
+  '吞了塑料', '吞了针', '吞了橡皮筋', '吞了异物', '流鼻血', '鼻子流血', '昏倒', '休克', '烫到', '烧伤', '喝了开水'
 ]
 
 /** 词 → 分诊卡/词条（只映射 L1；没找到就给通用急诊页） */
@@ -33,9 +37,18 @@ const CARD_MAP: Array<{ words: string[]; entryId?: string; cardId?: string; reas
   { words: ['巧克力', '可可'], entryId: 'chocolate', cardId: 't_choc', reason: 'chocolate' },
   { words: ['酒精', '消毒液', '漂白水', '洗洁精'], cardId: 't_poison', reason: 'poison' },
   { words: ['百合'], entryId: 'lily_poisoning', cardId: 't_lily', reason: 'lily' },
-  { words: ['吃了线', '吃了线头', '吞了线', '误食线', '吃到线', '吞了线'], cardId: 't_line', reason: 'line' },
+  { words: ['吃了线', '吃到了线', '吃了线头', '吞了线', '误食线', '吃到线', '吞了线'], cardId: 't_line', reason: 'line' },
   { words: ['感冒药', '扑热息痛', '对乙酰氨基酚', '布洛芬', '阿司匹林', '人用药', '误食人药'], entryId: 'paracetamol_poisoning', cardId: 't_medicine', reason: 'medicine' },
   { words: ['中暑'], cardId: 't_heat', reason: 'heat' },
+  { words: ['电池'], cardId: 't_battery', reason: 'battery' },
+  { words: ['电线', '触电', '电击', '咬电'], cardId: 't_electric', reason: 'electric' },
+  { words: ['门夹', '被门', '夹到', '被压', '压到'], cardId: 't_crush', reason: 'crush' },
+  { words: ['被车撞', '车撞', '车祸'], entryId: 'hit_by_car', reason: 'car' },
+  { words: ['摔下来', '高处摔', '坠楼', '楼上摔'], entryId: 'fall_injury', reason: 'fall' },
+  { words: ['烫伤', '烫到', '烧伤', '喝了开水', '开水烫'], entryId: 'burn', reason: 'burn' },
+  { words: ['蚊香液', '蚊香', '杀虫剂', '蟑螂药', '指甲油', '喝了酒', '喝酒', '饮酒'], cardId: 't_poison', reason: 'chem' },
+  { words: ['吞了塑料', '吞了针', '吞了橡皮筋', '吞了异物', '误食了硬币', '吞了硬币', '吃了异物', '吞了玩具'], cardId: 't_foreignbody', reason: 'foreign' },
+  { words: ['流鼻血', '鼻子流血', '鼻血'], cardId: 't_nosebleed', reason: 'nosebleed' },
   { words: ['吐血', '拉血', '便血', '大量出血', '鼻孔出血'], cardId: 't_vomit', reason: 'bleed' },
   { words: ['猫瘟', '瘟热'], entryId: 'fip', reason: 'fip' },
   { words: ['蓄脓', '积脓'], entryId: 'pyometra', reason: 'pyometra' },

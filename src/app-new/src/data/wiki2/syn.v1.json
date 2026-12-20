@@ -1,1554 +1,1553 @@
 {
-  "version": "1.0.0",
-  "builtAt": "2026-12-20",
-  "map": {
-    "小猫怎么养": {
-      "intent": "feeding",
-      "entryId": "kitten_feeding"
-    },
-    "第一次养猫要准备什么": {
-      "intent": "entry",
-      "entryId": "new_cat_prep"
-    },
-    "猫能喝牛奶吗": {
-      "intent": "food",
-      "food": "牛奶"
-    },
-    "猫可以吃鸡蛋吗": {
-      "intent": "food",
-      "food": "鸡蛋"
-    },
-    "猫可以吃火腿肠吗": {
-      "intent": "food",
-      "food": "火腿肠"
-    },
-    "猫能喝酸奶吗": {
-      "intent": "food",
-      "food": "酸奶"
-    },
-    "猫可以吃苹果吗": {
-      "intent": "food",
-      "food": "苹果"
-    },
-    "猫可以吃米饭吗": {
-      "intent": "food",
-      "food": "米饭"
-    },
-    "猫可以吃生肉吗": {
-      "intent": "food",
-      "food": "生肉"
-    },
-    "猫多少度算发烧": {
-      "intent": "norm",
-      "norm": "temp"
-    },
-    "猫一天睡多久": {
-      "intent": "norm",
-      "norm": "sleep"
-    },
-    "猫一天喝多少水": {
-      "intent": "norm",
-      "norm": "water"
-    },
-    "猫一天拉几次": {
-      "intent": "norm",
-      "norm": "poop"
-    },
-    "猫多久洗一次澡": {
-      "intent": "timeline",
-      "topic": "bath"
-    },
-    "猫多大可以洗澡": {
-      "intent": "timeline",
-      "topic": "bath"
-    },
-    "猫多久剪指甲": {
-      "intent": "timeline",
-      "topic": "nail"
-    },
-    "猫多大做绝育": {
-      "intent": "timeline",
-      "topic": "neuter"
-    },
-    "猫几个月打疫苗": {
-      "intent": "timeline",
-      "topic": "vaccine"
-    },
-    "猫多久驱虫": {
-      "intent": "timeline",
-      "topic": "deworm"
-    },
-    "猫一直打喷嚏": {
-      "intent": "entry",
-      "entryId": "uri_sneezing"
-    },
-    "猫眼屎多": {
-      "intent": "entry",
-      "entryId": "eye_discharge"
-    },
-    "猫流口水": {
-      "intent": "triage",
-      "cardId": "t_drool",
-      "entryId": "gingivostomatitis"
-    },
-    "猫掉毛严重": {
-      "intent": "behavior",
-      "cardId": "b_shed"
-    },
-    "猫一直抓耳朵": {
-      "intent": "triage",
-      "cardId": "t_ear"
-    },
-    "猫耳朵里有黑点": {
-      "intent": "entry",
-      "entryId": "ear_problems"
-    },
-    "猫吐黄水": {
-      "intent": "triage",
-      "cardId": "t_vomit"
-    },
-    "猫吐白沫": {
-      "intent": "triage",
-      "cardId": "t_poison"
-    },
-    "猫吐毛球": {
-      "intent": "entry",
-      "entryId": "hairball"
-    },
-    "猫一直吐": {
-      "intent": "triage",
-      "cardId": "t_vomit"
-    },
-    "猫不喝水": {
-      "intent": "triage",
-      "cardId": "t_nowater"
-    },
-    "猫不吃饭": {
-      "intent": "triage",
-      "cardId": "t_noeat"
-    },
-    "猫拉稀": {
-      "intent": "entry",
-      "entryId": "diarrhea"
-    },
-    "猫软便": {
-      "intent": "entry",
-      "entryId": "diarrhea"
-    },
-    "猫便秘": {
-      "intent": "entry",
-      "entryId": "constipation"
-    },
-    "猫拉血": {
-      "intent": "triage",
-      "cardId": "t_bleed"
-    },
-    "猫屎很臭": {
-      "intent": "entry",
-      "entryId": "gap_stool"
-    },
-    "猫尿床上": {
-      "intent": "behavior",
-      "cardId": "b_peebed"
-    },
-    "猫在猫砂盆外拉屎": {
-      "intent": "behavior",
-      "cardId": "b_peebed"
-    },
-    "猫不埋屎": {
-      "intent": "behavior",
-      "cardId": "b_bury"
-    },
-    "猫吃猫砂": {
-      "intent": "behavior",
-      "cardId": "b_pica"
-    },
-    "猫吃了线": {
-      "intent": "triage",
-      "cardId": "t_foreignbody"
-    },
-    "猫咬人": {
-      "intent": "behavior",
-      "cardId": "b_bite"
-    },
-    "猫抓沙发": {
-      "intent": "behavior",
-      "cardId": "b_scratch"
-    },
-    "猫晚上跑酷": {
-      "intent": "behavior",
-      "cardId": "b_run"
-    },
-    "猫一直叫": {
-      "intent": "behavior",
-      "cardId": "b_night_cry"
-    },
-    "猫躲起来": {
-      "intent": "behavior",
-      "cardId": "b_hide"
-    },
-    "猫不让人抱": {
-      "intent": "behavior",
-      "cardId": "b_aloof"
-    },
-    "猫踩奶": {
-      "intent": "entry",
-      "entryId": "kneading"
-    },
-    "猫露肚皮": {
-      "intent": "entry",
-      "entryId": "belly_up"
-    },
-    "猫呼噜呼噜": {
-      "intent": "entry",
-      "entryId": "purr"
-    },
-    "猫怕水": {
-      "intent": "behavior",
-      "cardId": "b_water"
-    },
-    "猫可以吃巧克力吗": {
-      "intent": "food",
-      "food": "巧克力"
-    },
-    "猫可以吃洋葱吗": {
-      "intent": "food",
-      "food": "洋葱"
-    },
-    "猫吃了百合怎么办": {
-      "intent": "triage",
-      "cardId": "t_lily",
-      "entryId": "lily_poisoning"
-    },
-    "猫可以吃葡萄吗": {
-      "intent": "food",
-      "food": "葡萄"
-    },
-    "猫可以吃西瓜吗": {
-      "intent": "food",
-      "food": "西瓜"
-    },
-    "猫可以吃香蕉吗": {
-      "intent": "food",
-      "food": "香蕉"
-    },
-    "猫可以吃榴莲吗": {
-      "intent": "food",
-      "food": "榴莲"
-    },
-    "猫瘸了": {
-      "intent": "triage",
-      "cardId": "t_limp"
-    },
-    "猫突然站不起来": {
-      "intent": "entry",
-      "entryId": "sudden_unsteady",
-      "cardId": "t_unsteady"
-    },
-    "猫一直喘": {
-      "intent": "triage",
-      "cardId": "t_breath",
-      "entryId": "breathing_difficulty"
-    },
-    "猫发烧了怎么办": {
-      "intent": "entry",
-      "entryId": "fever",
-      "cardId": "t_fever"
-    },
-    "猫感冒了怎么办": {
-      "intent": "entry",
-      "entryId": "uri_sneezing"
-    },
-    "猫藓怎么治": {
-      "intent": "entry",
-      "entryId": "ringworm"
-    },
-    "黑下巴怎么处理": {
-      "intent": "entry",
-      "entryId": "acne"
-    },
-    "猫耳螨怎么办": {
-      "intent": "entry",
-      "entryId": "ear_problems"
-    },
-    "猫有跳蚤怎么办": {
-      "intent": "entry",
-      "entryId": "flea_control"
-    },
-    "猫应激怎么办": {
-      "intent": "entry",
-      "entryId": "stress_signs"
-    },
-    "猫多大算成年": {
-      "intent": "timeline",
-      "topic": "adult"
-    },
-    "猫的寿命多长": {
-      "intent": "timeline",
-      "topic": "lifespan"
-    },
-    "猫能听懂人话吗": {
-      "intent": "gap",
-      "entryId": "gap_grudge"
-    },
-    "猫为什么一直叫": {
-      "intent": "behavior",
-      "cardId": "b_night_cry"
-    },
-    "猫为什么吐": {
-      "intent": "entry",
-      "entryId": "vomiting"
-    },
-    "猫为什么掉毛": {
-      "intent": "behavior",
-      "cardId": "b_shed"
-    },
-    "猫不吃东西": {
-      "intent": "triage",
-      "cardId": "t_noeat"
-    },
-    "猫咪不吃饭": {
-      "intent": "triage",
-      "cardId": "t_noeat"
-    },
-    "没胃口": {
-      "intent": "triage",
-      "cardId": "t_noeat"
-    },
-    "猫不吃饭怎么办": {
-      "intent": "triage",
-      "cardId": "t_noeat"
-    },
-    "吐毛球": {
-      "intent": "entry",
-      "entryId": "hairball"
-    },
-    "吃猫砂": {
-      "intent": "behavior",
-      "cardId": "b_pica"
-    },
-    "不让抱": {
-      "intent": "entry",
-      "entryId": "unfriendly_cat"
-    },
-    "猫一次喝多少奶": {
-      "intent": "feeding"
-    },
-    "喝多少奶": {
-      "intent": "feeding"
-    },
-    "幼猫奶量": {
-      "intent": "feeding"
-    },
-    "一次喂多少奶": {
-      "intent": "feeding"
-    },
-    "奶量": {
-      "intent": "feeding"
-    },
-    "猫记仇吗": {
-      "intent": "gap",
-      "entryId": "gap_grudge"
-    },
-    "猫聪明吗": {
-      "intent": "gap",
-      "entryId": "gap_grudge"
-    },
-    "猫能吃苹果吗": {
-      "intent": "food",
-      "food": "苹果"
-    },
-    "猫能不能吃苹果": {
-      "intent": "food",
-      "food": "苹果"
-    },
-    "猫可不可以吃苹果": {
-      "intent": "food",
-      "food": "苹果"
-    },
-    "猫咪能吃苹果吗": {
-      "intent": "food",
-      "food": "苹果"
-    },
-    "苹果猫能吃吗": {
-      "intent": "food",
-      "food": "苹果"
-    },
-    "猫吃苹果会怎样": {
-      "intent": "food",
-      "food": "苹果"
-    },
-    "猫能吃香蕉吗": {
-      "intent": "food",
-      "food": "香蕉"
-    },
-    "猫咪可以吃香蕉吗": {
-      "intent": "food",
-      "food": "香蕉"
-    },
-    "猫能吃葡萄吗": {
-      "intent": "food",
-      "food": "葡萄"
-    },
-    "猫能不能吃西瓜": {
-      "intent": "food",
-      "food": "西瓜"
-    },
-    "猫吃西瓜吗": {
-      "intent": "food",
-      "food": "西瓜"
-    },
-    "猫能吃榴莲吗": {
-      "intent": "food",
-      "food": "榴莲"
-    },
-    "猫能吃鸡蛋吗": {
-      "intent": "food",
-      "food": "鸡蛋"
-    },
-    "猫咪可以吃鸡蛋吗": {
-      "intent": "food",
-      "food": "鸡蛋"
-    },
-    "猫能吃火腿肠吗": {
-      "intent": "food",
-      "food": "火腿肠"
-    },
-    "猫咪能喝牛奶吗": {
-      "intent": "food",
-      "food": "牛奶"
-    },
-    "猫喝牛奶会拉稀吗": {
-      "intent": "food",
-      "food": "牛奶"
-    },
-    "猫能吃米饭吗": {
-      "intent": "food",
-      "food": "米饭"
-    },
-    "猫吃米饭可以吗": {
-      "intent": "food",
-      "food": "米饭"
-    },
-    "猫能吃生肉吗": {
-      "intent": "food",
-      "food": "生肉"
-    },
-    "猫吃生肉好不好": {
-      "intent": "food",
-      "food": "生肉"
-    },
-    "猫吃巧克力会死吗": {
-      "intent": "food",
-      "food": "巧克力"
-    },
-    "猫能吃洋葱吗": {
-      "intent": "food",
-      "food": "洋葱"
-    },
-    "猫吃洋葱中毒吗": {
-      "intent": "food",
-      "food": "洋葱"
-    },
-    "猫可以吃大蒜吗": {
-      "intent": "food",
-      "food": "大蒜"
-    },
-    "猫能吃韭菜吗": {
-      "intent": "food",
-      "food": "韭菜"
-    },
-    "猫可以吃鸡肉吗": {
-      "intent": "food",
-      "food": "鸡肉"
-    },
-    "猫能吃鱼吗": {
-      "intent": "food",
-      "food": "鱼"
-    },
-    "猫可以吃虾吗": {
-      "intent": "food",
-      "food": "虾"
-    },
-    "猫能吃牛肉吗": {
-      "intent": "food",
-      "food": "牛肉"
-    },
-    "猫可以吃胡萝卜吗": {
-      "intent": "food",
-      "food": "胡萝卜"
-    },
-    "猫能吃南瓜吗": {
-      "intent": "food",
-      "food": "南瓜"
-    },
-    "猫可以吃蓝莓吗": {
-      "intent": "food",
-      "food": "蓝莓"
-    },
-    "猫能喝豆浆吗": {
-      "intent": "food",
-      "food": "豆浆"
-    },
-    "猫能吃奶酪吗": {
-      "intent": "food",
-      "food": "奶酪"
-    },
-    "猫可以吃坚果吗": {
-      "intent": "food",
-      "food": "坚果"
-    },
-    "猫能吃糖果吗": {
-      "intent": "food",
-      "food": "糖果"
-    },
-    "猫可以喝可乐吗": {
-      "intent": "food",
-      "food": "可乐"
-    },
-    "猫能喝茶吗": {
-      "intent": "food",
-      "food": "茶"
-    },
-    "猫能吃蘑菇吗": {
-      "intent": "food",
-      "food": "蘑菇"
-    },
-    "猫可以吃土豆吗": {
-      "intent": "food",
-      "food": "土豆"
-    },
-    "猫能吃面条吗": {
-      "intent": "food",
-      "food": "面条"
-    },
-    "猫咪可以喝酸奶吗": {
-      "intent": "food",
-      "food": "酸奶"
-    },
-    "便血": {
-      "intent": "triage",
-      "cardId": "t_bleed"
-    },
-    "拉血": {
-      "intent": "triage",
-      "cardId": "t_bleed"
-    },
-    "大便带血": {
-      "intent": "triage",
-      "cardId": "t_bleed"
-    },
-    "拉肚": {
-      "intent": "entry",
-      "entryId": "diarrhea"
-    },
-    "拉肚子": {
-      "intent": "entry",
-      "entryId": "diarrhea"
-    },
-    "拉稀": {
-      "intent": "entry",
-      "entryId": "diarrhea"
-    },
-    "软便": {
-      "intent": "entry",
-      "entryId": "diarrhea"
-    },
-    "大便稀": {
-      "intent": "entry",
-      "entryId": "diarrhea"
-    },
-    "便秘": {
-      "intent": "entry",
-      "entryId": "constipation"
-    },
-    "拉不出屎": {
-      "intent": "entry",
-      "entryId": "constipation"
-    },
-    "蹲砂盆": {
-      "intent": "triage",
-      "cardId": "t_urine"
-    },
-    "尿闭": {
-      "intent": "triage",
-      "cardId": "t_urine"
-    },
-    "尿不出来": {
-      "intent": "triage",
-      "cardId": "t_urine"
-    },
-    "乱尿": {
-      "intent": "entry",
-      "entryId": "soiling_outside_litter"
-    },
-    "喷尿": {
-      "intent": "entry",
-      "entryId": "urine_spraying"
-    },
-    "到处尿": {
-      "intent": "entry",
-      "entryId": "soiling_outside_litter"
-    },
-    "打蔫": {
-      "intent": "triage",
-      "cardId": "t_lethargy"
-    },
-    "没精神": {
-      "intent": "triage",
-      "cardId": "t_lethargy"
-    },
-    "精神差": {
-      "intent": "triage",
-      "cardId": "t_lethargy"
-    },
-    "蔫了": {
-      "intent": "triage",
-      "cardId": "t_lethargy"
-    },
-    "哈气": {
-      "intent": "entry",
-      "entryId": "hiss"
-    },
-    "飞机耳": {
-      "intent": "entry",
-      "entryId": "ears_flat"
-    },
-    "半夜叫": {
-      "intent": "entry",
-      "entryId": "night_meowing"
-    },
-    "发情叫春": {
-      "intent": "entry",
-      "entryId": "heat"
-    },
-    "叫春": {
-      "intent": "entry",
-      "entryId": "heat"
-    },
-    "甩头抓耳": {
-      "intent": "triage",
-      "cardId": "t_ear"
-    },
-    "甩头": {
-      "intent": "entry",
-      "entryId": "ear_problems"
-    },
-    "抓耳朵": {
-      "intent": "triage",
-      "cardId": "t_ear"
-    },
-    "耳朵痒": {
-      "intent": "triage",
-      "cardId": "t_ear"
-    },
-    "后腿瘫": {
-      "intent": "entry",
-      "entryId": "sudden_unsteady"
-    },
-    "后腿无力": {
-      "intent": "entry",
-      "entryId": "sudden_unsteady"
-    },
-    "瘸": {
-      "intent": "triage",
-      "cardId": "t_limp"
-    },
-    "跛脚": {
-      "intent": "triage",
-      "cardId": "t_limp"
-    },
-    "误食": {
-      "intent": "entry",
-      "entryId": "swallowed_object"
-    },
-    "吞了异物": {
-      "intent": "entry",
-      "entryId": "swallowed_object"
-    },
-    "吃了线": {
-      "intent": "triage",
-      "cardId": "t_foreignbody"
-    },
-    "黄水": {
-      "intent": "triage",
-      "cardId": "t_vomit"
-    },
-    "干呕": {
-      "intent": "entry",
-      "entryId": "hairball"
-    },
-    "干呕吐不出": {
-      "intent": "entry",
-      "entryId": "hairball"
-    },
-    "吐白沫了": {
-      "intent": "triage",
-      "cardId": "t_poison"
-    },
-    "口吐白沫": {
-      "intent": "triage",
-      "cardId": "t_poison"
-    },
-    "频繁呕吐": {
-      "intent": "triage",
-      "cardId": "t_vomit"
-    },
-    "呕吐": {
-      "intent": "entry",
-      "entryId": "vomiting"
-    },
-    "吐了": {
-      "intent": "entry",
-      "entryId": "vomiting"
-    },
-    "猫藓": {
-      "intent": "entry",
-      "entryId": "ringworm"
-    },
-    "猫癣": {
-      "intent": "entry",
-      "entryId": "ringworm"
-    },
-    "长癣": {
-      "intent": "entry",
-      "entryId": "ringworm"
-    },
-    "黑下巴": {
-      "intent": "entry",
-      "entryId": "acne"
-    },
-    "下巴长痘": {
-      "intent": "entry",
-      "entryId": "acne"
-    },
-    "耳螨": {
-      "intent": "entry",
-      "entryId": "ear_problems"
-    },
-    "有跳蚤": {
-      "intent": "entry",
-      "entryId": "flea_control"
-    },
-    "应激": {
-      "intent": "entry",
-      "entryId": "stress_signs"
-    },
-    "口臭": {
-      "intent": "entry",
-      "entryId": "gingivostomatitis"
-    },
-    "牙齿问题": {
-      "intent": "entry",
-      "entryId": "dental_disease"
-    },
-    "发烧": {
-      "intent": "entry",
-      "entryId": "fever"
-    },
-    "体温高": {
-      "intent": "norm",
-      "norm": "temp"
-    },
-    "喘": {
-      "intent": "entry",
-      "entryId": "breathing_difficulty"
-    },
-    "张嘴呼吸": {
-      "intent": "entry",
-      "entryId": "breathing_difficulty"
-    },
-    "呼吸急促": {
-      "intent": "entry",
-      "entryId": "breathing_difficulty"
-    },
-    "站不起来": {
-      "intent": "entry",
-      "entryId": "sudden_unsteady"
-    },
-    "突然瘫了": {
-      "intent": "entry",
-      "entryId": "sudden_unsteady"
-    },
-    "抽搐": {
-      "intent": "entry",
-      "entryId": "seizure"
-    },
-    "癫痫": {
-      "intent": "entry",
-      "entryId": "seizure"
-    },
-    "中毒": {
-      "intent": "triage",
-      "cardId": "t_poison"
-    },
-    "误吃百合": {
-      "intent": "entry",
-      "entryId": "lily_poisoning"
-    },
-    "吃了巧克力": {
-      "intent": "entry",
-      "entryId": "chocolate"
-    },
-    "打喷嚏": {
-      "intent": "entry",
-      "entryId": "uri_sneezing"
-    },
-    "流鼻涕": {
-      "intent": "entry",
-      "entryId": "uri_sneezing"
-    },
-    "咳嗽": {
-      "intent": "entry",
-      "entryId": "asthma"
-    },
-    "眼屎": {
-      "intent": "entry",
-      "entryId": "eye_discharge"
-    },
-    "眼睛分泌物多": {
-      "intent": "entry",
-      "entryId": "eye_discharge"
-    },
-    "掉毛": {
-      "intent": "entry",
-      "entryId": "grooming"
-    },
-    "掉毛多": {
-      "intent": "entry",
-      "entryId": "over_grooming"
-    },
-    "秃了": {
-      "intent": "entry",
-      "entryId": "over_grooming"
-    },
-    "舔毛过度": {
-      "intent": "entry",
-      "entryId": "over_grooming"
-    },
-    "不埋屎": {
-      "intent": "entry",
-      "entryId": "litter_tray_avoidance"
-    },
-    "不在猫砂盆拉屎": {
-      "intent": "entry",
-      "entryId": "soiling_outside_litter"
-    },
-    "尿床上": {
-      "intent": "entry",
-      "entryId": "soiling_outside_litter"
-    },
-    "踩奶": {
-      "intent": "entry",
-      "entryId": "kneading"
-    },
-    "露肚皮": {
-      "intent": "entry",
-      "entryId": "belly_up"
-    },
-    "呼噜": {
-      "intent": "entry",
-      "entryId": "purr"
-    },
-    "咕噜咕噜": {
-      "intent": "entry",
-      "entryId": "purr"
-    },
-    "怕水": {
-      "intent": "gap",
-      "entryId": "gap_water_fear"
-    },
-    "记仇": {
-      "intent": "gap",
-      "entryId": "gap_grudge"
-    },
-    "聪明吗": {
-      "intent": "gap",
-      "entryId": "gap_grudge"
-    },
-    "听懂人话": {
-      "intent": "gap",
-      "entryId": "gap_grudge"
-    },
-    "抓沙发": {
-      "intent": "entry",
-      "entryId": "scratching_furniture"
-    },
-    "磨爪子": {
-      "intent": "entry",
-      "entryId": "scratching"
-    },
-    "咬人": {
-      "intent": "entry",
-      "entryId": "aggression_people"
-    },
-    "攻击人": {
-      "intent": "entry",
-      "entryId": "aggression_people"
-    },
-    "躲起来": {
-      "intent": "entry",
-      "entryId": "hiding"
-    },
-    "晚上跑酷": {
-      "intent": "behavior",
-      "cardId": "b_run"
-    },
-    "半夜发疯": {
-      "intent": "behavior",
-      "cardId": "b_run"
-    },
-    "一直叫": {
-      "intent": "entry",
-      "entryId": "meow"
-    },
-    "喵喵叫": {
-      "intent": "entry",
-      "entryId": "meow"
-    },
-    "为什么叫": {
-      "intent": "entry",
-      "entryId": "meow"
-    },
-    "为什么吐": {
-      "intent": "entry",
-      "entryId": "vomiting"
-    },
-    "为什么掉毛": {
-      "intent": "entry",
-      "entryId": "grooming"
-    },
-    "正常体温": {
-      "intent": "norm",
-      "norm": "temp"
-    },
-    "体温多少正常": {
-      "intent": "norm",
-      "norm": "temp"
-    },
-    "一天睡多少小时": {
-      "intent": "norm",
-      "norm": "sleep"
-    },
-    "每天睡多久": {
-      "intent": "norm",
-      "norm": "sleep"
-    },
-    "喝水量": {
-      "intent": "norm",
-      "norm": "water"
-    },
-    "一天喝几次水": {
-      "intent": "norm",
-      "norm": "water"
-    },
-    "一天大便几次": {
-      "intent": "norm",
-      "norm": "poop"
-    },
-    "排便次数": {
-      "intent": "norm",
-      "norm": "poop"
-    },
-    "呼吸次数": {
-      "intent": "norm",
-      "norm": "breath"
-    },
-    "一分钟呼吸几次": {
-      "intent": "norm",
-      "norm": "breath"
-    },
-    "心率多少": {
-      "intent": "norm",
-      "norm": "heart"
-    },
-    "心跳多少": {
-      "intent": "norm",
-      "norm": "heart"
-    },
-    "什么时候打疫苗": {
-      "intent": "timeline",
-      "topic": "vaccine"
-    },
-    "疫苗时间表": {
-      "intent": "timeline",
-      "topic": "vaccine"
-    },
-    "幼猫疫苗": {
-      "intent": "timeline",
-      "topic": "vaccine"
-    },
-    "多久驱一次虫": {
-      "intent": "timeline",
-      "topic": "deworm"
-    },
-    "驱虫频率": {
-      "intent": "timeline",
-      "topic": "deworm"
-    },
-    "几月绝育": {
-      "intent": "timeline",
-      "topic": "neuter"
-    },
-    "多大绝育合适": {
-      "intent": "timeline",
-      "topic": "neuter"
-    },
-    "剪指甲频率": {
-      "intent": "timeline",
-      "topic": "nail"
-    },
-    "多久剪一次指甲": {
-      "intent": "timeline",
-      "topic": "nail"
-    },
-    "洗澡频率": {
-      "intent": "timeline",
-      "topic": "bath"
-    },
-    "断奶时间": {
-      "intent": "timeline",
-      "topic": "wean"
-    },
-    "几周断奶": {
-      "intent": "timeline",
-      "topic": "wean"
-    },
-    "成年猫是几岁": {
-      "intent": "timeline",
-      "topic": "adult"
-    },
-    "几岁算成年": {
-      "intent": "timeline",
-      "topic": "adult"
-    },
-    "能活多少年": {
-      "intent": "timeline",
-      "topic": "lifespan"
-    },
-    "平均寿命": {
-      "intent": "timeline",
-      "topic": "lifespan"
-    },
-    "每天喂多少猫粮": {
-      "intent": "feeding"
-    },
-    "一天吃多少": {
-      "intent": "feeding"
-    },
-    "喂多少合适": {
-      "intent": "feeding"
-    },
-    "猫粮用量": {
-      "intent": "feeding"
-    },
-    "小猫一天吃几顿": {
-      "intent": "feeding"
-    },
-    "每天喂几次": {
-      "intent": "feeding"
-    },
-    "奶瓶喂多少": {
-      "intent": "feeding"
-    },
-    "新手养猫": {
-      "intent": "entry",
-      "entryId": "new_cat_prep"
-    },
-    "养猫准备清单": {
-      "intent": "entry",
-      "entryId": "new_cat_prep"
-    },
-    "需要买什么": {
-      "intent": "entry",
-      "entryId": "new_cat_prep"
-    },
-    "如何养小猫": {
-      "intent": "entry",
-      "entryId": "new_cat_prep"
-    },
-    "幼猫怎么喂": {
-      "intent": "entry",
-      "entryId": "kitten_feeding"
-    },
-    "孤儿猫怎么养": {
-      "intent": "entry",
-      "entryId": "orphan_kitten"
-    },
-    "怀孕猫怎么照顾": {
-      "intent": "entry",
-      "entryId": "pregnancy"
-    },
-    "猫咪生产": {
-      "intent": "entry",
-      "entryId": "birth"
-    },
-    "猫有感情吗": {
-      "intent": "gap",
-      "entryId": "gap_grudge"
-    },
-    "猫会想主人吗": {
-      "intent": "gap",
-      "entryId": "gap_grudge"
-    },
-    "猫认主人吗": {
-      "intent": "gap",
-      "entryId": "gap_grudge"
-    },
-    "貓可以吃蘋果嗎": {
-      "intent": "food",
-      "food": "苹果"
-    },
-    "貓可以喝牛奶嗎": {
-      "intent": "food",
-      "food": "牛奶"
-    },
-    "貓一天喝多少水": {
-      "intent": "norm",
-      "norm": "water"
-    },
-    "貓一天睡多久": {
-      "intent": "norm",
-      "norm": "sleep"
-    },
-    "貓多大算成年": {
-      "intent": "timeline",
-      "topic": "adult"
-    },
-    "貓的壽命多長": {
-      "intent": "timeline",
-      "topic": "lifespan"
-    },
-    "第一次養貓要準備什麼": {
-      "intent": "entry",
-      "entryId": "new_cat_prep"
-    },
-    "小貓怎麼養": {
-      "intent": "entry",
-      "entryId": "new_cat_prep"
-    },
-    "貓一直抓耳朵": {
-      "intent": "triage",
-      "cardId": "t_ear"
-    },
-    "貓不吃飯": {
-      "intent": "triage",
-      "cardId": "t_noeat"
-    },
-    "貓吐毛球": {
-      "intent": "entry",
-      "entryId": "hairball"
-    },
-    "貓吃貓砂": {
-      "intent": "behavior",
-      "cardId": "b_pica"
-    },
-    "貓不讓人抱": {
-      "intent": "entry",
-      "entryId": "unfriendly_cat"
-    },
-    "貓能聽懂人話嗎": {
-      "intent": "gap",
-      "entryId": "gap_grudge"
-    },
-    "貓記仇嗎": {
-      "intent": "gap",
-      "entryId": "gap_grudge"
-    },
-    "貓掉毛嚴重": {
-      "intent": "entry",
-      "entryId": "over_grooming"
-    },
-    "貓拉稀": {
-      "intent": "entry",
-      "entryId": "diarrhea"
-    },
-    "貓便秘": {
-      "intent": "entry",
-      "entryId": "constipation"
-    },
-    "貓多少度算發燒": {
-      "intent": "norm",
-      "norm": "temp"
-    },
-    "貓幾個月打疫苗": {
-      "intent": "timeline",
-      "topic": "vaccine"
-    },
-    "貓可以吃巧克力嗎": {
-      "intent": "food",
-      "food": "巧克力"
-    },
-    "貓咪不吃飯": {
-      "intent": "triage",
-      "cardId": "t_noeat"
-    },
-    "貓咪可以吃雞蛋嗎": {
-      "intent": "food",
-      "food": "鸡蛋"
-    },
-    "猫可以吃人药吗": {
-      "intent": "misuse",
-      "cardId": "m_human_med"
-    },
-    "猫能吃人药吗": {
-      "intent": "misuse",
-      "cardId": "m_human_med"
-    },
-    "猫可以吃感冒药吗": {
-      "intent": "misuse",
-      "cardId": "m_human_med"
-    },
-    "猫能吃感冒药吗": {
-      "intent": "misuse",
-      "cardId": "m_human_med"
-    },
-    "猫感冒了可以吃感冒药吗": {
-      "intent": "misuse",
-      "cardId": "m_human_med"
-    },
-    "猫可以吃布洛芬吗": {
-      "intent": "misuse",
-      "cardId": "m_human_med"
-    },
-    "猫能吃布洛芬吗": {
-      "intent": "misuse",
-      "cardId": "m_human_med"
-    },
-    "猫可以吃对乙酰氨基酚吗": {
-      "intent": "misuse",
-      "cardId": "m_human_med"
-    },
-    "猫拉稀可以喂蒙脱石散吗": {
-      "intent": "misuse",
-      "cardId": "m_diarrhea_otc"
-    },
-    "蒙脱石散猫能吃吗": {
-      "intent": "misuse",
-      "cardId": "m_diarrhea_otc"
-    },
-    "猫拉稀能喂益生菌吗": {
-      "intent": "misuse",
-      "cardId": "m_diarrhea_otc"
-    },
-    "猫拉稀可以吃妈咪爱吗": {
-      "intent": "misuse",
-      "cardId": "m_diarrhea_otc"
-    },
-    "猫眼屎多可以滴红霉素吗": {
-      "intent": "misuse",
-      "cardId": "m_eye_ear_otc"
-    },
-    "猫可以滴氯霉素眼药水吗": {
-      "intent": "misuse",
-      "cardId": "m_eye_ear_otc"
-    },
-    "红霉素软膏猫能用吗": {
-      "intent": "misuse",
-      "cardId": "m_eye_ear_otc"
-    },
-    "猫耳螨可以滴耳药吗": {
-      "intent": "misuse",
-      "cardId": "m_eye_ear_otc"
-    },
-    "猫便秘能用开塞露吗": {
-      "intent": "misuse",
-      "cardId": "m_enema"
-    },
-    "猫能用开塞露吗": {
-      "intent": "misuse",
-      "cardId": "m_enema"
-    },
-    "猫便秘可以用开塞露吗": {
-      "intent": "misuse",
-      "cardId": "m_enema"
-    },
-    "猫能喝羊奶吗": {
-      "intent": "misuse",
-      "cardId": "m_milk_goat"
-    },
-    "猫可以喝羊奶吗": {
-      "intent": "misuse",
-      "cardId": "m_milk_goat"
-    },
-    "小猫能喝羊奶吗": {
-      "intent": "misuse",
-      "cardId": "m_milk_goat"
-    },
-    "猫可以喝牛奶吗": {
-      "intent": "food",
-      "food": "牛奶"
-    },
-    "蚊香对猫有毒吗": {
-      "intent": "misuse",
-      "cardId": "m_repellent"
-    },
-    "电蚊香液对猫有毒吗": {
-      "intent": "misuse",
-      "cardId": "m_repellent"
-    },
-    "猫可以闻精油吗": {
-      "intent": "misuse",
-      "cardId": "m_repellent"
-    },
-    "猫能吃鸡骨头吗": {
-      "intent": "misuse",
-      "cardId": "m_bone"
-    },
-    "猫可以吃鱼刺吗": {
-      "intent": "misuse",
-      "cardId": "m_bone"
-    },
-    "猫能吃鱼骨吗": {
-      "intent": "misuse",
-      "cardId": "m_bone"
-    },
-    "猫可以天天洗澡吗": {
-      "intent": "misuse",
-      "cardId": "m_bath_stress"
-    },
-    "猫洗澡会应激吗": {
-      "intent": "misuse",
-      "cardId": "m_bath_stress"
-    },
-    "猫翻垃圾桶": {
-      "intent": "behavior",
-      "cardId": "b_trash"
-    },
-    "猫偷吃": {
-      "intent": "behavior",
-      "cardId": "b_trash"
-    },
-    "猫翻垃圾桶怎么办": {
-      "intent": "behavior",
-      "cardId": "b_trash"
-    },
-    "猫咳嗽": {
-      "intent": "entry",
-      "entryId": "asthma"
-    },
-    "猫眼睛红": {
-      "intent": "entry",
-      "entryId": "eye_discharge"
-    },
-    "猫一直眨眼": {
-      "intent": "entry",
-      "entryId": "eye_discharge"
-    },
-    "猫耳朵臭": {
-      "intent": "entry",
-      "entryId": "ear_problems"
-    },
-    "猫嘴巴臭": {
-      "intent": "entry",
-      "entryId": "gingivostomatitis"
-    },
-    "猫一直甩头": {
-      "intent": "triage",
-      "cardId": "t_ear"
-    },
-    "猫牙龈发白": {
-      "intent": "entry",
-      "entryId": "anemia"
-    },
-    "猫走路歪": {
-      "intent": "entry",
-      "entryId": "sudden_unsteady"
-    },
-    "猫后腿没劲": {
-      "intent": "entry",
-      "entryId": "hypokalaemia"
-    },
-    "猫一直舔屁股": {
-      "intent": "entry",
-      "entryId": "anal_sac"
-    },
-    "猫尿频": {
-      "intent": "triage",
-      "cardId": "t_urine"
-    },
-    "猫尿血": {
-      "intent": "triage",
-      "cardId": "t_urine"
-    },
-    "猫一直舔尿道": {
-      "intent": "triage",
-      "cardId": "t_urine"
-    },
-    "猫喘气很粗": {
-      "intent": "triage",
-      "cardId": "t_breath"
-    },
-    "猫打呼噜很大声": {
-      "intent": "entry",
-      "entryId": "purr"
-    },
-    "猫一直打嗝": {
-      "intent": "entry",
-      "entryId": "vomiting"
-    },
-    "猫咬电线": {
-      "intent": "behavior",
-      "cardId": "b_pica"
-    },
-    "猫吃头发": {
-      "intent": "behavior",
-      "cardId": "b_pica"
-    },
-    "猫晚上吵醒我": {
-      "intent": "behavior",
-      "cardId": "b_night_cry"
-    },
-    "猫怕陌生人": {
-      "intent": "behavior",
-      "cardId": "b_aloof"
-    },
-    "猫突然不亲人了": {
-      "intent": "behavior",
-      "cardId": "b_aloof"
-    },
-    "猫突然很凶": {
-      "intent": "behavior",
-      "cardId": "b_bite"
-    },
-    "猫翻肚皮让我摸": {
-      "intent": "entry",
-      "entryId": "belly_up"
-    },
-    "猫呼吸一分钟多少次": {
-      "intent": "norm",
-      "norm": "breath"
-    },
-    "猫心跳多少正常": {
-      "intent": "norm",
-      "norm": "heart"
-    },
-    "猫一天尿几次": {
-      "intent": "norm",
-      "norm": "urine"
-    },
-    "猫多大换牙": {
-      "intent": "timeline",
-      "topic": "adult"
-    },
-    "猫几个月算幼猫": {
-      "intent": "timeline",
-      "topic": "adult"
-    },
-    "猫多久梳一次毛": {
-      "intent": "entry",
-      "entryId": "grooming"
-    },
-    "猫一天吃多少克": {
-      "intent": "feeding"
-    },
-    "猫多大可以吃猫粮": {
-      "intent": "entry",
-      "entryId": "kitten_feeding"
-    },
-    "新猫到家躲着": {
-      "intent": "behavior",
-      "cardId": "b_hide"
-    },
-    "新猫一直叫": {
-      "intent": "behavior",
-      "cardId": "b_night_cry"
-    },
-    "家里来客人猫躲": {
-      "intent": "behavior",
-      "cardId": "b_hide"
-    },
-    "搬家猫应激": {
-      "intent": "entry",
-      "entryId": "moving_house"
-    },
-    "猫可以坐飞机吗": {
-      "intent": "entry",
-      "entryId": "travelling"
-    },
-    "猫可以坐高铁吗": {
-      "intent": "entry",
-      "entryId": "travelling"
-    },
-    "猫误食人药": {
-      "intent": "misuse",
-      "cardId": "m_human_med"
-    },
-    "猫吃了人药": {
-      "intent": "misuse",
-      "cardId": "m_human_med"
-    },
-    "猫能听懂叫名字吗": {
-      "intent": "entry",
-      "entryId": "cat_training"
-    },
-    "怎么让猫多喝水": {
-      "intent": "entry",
-      "entryId": "water_intake"
-    },
-    "猫丢了怎么找": {
-      "intent": "entry",
-      "entryId": "lost_cat"
-    },
-    "猫发情怎么办": {
-      "intent": "entry",
-      "entryId": "heat"
-    },
-    "猫怀孕多久生": {
-      "intent": "entry",
-      "entryId": "pregnancy"
-    },
-    "猫绝育后注意什么": {
-      "intent": "entry",
-      "entryId": "neuter"
-    },
-    "猫从楼上摔下来": {
-      "intent": "entry",
-      "entryId": "fall_injury"
-    },
-    "猫被烫到": {
-      "intent": "entry",
-      "entryId": "burn"
-    },
-    "猫舔了消毒液": {
-      "intent": "entry",
-      "entryId": "disinfectant_toxic"
-    },
-    "猫吃到线": {
-      "intent": "triage",
-      "cardId": "t_line"
-    },
-    "猫吞了线": {
-      "intent": "triage",
-      "cardId": "t_line"
-    },
-    "猫一直抽": {
-      "intent": "triage",
-      "cardId": "t_seizure"
-    },
-    "猫昏过去了": {
-      "intent": "triage",
-      "cardId": "t_seizure"
-    },
-    "猫喝了酒精": {
-      "intent": "misuse",
-      "cardId": "m_human_med"
-    },
-    "猫丢了怎么办": {
-      "intent": "entry",
-      "entryId": "lost_cat"
-    },
-    "猫丢了": {
-      "intent": "entry",
-      "entryId": "lost_cat"
-    },
-    "猫走丢了": {
-      "intent": "entry",
-      "entryId": "lost_cat"
-    },
-    "猫走丢": {
-      "intent": "entry",
-      "entryId": "lost_cat"
-    }
+ "version": "1.0.0",
+ "builtAt": "2026-12-20",
+ "map": {
+  "小猫怎么养": {
+   "intent": "feeding",
+   "entryId": "kitten_feeding"
+  },
+  "第一次养猫要准备什么": {
+   "intent": "entry",
+   "entryId": "new_cat_prep"
+  },
+  "猫能喝牛奶吗": {
+   "intent": "food",
+   "food": "牛奶"
+  },
+  "猫可以吃鸡蛋吗": {
+   "intent": "food",
+   "food": "鸡蛋"
+  },
+  "猫可以吃火腿肠吗": {
+   "intent": "food",
+   "food": "火腿肠"
+  },
+  "猫能喝酸奶吗": {
+   "intent": "food",
+   "food": "酸奶"
+  },
+  "猫可以吃苹果吗": {
+   "intent": "food",
+   "food": "苹果"
+  },
+  "猫可以吃米饭吗": {
+   "intent": "food",
+   "food": "米饭"
+  },
+  "猫可以吃生肉吗": {
+   "intent": "food",
+   "food": "生肉"
+  },
+  "猫多少度算发烧": {
+   "intent": "norm",
+   "norm": "temp"
+  },
+  "猫一天睡多久": {
+   "intent": "norm",
+   "norm": "sleep"
+  },
+  "猫一天喝多少水": {
+   "intent": "norm",
+   "norm": "water"
+  },
+  "猫一天拉几次": {
+   "intent": "norm",
+   "norm": "poop"
+  },
+  "猫多久洗一次澡": {
+   "intent": "timeline",
+   "topic": "bath"
+  },
+  "猫多大可以洗澡": {
+   "intent": "timeline",
+   "topic": "bath"
+  },
+  "猫多久剪指甲": {
+   "intent": "timeline",
+   "topic": "nail"
+  },
+  "猫多大做绝育": {
+   "intent": "timeline",
+   "topic": "neuter"
+  },
+  "猫几个月打疫苗": {
+   "intent": "timeline",
+   "topic": "vaccine"
+  },
+  "猫多久驱虫": {
+   "intent": "timeline",
+   "topic": "deworm"
+  },
+  "猫一直打喷嚏": {
+   "intent": "entry",
+   "entryId": "uri_sneezing"
+  },
+  "猫眼屎多": {
+   "intent": "entry",
+   "entryId": "eye_discharge"
+  },
+  "猫流口水": {
+   "intent": "triage",
+   "cardId": "t_drool",
+   "entryId": "gingivostomatitis"
+  },
+  "猫掉毛严重": {
+   "intent": "behavior",
+   "cardId": "b_shed"
+  },
+  "猫一直抓耳朵": {
+   "intent": "triage",
+   "cardId": "t_ear"
+  },
+  "猫耳朵里有黑点": {
+   "intent": "entry",
+   "entryId": "ear_problems"
+  },
+  "猫吐黄水": {
+   "intent": "triage",
+   "cardId": "t_vomit"
+  },
+  "猫吐白沫": {
+   "intent": "triage",
+   "cardId": "t_poison"
+  },
+  "猫吐毛球": {
+   "intent": "entry",
+   "entryId": "hairball"
+  },
+  "猫一直吐": {
+   "intent": "triage",
+   "cardId": "t_vomit"
+  },
+  "猫不喝水": {
+   "intent": "triage",
+   "cardId": "t_nowater"
+  },
+  "猫不吃饭": {
+   "intent": "triage",
+   "cardId": "t_noeat"
+  },
+  "猫拉稀": {
+   "intent": "entry",
+   "entryId": "diarrhea"
+  },
+  "猫软便": {
+   "intent": "entry",
+   "entryId": "diarrhea"
+  },
+  "猫便秘": {
+   "intent": "entry",
+   "entryId": "constipation"
+  },
+  "猫拉血": {
+   "intent": "triage",
+   "cardId": "t_bleed"
+  },
+  "猫屎很臭": {
+   "intent": "entry",
+   "entryId": "gap_stool"
+  },
+  "猫尿床上": {
+   "intent": "behavior",
+   "cardId": "b_peebed"
+  },
+  "猫在猫砂盆外拉屎": {
+   "intent": "behavior",
+   "cardId": "b_peebed"
+  },
+  "猫不埋屎": {
+   "intent": "behavior",
+   "cardId": "b_bury"
+  },
+  "猫吃猫砂": {
+   "intent": "behavior",
+   "cardId": "b_pica"
+  },
+  "猫吃了线": {
+   "intent": "triage",
+   "cardId": "t_foreignbody"
+  },
+  "猫咬人": {
+   "intent": "behavior",
+   "cardId": "b_bite"
+  },
+  "猫抓沙发": {
+   "intent": "behavior",
+   "cardId": "b_scratch"
+  },
+  "猫晚上跑酷": {
+   "intent": "behavior",
+   "cardId": "b_run"
+  },
+  "猫一直叫": {
+   "intent": "behavior",
+   "cardId": "b_night_cry"
+  },
+  "猫躲起来": {
+   "intent": "behavior",
+   "cardId": "b_hide"
+  },
+  "猫不让人抱": {
+   "intent": "behavior",
+   "cardId": "b_aloof"
+  },
+  "猫踩奶": {
+   "intent": "entry",
+   "entryId": "kneading"
+  },
+  "猫露肚皮": {
+   "intent": "entry",
+   "entryId": "belly_up"
+  },
+  "猫呼噜呼噜": {
+   "intent": "entry",
+   "entryId": "purr"
+  },
+  "猫怕水": {
+   "intent": "behavior",
+   "cardId": "b_water"
+  },
+  "猫可以吃巧克力吗": {
+   "intent": "food",
+   "food": "巧克力"
+  },
+  "猫可以吃洋葱吗": {
+   "intent": "food",
+   "food": "洋葱"
+  },
+  "猫吃了百合怎么办": {
+   "intent": "triage",
+   "cardId": "t_lily",
+   "entryId": "lily_poisoning"
+  },
+  "猫可以吃葡萄吗": {
+   "intent": "food",
+   "food": "葡萄"
+  },
+  "猫可以吃西瓜吗": {
+   "intent": "food",
+   "food": "西瓜"
+  },
+  "猫可以吃香蕉吗": {
+   "intent": "food",
+   "food": "香蕉"
+  },
+  "猫可以吃榴莲吗": {
+   "intent": "food",
+   "food": "榴莲"
+  },
+  "猫瘸了": {
+   "intent": "triage",
+   "cardId": "t_limp"
+  },
+  "猫突然站不起来": {
+   "intent": "entry",
+   "entryId": "sudden_unsteady",
+   "cardId": "t_unsteady"
+  },
+  "猫一直喘": {
+   "intent": "triage",
+   "cardId": "t_breath",
+   "entryId": "breathing_difficulty"
+  },
+  "猫发烧了怎么办": {
+   "intent": "entry",
+   "entryId": "fever"
+  },
+  "猫感冒了怎么办": {
+   "intent": "entry",
+   "entryId": "uri_sneezing"
+  },
+  "猫藓怎么治": {
+   "intent": "entry",
+   "entryId": "ringworm"
+  },
+  "黑下巴怎么处理": {
+   "intent": "entry",
+   "entryId": "acne"
+  },
+  "猫耳螨怎么办": {
+   "intent": "entry",
+   "entryId": "ear_problems"
+  },
+  "猫有跳蚤怎么办": {
+   "intent": "entry",
+   "entryId": "flea_control"
+  },
+  "猫应激怎么办": {
+   "intent": "entry",
+   "entryId": "stress_signs"
+  },
+  "猫多大算成年": {
+   "intent": "timeline",
+   "topic": "adult"
+  },
+  "猫的寿命多长": {
+   "intent": "timeline",
+   "topic": "lifespan"
+  },
+  "猫能听懂人话吗": {
+   "intent": "gap",
+   "entryId": "gap_grudge"
+  },
+  "猫为什么一直叫": {
+   "intent": "behavior",
+   "cardId": "b_night_cry"
+  },
+  "猫为什么吐": {
+   "intent": "entry",
+   "entryId": "vomiting"
+  },
+  "猫为什么掉毛": {
+   "intent": "behavior",
+   "cardId": "b_shed"
+  },
+  "猫不吃东西": {
+   "intent": "triage",
+   "cardId": "t_noeat"
+  },
+  "猫咪不吃饭": {
+   "intent": "triage",
+   "cardId": "t_noeat"
+  },
+  "没胃口": {
+   "intent": "triage",
+   "cardId": "t_noeat"
+  },
+  "猫不吃饭怎么办": {
+   "intent": "triage",
+   "cardId": "t_noeat"
+  },
+  "吐毛球": {
+   "intent": "entry",
+   "entryId": "hairball"
+  },
+  "吃猫砂": {
+   "intent": "behavior",
+   "cardId": "b_pica"
+  },
+  "不让抱": {
+   "intent": "entry",
+   "entryId": "unfriendly_cat"
+  },
+  "猫一次喝多少奶": {
+   "intent": "feeding"
+  },
+  "喝多少奶": {
+   "intent": "feeding"
+  },
+  "幼猫奶量": {
+   "intent": "feeding"
+  },
+  "一次喂多少奶": {
+   "intent": "feeding"
+  },
+  "奶量": {
+   "intent": "feeding"
+  },
+  "猫记仇吗": {
+   "intent": "gap",
+   "entryId": "gap_grudge"
+  },
+  "猫聪明吗": {
+   "intent": "gap",
+   "entryId": "gap_grudge"
+  },
+  "猫能吃苹果吗": {
+   "intent": "food",
+   "food": "苹果"
+  },
+  "猫能不能吃苹果": {
+   "intent": "food",
+   "food": "苹果"
+  },
+  "猫可不可以吃苹果": {
+   "intent": "food",
+   "food": "苹果"
+  },
+  "猫咪能吃苹果吗": {
+   "intent": "food",
+   "food": "苹果"
+  },
+  "苹果猫能吃吗": {
+   "intent": "food",
+   "food": "苹果"
+  },
+  "猫吃苹果会怎样": {
+   "intent": "food",
+   "food": "苹果"
+  },
+  "猫能吃香蕉吗": {
+   "intent": "food",
+   "food": "香蕉"
+  },
+  "猫咪可以吃香蕉吗": {
+   "intent": "food",
+   "food": "香蕉"
+  },
+  "猫能吃葡萄吗": {
+   "intent": "food",
+   "food": "葡萄"
+  },
+  "猫能不能吃西瓜": {
+   "intent": "food",
+   "food": "西瓜"
+  },
+  "猫吃西瓜吗": {
+   "intent": "food",
+   "food": "西瓜"
+  },
+  "猫能吃榴莲吗": {
+   "intent": "food",
+   "food": "榴莲"
+  },
+  "猫能吃鸡蛋吗": {
+   "intent": "food",
+   "food": "鸡蛋"
+  },
+  "猫咪可以吃鸡蛋吗": {
+   "intent": "food",
+   "food": "鸡蛋"
+  },
+  "猫能吃火腿肠吗": {
+   "intent": "food",
+   "food": "火腿肠"
+  },
+  "猫咪能喝牛奶吗": {
+   "intent": "food",
+   "food": "牛奶"
+  },
+  "猫喝牛奶会拉稀吗": {
+   "intent": "food",
+   "food": "牛奶"
+  },
+  "猫能吃米饭吗": {
+   "intent": "food",
+   "food": "米饭"
+  },
+  "猫吃米饭可以吗": {
+   "intent": "food",
+   "food": "米饭"
+  },
+  "猫能吃生肉吗": {
+   "intent": "food",
+   "food": "生肉"
+  },
+  "猫吃生肉好不好": {
+   "intent": "food",
+   "food": "生肉"
+  },
+  "猫吃巧克力会死吗": {
+   "intent": "food",
+   "food": "巧克力"
+  },
+  "猫能吃洋葱吗": {
+   "intent": "food",
+   "food": "洋葱"
+  },
+  "猫吃洋葱中毒吗": {
+   "intent": "food",
+   "food": "洋葱"
+  },
+  "猫可以吃大蒜吗": {
+   "intent": "food",
+   "food": "大蒜"
+  },
+  "猫能吃韭菜吗": {
+   "intent": "food",
+   "food": "韭菜"
+  },
+  "猫可以吃鸡肉吗": {
+   "intent": "food",
+   "food": "鸡肉"
+  },
+  "猫能吃鱼吗": {
+   "intent": "food",
+   "food": "鱼"
+  },
+  "猫可以吃虾吗": {
+   "intent": "food",
+   "food": "虾"
+  },
+  "猫能吃牛肉吗": {
+   "intent": "food",
+   "food": "牛肉"
+  },
+  "猫可以吃胡萝卜吗": {
+   "intent": "food",
+   "food": "胡萝卜"
+  },
+  "猫能吃南瓜吗": {
+   "intent": "food",
+   "food": "南瓜"
+  },
+  "猫可以吃蓝莓吗": {
+   "intent": "food",
+   "food": "蓝莓"
+  },
+  "猫能喝豆浆吗": {
+   "intent": "food",
+   "food": "豆浆"
+  },
+  "猫能吃奶酪吗": {
+   "intent": "food",
+   "food": "奶酪"
+  },
+  "猫可以吃坚果吗": {
+   "intent": "food",
+   "food": "坚果"
+  },
+  "猫能吃糖果吗": {
+   "intent": "food",
+   "food": "糖果"
+  },
+  "猫可以喝可乐吗": {
+   "intent": "food",
+   "food": "可乐"
+  },
+  "猫能喝茶吗": {
+   "intent": "food",
+   "food": "茶"
+  },
+  "猫能吃蘑菇吗": {
+   "intent": "food",
+   "food": "蘑菇"
+  },
+  "猫可以吃土豆吗": {
+   "intent": "food",
+   "food": "土豆"
+  },
+  "猫能吃面条吗": {
+   "intent": "food",
+   "food": "面条"
+  },
+  "猫咪可以喝酸奶吗": {
+   "intent": "food",
+   "food": "酸奶"
+  },
+  "便血": {
+   "intent": "triage",
+   "cardId": "t_bleed"
+  },
+  "拉血": {
+   "intent": "triage",
+   "cardId": "t_bleed"
+  },
+  "大便带血": {
+   "intent": "triage",
+   "cardId": "t_bleed"
+  },
+  "拉肚": {
+   "intent": "entry",
+   "entryId": "diarrhea"
+  },
+  "拉肚子": {
+   "intent": "entry",
+   "entryId": "diarrhea"
+  },
+  "拉稀": {
+   "intent": "entry",
+   "entryId": "diarrhea"
+  },
+  "软便": {
+   "intent": "entry",
+   "entryId": "diarrhea"
+  },
+  "大便稀": {
+   "intent": "entry",
+   "entryId": "diarrhea"
+  },
+  "便秘": {
+   "intent": "entry",
+   "entryId": "constipation"
+  },
+  "拉不出屎": {
+   "intent": "entry",
+   "entryId": "constipation"
+  },
+  "蹲砂盆": {
+   "intent": "triage",
+   "cardId": "t_urine"
+  },
+  "尿闭": {
+   "intent": "triage",
+   "cardId": "t_urine"
+  },
+  "尿不出来": {
+   "intent": "triage",
+   "cardId": "t_urine"
+  },
+  "乱尿": {
+   "intent": "entry",
+   "entryId": "soiling_outside_litter"
+  },
+  "喷尿": {
+   "intent": "entry",
+   "entryId": "urine_spraying"
+  },
+  "到处尿": {
+   "intent": "entry",
+   "entryId": "soiling_outside_litter"
+  },
+  "打蔫": {
+   "intent": "triage",
+   "cardId": "t_lethargy"
+  },
+  "没精神": {
+   "intent": "triage",
+   "cardId": "t_lethargy"
+  },
+  "精神差": {
+   "intent": "triage",
+   "cardId": "t_lethargy"
+  },
+  "蔫了": {
+   "intent": "triage",
+   "cardId": "t_lethargy"
+  },
+  "哈气": {
+   "intent": "entry",
+   "entryId": "hiss"
+  },
+  "飞机耳": {
+   "intent": "entry",
+   "entryId": "ears_flat"
+  },
+  "半夜叫": {
+   "intent": "entry",
+   "entryId": "night_meowing"
+  },
+  "发情叫春": {
+   "intent": "entry",
+   "entryId": "heat"
+  },
+  "叫春": {
+   "intent": "entry",
+   "entryId": "heat"
+  },
+  "甩头抓耳": {
+   "intent": "triage",
+   "cardId": "t_ear"
+  },
+  "甩头": {
+   "intent": "entry",
+   "entryId": "ear_problems"
+  },
+  "抓耳朵": {
+   "intent": "triage",
+   "cardId": "t_ear"
+  },
+  "耳朵痒": {
+   "intent": "triage",
+   "cardId": "t_ear"
+  },
+  "后腿瘫": {
+   "intent": "entry",
+   "entryId": "sudden_unsteady"
+  },
+  "后腿无力": {
+   "intent": "entry",
+   "entryId": "sudden_unsteady"
+  },
+  "瘸": {
+   "intent": "triage",
+   "cardId": "t_limp"
+  },
+  "跛脚": {
+   "intent": "triage",
+   "cardId": "t_limp"
+  },
+  "误食": {
+   "intent": "entry",
+   "entryId": "swallowed_object"
+  },
+  "吞了异物": {
+   "intent": "entry",
+   "entryId": "swallowed_object"
+  },
+  "吃了线": {
+   "intent": "triage",
+   "cardId": "t_foreignbody"
+  },
+  "黄水": {
+   "intent": "triage",
+   "cardId": "t_vomit"
+  },
+  "干呕": {
+   "intent": "entry",
+   "entryId": "hairball"
+  },
+  "干呕吐不出": {
+   "intent": "entry",
+   "entryId": "hairball"
+  },
+  "吐白沫了": {
+   "intent": "triage",
+   "cardId": "t_poison"
+  },
+  "口吐白沫": {
+   "intent": "triage",
+   "cardId": "t_poison"
+  },
+  "频繁呕吐": {
+   "intent": "triage",
+   "cardId": "t_vomit"
+  },
+  "呕吐": {
+   "intent": "entry",
+   "entryId": "vomiting"
+  },
+  "吐了": {
+   "intent": "entry",
+   "entryId": "vomiting"
+  },
+  "猫藓": {
+   "intent": "entry",
+   "entryId": "ringworm"
+  },
+  "猫癣": {
+   "intent": "entry",
+   "entryId": "ringworm"
+  },
+  "长癣": {
+   "intent": "entry",
+   "entryId": "ringworm"
+  },
+  "黑下巴": {
+   "intent": "entry",
+   "entryId": "acne"
+  },
+  "下巴长痘": {
+   "intent": "entry",
+   "entryId": "acne"
+  },
+  "耳螨": {
+   "intent": "entry",
+   "entryId": "ear_problems"
+  },
+  "有跳蚤": {
+   "intent": "entry",
+   "entryId": "flea_control"
+  },
+  "应激": {
+   "intent": "entry",
+   "entryId": "stress_signs"
+  },
+  "口臭": {
+   "intent": "entry",
+   "entryId": "gingivostomatitis"
+  },
+  "牙齿问题": {
+   "intent": "entry",
+   "entryId": "dental_disease"
+  },
+  "发烧": {
+   "intent": "entry",
+   "entryId": "fever"
+  },
+  "体温高": {
+   "intent": "norm",
+   "norm": "temp"
+  },
+  "喘": {
+   "intent": "entry",
+   "entryId": "breathing_difficulty"
+  },
+  "张嘴呼吸": {
+   "intent": "entry",
+   "entryId": "breathing_difficulty"
+  },
+  "呼吸急促": {
+   "intent": "entry",
+   "entryId": "breathing_difficulty"
+  },
+  "站不起来": {
+   "intent": "entry",
+   "entryId": "sudden_unsteady"
+  },
+  "突然瘫了": {
+   "intent": "entry",
+   "entryId": "sudden_unsteady"
+  },
+  "抽搐": {
+   "intent": "entry",
+   "entryId": "seizure"
+  },
+  "癫痫": {
+   "intent": "entry",
+   "entryId": "seizure"
+  },
+  "中毒": {
+   "intent": "triage",
+   "cardId": "t_poison"
+  },
+  "误吃百合": {
+   "intent": "entry",
+   "entryId": "lily_poisoning"
+  },
+  "吃了巧克力": {
+   "intent": "entry",
+   "entryId": "chocolate"
+  },
+  "打喷嚏": {
+   "intent": "entry",
+   "entryId": "uri_sneezing"
+  },
+  "流鼻涕": {
+   "intent": "entry",
+   "entryId": "uri_sneezing"
+  },
+  "咳嗽": {
+   "intent": "entry",
+   "entryId": "asthma"
+  },
+  "眼屎": {
+   "intent": "entry",
+   "entryId": "eye_discharge"
+  },
+  "眼睛分泌物多": {
+   "intent": "entry",
+   "entryId": "eye_discharge"
+  },
+  "掉毛": {
+   "intent": "entry",
+   "entryId": "grooming"
+  },
+  "掉毛多": {
+   "intent": "entry",
+   "entryId": "over_grooming"
+  },
+  "秃了": {
+   "intent": "entry",
+   "entryId": "over_grooming"
+  },
+  "舔毛过度": {
+   "intent": "entry",
+   "entryId": "over_grooming"
+  },
+  "不埋屎": {
+   "intent": "entry",
+   "entryId": "litter_tray_avoidance"
+  },
+  "不在猫砂盆拉屎": {
+   "intent": "entry",
+   "entryId": "soiling_outside_litter"
+  },
+  "尿床上": {
+   "intent": "entry",
+   "entryId": "soiling_outside_litter"
+  },
+  "踩奶": {
+   "intent": "entry",
+   "entryId": "kneading"
+  },
+  "露肚皮": {
+   "intent": "entry",
+   "entryId": "belly_up"
+  },
+  "呼噜": {
+   "intent": "entry",
+   "entryId": "purr"
+  },
+  "咕噜咕噜": {
+   "intent": "entry",
+   "entryId": "purr"
+  },
+  "怕水": {
+   "intent": "gap",
+   "entryId": "gap_water_fear"
+  },
+  "记仇": {
+   "intent": "gap",
+   "entryId": "gap_grudge"
+  },
+  "聪明吗": {
+   "intent": "gap",
+   "entryId": "gap_grudge"
+  },
+  "听懂人话": {
+   "intent": "gap",
+   "entryId": "gap_grudge"
+  },
+  "抓沙发": {
+   "intent": "entry",
+   "entryId": "scratching_furniture"
+  },
+  "磨爪子": {
+   "intent": "entry",
+   "entryId": "scratching"
+  },
+  "咬人": {
+   "intent": "entry",
+   "entryId": "aggression_people"
+  },
+  "攻击人": {
+   "intent": "entry",
+   "entryId": "aggression_people"
+  },
+  "躲起来": {
+   "intent": "entry",
+   "entryId": "hiding"
+  },
+  "晚上跑酷": {
+   "intent": "behavior",
+   "cardId": "b_run"
+  },
+  "半夜发疯": {
+   "intent": "behavior",
+   "cardId": "b_run"
+  },
+  "一直叫": {
+   "intent": "entry",
+   "entryId": "meow"
+  },
+  "喵喵叫": {
+   "intent": "entry",
+   "entryId": "meow"
+  },
+  "为什么叫": {
+   "intent": "entry",
+   "entryId": "meow"
+  },
+  "为什么吐": {
+   "intent": "entry",
+   "entryId": "vomiting"
+  },
+  "为什么掉毛": {
+   "intent": "entry",
+   "entryId": "grooming"
+  },
+  "正常体温": {
+   "intent": "norm",
+   "norm": "temp"
+  },
+  "体温多少正常": {
+   "intent": "norm",
+   "norm": "temp"
+  },
+  "一天睡多少小时": {
+   "intent": "norm",
+   "norm": "sleep"
+  },
+  "每天睡多久": {
+   "intent": "norm",
+   "norm": "sleep"
+  },
+  "喝水量": {
+   "intent": "norm",
+   "norm": "water"
+  },
+  "一天喝几次水": {
+   "intent": "norm",
+   "norm": "water"
+  },
+  "一天大便几次": {
+   "intent": "norm",
+   "norm": "poop"
+  },
+  "排便次数": {
+   "intent": "norm",
+   "norm": "poop"
+  },
+  "呼吸次数": {
+   "intent": "norm",
+   "norm": "breath"
+  },
+  "一分钟呼吸几次": {
+   "intent": "norm",
+   "norm": "breath"
+  },
+  "心率多少": {
+   "intent": "norm",
+   "norm": "heart"
+  },
+  "心跳多少": {
+   "intent": "norm",
+   "norm": "heart"
+  },
+  "什么时候打疫苗": {
+   "intent": "timeline",
+   "topic": "vaccine"
+  },
+  "疫苗时间表": {
+   "intent": "timeline",
+   "topic": "vaccine"
+  },
+  "幼猫疫苗": {
+   "intent": "timeline",
+   "topic": "vaccine"
+  },
+  "多久驱一次虫": {
+   "intent": "timeline",
+   "topic": "deworm"
+  },
+  "驱虫频率": {
+   "intent": "timeline",
+   "topic": "deworm"
+  },
+  "几月绝育": {
+   "intent": "timeline",
+   "topic": "neuter"
+  },
+  "多大绝育合适": {
+   "intent": "timeline",
+   "topic": "neuter"
+  },
+  "剪指甲频率": {
+   "intent": "timeline",
+   "topic": "nail"
+  },
+  "多久剪一次指甲": {
+   "intent": "timeline",
+   "topic": "nail"
+  },
+  "洗澡频率": {
+   "intent": "timeline",
+   "topic": "bath"
+  },
+  "断奶时间": {
+   "intent": "timeline",
+   "topic": "wean"
+  },
+  "几周断奶": {
+   "intent": "timeline",
+   "topic": "wean"
+  },
+  "成年猫是几岁": {
+   "intent": "timeline",
+   "topic": "adult"
+  },
+  "几岁算成年": {
+   "intent": "timeline",
+   "topic": "adult"
+  },
+  "能活多少年": {
+   "intent": "timeline",
+   "topic": "lifespan"
+  },
+  "平均寿命": {
+   "intent": "timeline",
+   "topic": "lifespan"
+  },
+  "每天喂多少猫粮": {
+   "intent": "feeding"
+  },
+  "一天吃多少": {
+   "intent": "feeding"
+  },
+  "喂多少合适": {
+   "intent": "feeding"
+  },
+  "猫粮用量": {
+   "intent": "feeding"
+  },
+  "小猫一天吃几顿": {
+   "intent": "feeding"
+  },
+  "每天喂几次": {
+   "intent": "feeding"
+  },
+  "奶瓶喂多少": {
+   "intent": "feeding"
+  },
+  "新手养猫": {
+   "intent": "entry",
+   "entryId": "new_cat_prep"
+  },
+  "养猫准备清单": {
+   "intent": "entry",
+   "entryId": "new_cat_prep"
+  },
+  "需要买什么": {
+   "intent": "entry",
+   "entryId": "new_cat_prep"
+  },
+  "如何养小猫": {
+   "intent": "entry",
+   "entryId": "new_cat_prep"
+  },
+  "幼猫怎么喂": {
+   "intent": "entry",
+   "entryId": "kitten_feeding"
+  },
+  "孤儿猫怎么养": {
+   "intent": "entry",
+   "entryId": "orphan_kitten"
+  },
+  "怀孕猫怎么照顾": {
+   "intent": "entry",
+   "entryId": "pregnancy"
+  },
+  "猫咪生产": {
+   "intent": "entry",
+   "entryId": "birth"
+  },
+  "猫有感情吗": {
+   "intent": "gap",
+   "entryId": "gap_grudge"
+  },
+  "猫会想主人吗": {
+   "intent": "gap",
+   "entryId": "gap_grudge"
+  },
+  "猫认主人吗": {
+   "intent": "gap",
+   "entryId": "gap_grudge"
+  },
+  "貓可以吃蘋果嗎": {
+   "intent": "food",
+   "food": "苹果"
+  },
+  "貓可以喝牛奶嗎": {
+   "intent": "food",
+   "food": "牛奶"
+  },
+  "貓一天喝多少水": {
+   "intent": "norm",
+   "norm": "water"
+  },
+  "貓一天睡多久": {
+   "intent": "norm",
+   "norm": "sleep"
+  },
+  "貓多大算成年": {
+   "intent": "timeline",
+   "topic": "adult"
+  },
+  "貓的壽命多長": {
+   "intent": "timeline",
+   "topic": "lifespan"
+  },
+  "第一次養貓要準備什麼": {
+   "intent": "entry",
+   "entryId": "new_cat_prep"
+  },
+  "小貓怎麼養": {
+   "intent": "entry",
+   "entryId": "new_cat_prep"
+  },
+  "貓一直抓耳朵": {
+   "intent": "triage",
+   "cardId": "t_ear"
+  },
+  "貓不吃飯": {
+   "intent": "triage",
+   "cardId": "t_noeat"
+  },
+  "貓吐毛球": {
+   "intent": "entry",
+   "entryId": "hairball"
+  },
+  "貓吃貓砂": {
+   "intent": "behavior",
+   "cardId": "b_pica"
+  },
+  "貓不讓人抱": {
+   "intent": "entry",
+   "entryId": "unfriendly_cat"
+  },
+  "貓能聽懂人話嗎": {
+   "intent": "gap",
+   "entryId": "gap_grudge"
+  },
+  "貓記仇嗎": {
+   "intent": "gap",
+   "entryId": "gap_grudge"
+  },
+  "貓掉毛嚴重": {
+   "intent": "entry",
+   "entryId": "over_grooming"
+  },
+  "貓拉稀": {
+   "intent": "entry",
+   "entryId": "diarrhea"
+  },
+  "貓便秘": {
+   "intent": "entry",
+   "entryId": "constipation"
+  },
+  "貓多少度算發燒": {
+   "intent": "norm",
+   "norm": "temp"
+  },
+  "貓幾個月打疫苗": {
+   "intent": "timeline",
+   "topic": "vaccine"
+  },
+  "貓可以吃巧克力嗎": {
+   "intent": "food",
+   "food": "巧克力"
+  },
+  "貓咪不吃飯": {
+   "intent": "triage",
+   "cardId": "t_noeat"
+  },
+  "貓咪可以吃雞蛋嗎": {
+   "intent": "food",
+   "food": "鸡蛋"
+  },
+  "猫可以吃人药吗": {
+   "intent": "misuse",
+   "cardId": "m_human_med"
+  },
+  "猫能吃人药吗": {
+   "intent": "misuse",
+   "cardId": "m_human_med"
+  },
+  "猫可以吃感冒药吗": {
+   "intent": "misuse",
+   "cardId": "m_human_med"
+  },
+  "猫能吃感冒药吗": {
+   "intent": "misuse",
+   "cardId": "m_human_med"
+  },
+  "猫感冒了可以吃感冒药吗": {
+   "intent": "misuse",
+   "cardId": "m_human_med"
+  },
+  "猫可以吃布洛芬吗": {
+   "intent": "misuse",
+   "cardId": "m_human_med"
+  },
+  "猫能吃布洛芬吗": {
+   "intent": "misuse",
+   "cardId": "m_human_med"
+  },
+  "猫可以吃对乙酰氨基酚吗": {
+   "intent": "misuse",
+   "cardId": "m_human_med"
+  },
+  "猫拉稀可以喂蒙脱石散吗": {
+   "intent": "misuse",
+   "cardId": "m_diarrhea_otc"
+  },
+  "蒙脱石散猫能吃吗": {
+   "intent": "misuse",
+   "cardId": "m_diarrhea_otc"
+  },
+  "猫拉稀能喂益生菌吗": {
+   "intent": "misuse",
+   "cardId": "m_diarrhea_otc"
+  },
+  "猫拉稀可以吃妈咪爱吗": {
+   "intent": "misuse",
+   "cardId": "m_diarrhea_otc"
+  },
+  "猫眼屎多可以滴红霉素吗": {
+   "intent": "misuse",
+   "cardId": "m_eye_ear_otc"
+  },
+  "猫可以滴氯霉素眼药水吗": {
+   "intent": "misuse",
+   "cardId": "m_eye_ear_otc"
+  },
+  "红霉素软膏猫能用吗": {
+   "intent": "misuse",
+   "cardId": "m_eye_ear_otc"
+  },
+  "猫耳螨可以滴耳药吗": {
+   "intent": "misuse",
+   "cardId": "m_eye_ear_otc"
+  },
+  "猫便秘能用开塞露吗": {
+   "intent": "misuse",
+   "cardId": "m_enema"
+  },
+  "猫能用开塞露吗": {
+   "intent": "misuse",
+   "cardId": "m_enema"
+  },
+  "猫便秘可以用开塞露吗": {
+   "intent": "misuse",
+   "cardId": "m_enema"
+  },
+  "猫能喝羊奶吗": {
+   "intent": "misuse",
+   "cardId": "m_milk_goat"
+  },
+  "猫可以喝羊奶吗": {
+   "intent": "misuse",
+   "cardId": "m_milk_goat"
+  },
+  "小猫能喝羊奶吗": {
+   "intent": "misuse",
+   "cardId": "m_milk_goat"
+  },
+  "猫可以喝牛奶吗": {
+   "intent": "food",
+   "food": "牛奶"
+  },
+  "蚊香对猫有毒吗": {
+   "intent": "misuse",
+   "cardId": "m_repellent"
+  },
+  "电蚊香液对猫有毒吗": {
+   "intent": "misuse",
+   "cardId": "m_repellent"
+  },
+  "猫可以闻精油吗": {
+   "intent": "misuse",
+   "cardId": "m_repellent"
+  },
+  "猫能吃鸡骨头吗": {
+   "intent": "misuse",
+   "cardId": "m_bone"
+  },
+  "猫可以吃鱼刺吗": {
+   "intent": "misuse",
+   "cardId": "m_bone"
+  },
+  "猫能吃鱼骨吗": {
+   "intent": "misuse",
+   "cardId": "m_bone"
+  },
+  "猫可以天天洗澡吗": {
+   "intent": "misuse",
+   "cardId": "m_bath_stress"
+  },
+  "猫洗澡会应激吗": {
+   "intent": "misuse",
+   "cardId": "m_bath_stress"
+  },
+  "猫翻垃圾桶": {
+   "intent": "behavior",
+   "cardId": "b_trash"
+  },
+  "猫偷吃": {
+   "intent": "behavior",
+   "cardId": "b_trash"
+  },
+  "猫翻垃圾桶怎么办": {
+   "intent": "behavior",
+   "cardId": "b_trash"
+  },
+  "猫咳嗽": {
+   "intent": "entry",
+   "entryId": "asthma"
+  },
+  "猫眼睛红": {
+   "intent": "entry",
+   "entryId": "eye_discharge"
+  },
+  "猫一直眨眼": {
+   "intent": "entry",
+   "entryId": "eye_discharge"
+  },
+  "猫耳朵臭": {
+   "intent": "entry",
+   "entryId": "ear_problems"
+  },
+  "猫嘴巴臭": {
+   "intent": "entry",
+   "entryId": "gingivostomatitis"
+  },
+  "猫一直甩头": {
+   "intent": "triage",
+   "cardId": "t_ear"
+  },
+  "猫牙龈发白": {
+   "intent": "entry",
+   "entryId": "anemia"
+  },
+  "猫走路歪": {
+   "intent": "entry",
+   "entryId": "sudden_unsteady"
+  },
+  "猫后腿没劲": {
+   "intent": "entry",
+   "entryId": "hypokalaemia"
+  },
+  "猫一直舔屁股": {
+   "intent": "entry",
+   "entryId": "anal_sac"
+  },
+  "猫尿频": {
+   "intent": "triage",
+   "cardId": "t_urine"
+  },
+  "猫尿血": {
+   "intent": "triage",
+   "cardId": "t_urine"
+  },
+  "猫一直舔尿道": {
+   "intent": "triage",
+   "cardId": "t_urine"
+  },
+  "猫喘气很粗": {
+   "intent": "triage",
+   "cardId": "t_breath"
+  },
+  "猫打呼噜很大声": {
+   "intent": "entry",
+   "entryId": "purr"
+  },
+  "猫一直打嗝": {
+   "intent": "entry",
+   "entryId": "vomiting"
+  },
+  "猫咬电线": {
+   "intent": "behavior",
+   "cardId": "b_pica"
+  },
+  "猫吃头发": {
+   "intent": "behavior",
+   "cardId": "b_pica"
+  },
+  "猫晚上吵醒我": {
+   "intent": "behavior",
+   "cardId": "b_night_cry"
+  },
+  "猫怕陌生人": {
+   "intent": "behavior",
+   "cardId": "b_aloof"
+  },
+  "猫突然不亲人了": {
+   "intent": "behavior",
+   "cardId": "b_aloof"
+  },
+  "猫突然很凶": {
+   "intent": "behavior",
+   "cardId": "b_bite"
+  },
+  "猫翻肚皮让我摸": {
+   "intent": "entry",
+   "entryId": "belly_up"
+  },
+  "猫呼吸一分钟多少次": {
+   "intent": "norm",
+   "norm": "breath"
+  },
+  "猫心跳多少正常": {
+   "intent": "norm",
+   "norm": "heart"
+  },
+  "猫一天尿几次": {
+   "intent": "norm",
+   "norm": "urine"
+  },
+  "猫多大换牙": {
+   "intent": "timeline",
+   "topic": "adult"
+  },
+  "猫几个月算幼猫": {
+   "intent": "timeline",
+   "topic": "adult"
+  },
+  "猫多久梳一次毛": {
+   "intent": "entry",
+   "entryId": "grooming"
+  },
+  "猫一天吃多少克": {
+   "intent": "feeding"
+  },
+  "猫多大可以吃猫粮": {
+   "intent": "entry",
+   "entryId": "kitten_feeding"
+  },
+  "新猫到家躲着": {
+   "intent": "behavior",
+   "cardId": "b_hide"
+  },
+  "新猫一直叫": {
+   "intent": "behavior",
+   "cardId": "b_night_cry"
+  },
+  "家里来客人猫躲": {
+   "intent": "behavior",
+   "cardId": "b_hide"
+  },
+  "搬家猫应激": {
+   "intent": "entry",
+   "entryId": "moving_house"
+  },
+  "猫可以坐飞机吗": {
+   "intent": "entry",
+   "entryId": "travelling"
+  },
+  "猫可以坐高铁吗": {
+   "intent": "entry",
+   "entryId": "travelling"
+  },
+  "猫误食人药": {
+   "intent": "misuse",
+   "cardId": "m_human_med"
+  },
+  "猫吃了人药": {
+   "intent": "misuse",
+   "cardId": "m_human_med"
+  },
+  "猫能听懂叫名字吗": {
+   "intent": "entry",
+   "entryId": "cat_training"
+  },
+  "怎么让猫多喝水": {
+   "intent": "entry",
+   "entryId": "water_intake"
+  },
+  "猫丢了怎么找": {
+   "intent": "entry",
+   "entryId": "lost_cat"
+  },
+  "猫发情怎么办": {
+   "intent": "entry",
+   "entryId": "heat"
+  },
+  "猫怀孕多久生": {
+   "intent": "entry",
+   "entryId": "pregnancy"
+  },
+  "猫绝育后注意什么": {
+   "intent": "entry",
+   "entryId": "neuter"
+  },
+  "猫从楼上摔下来": {
+   "intent": "entry",
+   "entryId": "fall_injury"
+  },
+  "猫被烫到": {
+   "intent": "entry",
+   "entryId": "burn"
+  },
+  "猫舔了消毒液": {
+   "intent": "entry",
+   "entryId": "disinfectant_toxic"
+  },
+  "猫吃到线": {
+   "intent": "triage",
+   "cardId": "t_line"
+  },
+  "猫吞了线": {
+   "intent": "triage",
+   "cardId": "t_line"
+  },
+  "猫一直抽": {
+   "intent": "triage",
+   "cardId": "t_seizure"
+  },
+  "猫昏过去了": {
+   "intent": "triage",
+   "cardId": "t_seizure"
+  },
+  "猫喝了酒精": {
+   "intent": "misuse",
+   "cardId": "m_human_med"
+  },
+  "猫丢了怎么办": {
+   "intent": "entry",
+   "entryId": "lost_cat"
+  },
+  "猫丢了": {
+   "intent": "entry",
+   "entryId": "lost_cat"
+  },
+  "猫走丢了": {
+   "intent": "entry",
+   "entryId": "lost_cat"
+  },
+  "猫走丢": {
+   "intent": "entry",
+   "entryId": "lost_cat"
   }
+ }
 }
