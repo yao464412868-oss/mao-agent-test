@@ -53,19 +53,32 @@ public class BootReceiver extends BroadcastReceiver {
                         sp.edit().remove(id).apply();
                         continue;
                     }
+                    String kind = o.optString("kind", "");
+                    boolean heart = "heartbeat".equals(kind);
                     Intent i = new Intent(ctx, ReminderReceiver.class);
                     i.putExtra("id", id);
                     i.putExtra("title", o.optString("title"));
                     i.putExtra("content", o.optString("content"));
                     i.putExtra("at", at);
+                    i.putExtra("kind", kind);
                     int flag = Build.VERSION.SDK_INT >= 23
                             ? PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
                             : PendingIntent.FLAG_UPDATE_CURRENT;
                     PendingIntent pi = PendingIntent.getBroadcast(ctx, id.hashCode(), i, flag);
 
                     // 与 ReminderBridge 保持一致：闹钟类型用 setAlarmClock，
-                    // 否则开机重排出来的那批又会被厂商的冻结策略推迟
-                    if (Build.VERSION.SDK_INT >= 21) {
+                    // 否则开机重排出来的那批又会被厂商的冻结策略推迟；
+                    // 陪伴提醒（heartbeat）走 setAndAllowWhileIdle（轻提醒，不挂闹钟图标）
+                    if (heart) {
+                        boolean exact = Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms();
+                        try {
+                            if (Build.VERSION.SDK_INT < 23) am.set(AlarmManager.RTC_WAKEUP, at, pi);
+                            else if (exact) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi);
+                            else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi);
+                        } catch (SecurityException se) {
+                            try { if (Build.VERSION.SDK_INT >= 23) am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi); } catch (Throwable ignore2) { }
+                        } catch (Throwable ignore) { }
+                    } else if (Build.VERSION.SDK_INT >= 21) {
                         Intent show = new Intent(ctx, MainActivity.class);
                         show.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
                         PendingIntent showPi = PendingIntent.getActivity(

@@ -36,6 +36,14 @@ const NAG_KEY = 'cat_backup_nag_v1'
 const ARCHIVE_KEY = 'cat_backup_archive_v1'
 /** 「完全不联网」开关：本机设置，不随备份跨设备迁移（换机后按新机默认重新来） */
 const OFFLINE_LOCK_KEY = 'cat_offline_lock_v1'
+/**
+ * 真实「主动备份成功」的时间（0 = 从没成功备份过）。
+ * 与 MANUAL_KEY 的区别：MANUAL_KEY 首启就会写一次（用来给「N 天没备份」计时），
+ * 不能拿它显示「上次备份」—— 那会把首次开机时间谎报成上次备份。
+ */
+const OK_KEY = 'cat_backup_ok_v1'
+/** 系统通知心跳的运行态（done/pending）：属于本机，不进备份（配置 cat_heartbeat_cfg_v1 是偏好，随备份走） */
+const HEART_RT_KEY = 'cat_heartbeat_v1'
 /** 多少天没成功落盘才算"该看一眼备份了" */
 const NAG_DAYS = 7
 /** 每周留一份历史版本 */
@@ -90,7 +98,7 @@ export function snapshot(opts: { includeApiKey?: boolean } = {}): Snapshot {
       for (let i = 0; i < s.length; i++) {
         const k = s.key(i)
         if (!k || !k.startsWith(PREFIX)) continue
-        if (k === AT_KEY || k === NAG_KEY || k === MANUAL_KEY || k === ARCHIVE_KEY || k === OFFLINE_LOCK_KEY) continue
+        if (k === AT_KEY || k === NAG_KEY || k === MANUAL_KEY || k === ARCHIVE_KEY || k === OFFLINE_LOCK_KEY || k === OK_KEY || k === HEART_RT_KEY) continue
         const v = s.getItem(k)
         if (v != null) keys[k] = k === ENGINE_KEY ? scrubEngineKey(v, include) : v
       }
@@ -107,10 +115,13 @@ export function exportText(includeApiKey = false): string {
 export type BackupStat = {
   count: number
   bytes: number
-  /** 上次成功写进手机的时间（0 = 还没备份过） */
+  /** 上次自动落盘写进手机的时间（0 = 还没写过） */
   at: number
-  /** 上次用户主动备份的时间（0 = 还没主动备过） */
+  /** 上次用户主动备份成功的时间（0 = 从没主动备过；首启不写它） */
   manualAt: number
+  /** 真实主动备份成功的时间（0 = 从没成功备份过；界面上的「上次备份」只认它） */
+  okAt: number
+  everBackedUp: boolean
   /** 上次每周归档的时间（0 = 还没归档过） */
   archiveAt: number
   native: boolean
@@ -120,23 +131,45 @@ export function backupStat(): BackupStat {
   const snap = snapshot()
   let at = 0
   let manualAt = 0
+  let okAt = 0
   let archiveAt = 0
   try { at = Number(ls()?.getItem(AT_KEY) || 0) || 0 } catch { /* 忽略 */ }
   try { manualAt = Number(ls()?.getItem(MANUAL_KEY) || 0) || 0 } catch { /* 忽略 */ }
+  try { okAt = Number(ls()?.getItem(OK_KEY) || 0) || 0 } catch { /* 忽略 */ }
   try { archiveAt = Number(ls()?.getItem(ARCHIVE_KEY) || 0) || 0 } catch { /* 忽略 */ }
   let bytes = 0
   try { bytes = JSON.stringify(snap).length } catch { /* 忽略 */ }
-  return { count: Object.keys(snap.keys).length, bytes, at, manualAt, archiveAt, native: nativeReady() }
+  return { count: Object.keys(snap.keys).length, bytes, at, manualAt, okAt, everBackedUp: okAt > 0, archiveAt, native: nativeReady() }
+}
+
+/** 本机有没有「真实的养猫记录」：不是空壳，或者档案里填过任何东西（填完向导也值得备份） */
+export function hasUserData(): boolean {
+  try { if (!isFreshLocal()) return true } catch { /* 保守按空壳处理 */ }
+  try {
+    const raw = ls()?.getItem('cat_pets_v1')
+    if (raw) {
+      const idx = JSON.parse(raw)
+      const pets = Array.isArray(idx && idx.pets) ? idx.pets : []
+      for (const pt of pets) {
+        const pf = (pt && pt.profile) || {}
+        if ((pf.gender && pf.gender !== 'unknown') || (pf.age && pf.age !== 'unknown')
+          || (pf.neutered && pf.neutered !== 'unknown') || (pf.breed && String(pf.breed).trim())) return true
+      }
+    }
+  } catch { /* 忽略 */ }
+  return false
 }
 
 /* ==================== 该提醒了吗 ==================== */
 
 export type NagStat = {
   need: boolean
-  /** 距离上一次成功落盘过了多少天 */
+  /** 距离上一次主动备份（或首启用时点）过了多少天 */
   days: number
   /** 上次成功落盘的时间（0 = 从没成功过） */
   at: number
+  /** 从没成功备份过（首次提醒的文案要不一样） */
+  firstTime: boolean
 }
 
 /**
@@ -150,19 +183,24 @@ export type NagStat = {
  */
 export function backupNag(now = Date.now()): NagStat {
   const s = ls()
-  if (!s) return { need: false, days: 0, at: 0 }
+  if (!s) return { need: false, days: 0, at: 0, firstTime: true }
   let at = 0
   let manualAt = 0
   let nagAt = 0
+  let okAt = 0
   try { at = Number(s.getItem(AT_KEY) || 0) || 0 } catch { /* 忽略 */ }
   try { manualAt = Number(s.getItem(MANUAL_KEY) || 0) || 0 } catch { /* 忽略 */ }
   try { nagAt = Number(s.getItem(NAG_KEY) || 0) || 0 } catch { /* 忽略 */ }
+  try { okAt = Number(s.getItem(OK_KEY) || 0) || 0 } catch { /* 忽略 */ }
+  const firstTime = !okAt
   // 还没开始计时（首启会写一次 MANUAL_KEY），别在第一天就催
-  if (!manualAt) return { need: false, days: 0, at: 0 }
+  if (!manualAt) return { need: false, days: 0, at, firstTime }
   const days = Math.floor((now - manualAt) / DAY_MS)
-  if (days < NAG_DAYS) return { need: false, days, at }
-  if (nagAt && now - nagAt < NAG_DAYS * DAY_MS) return { need: false, days, at }
-  return { need: true, days, at }
+  // 没有任何真实记录（全新安装 / 刚清空）：空壳没什么可备的，不催
+  try { if (!hasUserData()) return { need: false, days, at, firstTime } } catch { /* 判断失败按原逻辑 */ }
+  if (days < NAG_DAYS) return { need: false, days, at, firstTime }
+  if (nagAt && now - nagAt < NAG_DAYS * DAY_MS) return { need: false, days, at, firstTime }
+  return { need: true, days, at, firstTime }
 }
 
 /** 记下"已经提醒过"，七天内不再出现 */
@@ -170,9 +208,9 @@ export function markNagShown(now = Date.now()): void {
   try { ls()?.setItem(NAG_KEY, String(now)) } catch { /* 忽略 */ }
 }
 
-/** 用户自己复制了一段备份文本带出 App，也算主动备份 */
+/** 真实备份成功（导出文件 / 复制备份文本 / 向导存一份）时调用：刷新计时点 + 记下「真的备过」 */
 export function markManualBackup(now = Date.now()): void {
-  try { ls()?.setItem(MANUAL_KEY, String(now)) } catch { /* 忽略 */ }
+  try { ls()?.setItem(MANUAL_KEY, String(now)); ls()?.setItem(OK_KEY, String(now)) } catch { /* 忽略 */ }
 }
 
 /* ==================== 恢复 ==================== */
@@ -201,7 +239,8 @@ export function restoreFromText(text: string): RestoreResult {
     for (let i = 0; i < s.length; i++) {
       const k = s.key(i)
       if (!k || !k.startsWith(PREFIX)) continue
-      if (k === AT_KEY || k === NAG_KEY || k === MANUAL_KEY || k === ARCHIVE_KEY) continue
+      // 备份自己的记账 + 本机偏好（离线锁）+ 心跳运行态：永远不算「本机多出来的脏键」
+      if (k === AT_KEY || k === NAG_KEY || k === MANUAL_KEY || k === ARCHIVE_KEY || k === OK_KEY || k === OFFLINE_LOCK_KEY || k === HEART_RT_KEY) continue
       // 引擎配置永远不清：备份里没有这个键时，本机已填的 Key 不能跟着丢
       if (!Object.prototype.hasOwnProperty.call(keys, k) && k !== ENGINE_KEY) stale.push(k)
     }
@@ -211,7 +250,7 @@ export function restoreFromText(text: string): RestoreResult {
   for (const k of Object.keys(keys)) {
     // 备份自己的记账不参与恢复：把旧的 MANUAL_KEY 搬回来，
     // 会让"七天没备份"的计时从一个过期时间点起算，一恢复就弹提醒。
-    if (!k.startsWith(PREFIX) || k === AT_KEY || k === NAG_KEY || k === MANUAL_KEY || k === ARCHIVE_KEY) continue
+    if (!k.startsWith(PREFIX) || k === AT_KEY || k === NAG_KEY || k === MANUAL_KEY || k === ARCHIVE_KEY || k === OK_KEY || k === OFFLINE_LOCK_KEY || k === HEART_RT_KEY) continue
     try {
       const v = k === ENGINE_KEY ? mergeEngineKey(String((keys as any)[k]), s) : String((keys as any)[k])
       s.setItem(k, v); n++
@@ -605,6 +644,8 @@ export async function saveFullZip(onProgress?: (done: number, total: number) => 
     const rf = String(b.zipFinish() || '')
     if (rf === 'NEED_TREE') return { ok: false, msg: 'NEED_TREE', media, moments: ids.size, needTree: true }
     if (rf !== 'ok') return { ok: false, msg: rf || '写入失败', media, moments: ids.size }
+    // 完整备份成功 = 用户主动备过一份：刷新「多久没自己备份」的起算点（向导最后一步也走这里）
+    try { markManualBackup() } catch { /* 忽略 */ }
     return { ok: true, msg: 'ok', media, moments: ids.size }
   } catch (e: any) {
     try { b.zipAbort && b.zipAbort() } catch { /* 忽略 */ }
@@ -726,8 +767,9 @@ export function patchAutoSave(): void {
     const origSet = proto.setItem
     const origRemove = proto.removeItem
     // AT / NAG / MANUAL / ARCHIVE 是备份自己的记账，写它们不该再触发一次备份
+    // 心跳运行态每次 sync 都会重写：它触发自动备份只会空转；备份记账类同理
     const skip = (k: any) => typeof k === 'string'
-      && (k === AT_KEY || k === NAG_KEY || k === MANUAL_KEY || k === ARCHIVE_KEY)
+      && (k === AT_KEY || k === NAG_KEY || k === MANUAL_KEY || k === ARCHIVE_KEY || k === OK_KEY || k === HEART_RT_KEY)
     proto.setItem = function (k: string, v: string) {
       origSet.call(this, k, v)
       if (typeof k === 'string' && k.startsWith(PREFIX) && !skip(k)) scheduleAutoSave()

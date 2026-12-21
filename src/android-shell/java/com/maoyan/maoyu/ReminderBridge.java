@@ -42,6 +42,11 @@ public class ReminderBridge {
 
     private static final String CHANNEL_ID = "mao_reminder";
     private static final String CHANNEL_NAME = "到点提醒";
+    /** 陪伴提醒（系统通知心跳）的独立渠道：默认重要度，用户可单独关掉，不影响喂药/复诊 */
+    private static final String HEART_CHANNEL_ID = "mao_heartbeat";
+    private static final String HEART_CHANNEL_NAME = "陪伴提醒";
+    /** 与 JS 约定：sync/schedule 条目里 kind=heartbeat → 轻提醒（不走 setAlarmClock、不占闹钟图标） */
+    private static final String KIND_HEARTBEAT = "heartbeat";
     private static final String PREFS = "mao_reminders_native";
     private static final int REQ_NOTIFICATION = 9001;
 
@@ -60,13 +65,22 @@ public class ReminderBridge {
     private void ensureChannel() {
         if (Build.VERSION.SDK_INT < 26 || nm == null) return;
         NotificationChannel ch = nm.getNotificationChannel(CHANNEL_ID);
-        if (ch != null) return;
-        ch = new NotificationChannel(CHANNEL_ID, CHANNEL_NAME, NotificationManager.IMPORTANCE_HIGH);
-        ch.setDescription("到点提醒：喂药、复诊、洗澡");
-        ch.enableVibration(true);
-        ch.setShowBadge(true);
-        ch.setLockscreenVisibility(android.app.Notification.VISIBILITY_PUBLIC);
-        try { nm.createNotificationChannel(ch); } catch (Throwable ignore) { }
+        if (ch == null) {
+            ch = new NotificationChannel(CHANNEL_ID, CHANNEL_NAME, NotificationManager.IMPORTANCE_HIGH);
+            ch.setDescription("到点提醒：喂药、复诊、洗澡");
+            ch.enableVibration(true);
+            ch.setShowBadge(true);
+            ch.setLockscreenVisibility(android.app.Notification.VISIBILITY_PUBLIC);
+            try { nm.createNotificationChannel(ch); } catch (Throwable ignore) { }
+        }
+        NotificationChannel hc = nm.getNotificationChannel(HEART_CHANNEL_ID);
+        if (hc == null) {
+            hc = new NotificationChannel(HEART_CHANNEL_ID, HEART_CHANNEL_NAME, NotificationManager.IMPORTANCE_DEFAULT);
+            hc.setDescription("陪伴提醒：昨天说不舒服，第二天问一句");
+            hc.setShowBadge(true);
+            hc.setLockscreenVisibility(android.app.Notification.VISIBILITY_PUBLIC);
+            try { nm.createNotificationChannel(hc); } catch (Throwable ignore) { }
+        }
     }
 
     /* ==================== 权限 ==================== */
@@ -184,8 +198,8 @@ public class ReminderBridge {
         if (id == null || id.isEmpty()) return "error";
         if (!"granted".equals(permission())) return "noPermission";
         try {
-            savePending(id, title, content, atMs);
-            arm(id, title, content, atMs);
+            savePending(id, title, content, atMs, "");
+            arm(id, title, content, atMs, "");
             return "ok";
         } catch (Throwable e) {
             return "error";
@@ -224,8 +238,8 @@ public class ReminderBridge {
                 long at = o.optLong("at");
                 if (at <= System.currentTimeMillis()) continue;   // 过期的不用排
                 keep.add(id);
-                savePending(id, o.optString("title"), o.optString("content"), at);
-                if ("granted".equals(permission())) arm(id, o.optString("title"), o.optString("content"), at);
+                savePending(id, o.optString("title"), o.optString("content"), at, o.optString("kind", ""));
+                if ("granted".equals(permission())) arm(id, o.optString("title"), o.optString("content"), at, o.optString("kind", ""));
             }
             // 清掉不在本次列表里的（已删除/已完成）
             SharedPreferences sp = act.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
@@ -254,10 +268,26 @@ public class ReminderBridge {
 
     /* ==================== 内部 ==================== */
 
-    private void arm(String id, String title, String content, long atMs) {
+    private void arm(String id, String title, String content, long atMs, String kind) {
         if (am == null) return;
-        PendingIntent pi = buildIntent(id, title, content, atMs, PendingIntent.FLAG_UPDATE_CURRENT);
+        PendingIntent pi = buildIntent(id, title, content, atMs, kind, PendingIntent.FLAG_UPDATE_CURRENT);
         if (pi == null) return;
+        if (KIND_HEARTBEAT.equals(kind)) {
+            /*
+             * 陪伴提醒不是"到点必须做"的事：不占 setAlarmClock（不挂状态栏闹钟图标、不依赖精确闹钟权限），
+             * 用 setAndAllowWhileIdle 就够 —— Doze 下可能晚几分钟，JS 把槽位都排在 20:30 前，留了余量。
+             */
+            boolean exact = Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms();
+            try {
+                if (Build.VERSION.SDK_INT < 23) am.set(AlarmManager.RTC_WAKEUP, atMs, pi);
+                else if (exact) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, atMs, pi);
+                else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, atMs, pi);
+            } catch (SecurityException se) {
+                // 精确闹钟权限在调用瞬间被收回：退模糊，晚一点但别丢
+                try { if (Build.VERSION.SDK_INT >= 23) am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, atMs, pi); } catch (Throwable ignore2) { }
+            } catch (Throwable ignore) { }
+            return;
+        }
         /*
          * 优先用 setAlarmClock。
          *
@@ -296,7 +326,7 @@ public class ReminderBridge {
 
     private void disarm(String id) {
         if (am == null) return;
-        PendingIntent pi = buildIntent(id, "", "", 0, PendingIntent.FLAG_UPDATE_CURRENT);
+        PendingIntent pi = buildIntent(id, "", "", 0, "", PendingIntent.FLAG_UPDATE_CURRENT);
         if (pi == null) return;
         try {
             am.cancel(pi);
@@ -304,13 +334,14 @@ public class ReminderBridge {
         } catch (Throwable ignore) { }
     }
 
-    private PendingIntent buildIntent(String id, String title, String content, long atMs, int flags) {
+    private PendingIntent buildIntent(String id, String title, String content, long atMs, String kind, int flags) {
         try {
             Intent i = new Intent(act, ReminderReceiver.class);
             i.putExtra("id", id);
             i.putExtra("title", title);
             i.putExtra("content", content);
             i.putExtra("at", atMs);
+            i.putExtra("kind", kind == null ? "" : kind);
             int reqCode = id.hashCode();
             if (Build.VERSION.SDK_INT >= 23) {
                 return PendingIntent.getBroadcast(act, reqCode, i, flags | PendingIntent.FLAG_IMMUTABLE);
@@ -321,13 +352,14 @@ public class ReminderBridge {
         }
     }
 
-    private void savePending(String id, String title, String content, long atMs) {
+    private void savePending(String id, String title, String content, long atMs, String kind) {
         try {
             JSONObject o = new JSONObject();
             o.put("id", id);
             o.put("title", title == null ? "" : title);
             o.put("content", content == null ? "" : content);
             o.put("at", atMs);
+            o.put("kind", kind == null ? "" : kind);
             act.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(id, o.toString()).apply();
         } catch (Throwable ignore) { }
     }

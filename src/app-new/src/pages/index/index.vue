@@ -50,7 +50,7 @@
          比的是"上次用户主动备份"的时间。自动备份每次聊天都在跑，拿它算永远算不出天数；
          而手机丢了、坏了、进水了，手机里那份自动备份也跟着一起没了，所以这条值得提一次。 -->
     <view v-if="backupNagDays > 0 && !kbTyping" class="bk-nag" @tap="openBackupCard" role="button">
-      <text class="bk-nag-txt">{{ $t('chatIn.t101', [backupNagDays]) }}</text>
+      <text class="bk-nag-txt">{{ backupNagFirst ? $t('chatIn.bkNagFirst') : $t('chatIn.t101', [backupNagDays]) }}</text>
       <text class="bk-nag-go">{{$t('chat.t01')}}</text>
       <text class="bk-nag-x" @tap.stop="dismissBackupNag" role="button" :aria-label="$t('a11y.dismissNag')">✕</text>
     </view>
@@ -445,7 +445,7 @@ import {
 import { extractTodoByRules, matchChineseColloquial, looksLikeHealthReport } from '../../services/todo-engine'
 import {
   loadReminders, saveReminders, scheduleReminder, cancelReminder, formatAt, consumePendingReminderId,
-  isExpiredReminder,
+  isExpiredReminder, syncNative,
   type Reminder
 } from '../../services/reminder-scheduler'
 import {
@@ -744,7 +744,7 @@ function confirmDraft(d: Draft): void {
     } else if (d.kind === 'health') {
       const ev = addEvent({ kind: 'symptom', symptom: d.symptom!, count: 1, at: d.at }, d.petId)
       // 写盘可能静默失败：回读确认真的进去了才算 saved
-      if (listEvents(d.petId).some(e => e.id === ev.id)) { d.savedId = ev.id; d.state = 'saved' } else { d.state = 'open'; showToast(t('chat.saveErr')) }
+      if (listEvents(d.petId).some(e => e.id === ev.id)) { d.savedId = ev.id; d.state = 'saved'; try { syncNative() } catch { /* 忽略 */ } } else { d.state = 'open'; showToast(t('chat.saveErr')) }
     } else if (d.kind === 'rx') {
       const when = d.rxAt || 0
       const title = say('chat.rxOnlyTitle')
@@ -790,7 +790,7 @@ function undoDraft(d: Draft): void {
     } else if (d.kind === 'health') {
       if (!d.savedId) return
       removeEvent(d.savedId)
-      if (!listEvents(d.petId).some(e => e.id === d.savedId)) { d.state = 'open'; d.savedId = '' } else showToast(t('chat.saveErr'))
+      if (!listEvents(d.petId).some(e => e.id === d.savedId)) { d.state = 'open'; d.savedId = ''; try { syncNative() } catch { /* 忽略 */ } } else showToast(t('chat.saveErr'))
     } else if (d.kind === 'rx') {
       const rid = d.savedReminderId || ''
       if (!rid) return
@@ -842,6 +842,8 @@ function writeFollowDone(done: Record<string, { a: string; at: number }>): void 
 }
 /** 12–48 小时内的最近一条症状事件、且没跟进过 → 出卡；按当前猫，切猫/回页时重算 */
 function refreshFollowUp(): void {
+  // 顺带重算一次系统通知心跳（健康跟进通知与这里的跟进卡同源；App 每次回到前台/切猫都会走到这）
+  try { syncNative() } catch { /* 忽略 */ }
   try {
     followUpWorse.value = false
     const pid = activePetId() || 'legacy'
@@ -876,6 +878,7 @@ function answerFollowUp(a: 'better' | 'same' | 'worse'): void {
     const done = readFollowDone()
     done[f.eventId] = { a, at: Date.now() }
     writeFollowDone(done)
+    try { syncNative() } catch { /* 忽略 */ }
     if (a === 'worse') { followUpWorse.value = true; return }
     followUp.value = null
     showToast(t('chat.followSaved'))
@@ -883,7 +886,7 @@ function answerFollowUp(a: 'better' | 'same' | 'worse'): void {
 }
 function closeFollowUp(): void {
   const f = followUp.value
-  if (f) { try { const done = readFollowDone(); done[f.eventId] = { a: 'closed', at: Date.now() }; writeFollowDone(done) } catch { /* 忽略 */ } }
+  if (f) { try { const done = readFollowDone(); done[f.eventId] = { a: 'closed', at: Date.now() }; writeFollowDone(done); try { syncNative() } catch { /* 忽略 */ } } catch { /* 忽略 */ } }
   followUp.value = null
   followUpWorse.value = false
 }
@@ -1817,15 +1820,20 @@ async function restoreFromPhoneBackup(): Promise<void> {
    条子闪一下就没了。存模块里，重建后 ref 用它的初值，条子就一直在，直到用户处理。
    0 = 这次启动没露过面。 */
 let nagShownDays = 0
+let nagShownFirst = false
 const backupNagDays = ref(nagShownDays)
+/** 从没成功备份过 → 文案换「还没备份过…」，不说"N 天没备份"（首启时间不能当上次备份） */
+const backupNagFirst = ref(false)
 
 function checkBackupNag(): void {
-  if (nagShownDays > 0) { backupNagDays.value = nagShownDays; return }
+  if (nagShownDays > 0) { backupNagDays.value = nagShownDays; backupNagFirst.value = nagShownFirst; return }
   try {
     const n = backupNag()
-    if (!n.need) { backupNagDays.value = 0; return }
+    if (!n.need) { backupNagDays.value = 0; backupNagFirst.value = false; return }
     backupNagDays.value = n.days
+    backupNagFirst.value = !!n.firstTime
     nagShownDays = n.days
+    nagShownFirst = !!n.firstTime
     // 记在"已经说过"，七天内不再提；真的备份成功时 AT_KEY 会被刷新，这条自然消失
     markNagShown()
   } catch { /* 忽略 */ }

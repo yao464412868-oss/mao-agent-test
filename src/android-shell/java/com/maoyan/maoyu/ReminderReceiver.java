@@ -23,6 +23,7 @@ import android.os.Build;
 public class ReminderReceiver extends BroadcastReceiver {
 
     static final String CHANNEL_ID = "mao_reminder";
+    static final String HEART_CHANNEL_ID = "mao_heartbeat";
 
     @Override
     public void onReceive(Context ctx, Intent intent) {
@@ -30,10 +31,11 @@ public class ReminderReceiver extends BroadcastReceiver {
         String id = intent.getStringExtra("id");
         String title = intent.getStringExtra("title");
         String content = intent.getStringExtra("content");
+        boolean heart = "heartbeat".equals(intent.getStringExtra("kind"));
         if (id == null || id.isEmpty()) return;
 
         try {
-            post(ctx, id, title, content);
+            post(ctx, id, title, content, heart);
         } catch (Throwable ignore) { }
 
         // 触发过就从副本里移除：它已经兑现了，不需要开机再排
@@ -43,16 +45,22 @@ public class ReminderReceiver extends BroadcastReceiver {
         } catch (Throwable ignore) { }
     }
 
-    private void post(Context ctx, String id, String title, String content) {
+    private void post(Context ctx, String id, String title, String content, boolean heart) {
         NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm == null) return;
+        String channelId = heart ? HEART_CHANNEL_ID : CHANNEL_ID;
 
         if (Build.VERSION.SDK_INT >= 26) {
-            NotificationChannel ch = nm.getNotificationChannel(CHANNEL_ID);
+            NotificationChannel ch = nm.getNotificationChannel(channelId);
             if (ch == null) {
-                ch = new NotificationChannel(CHANNEL_ID, "到点提醒", NotificationManager.IMPORTANCE_HIGH);
-                ch.setDescription("到点提醒：喂药、复诊、洗澡");
-                ch.enableVibration(true);
+                if (heart) {
+                    ch = new NotificationChannel(HEART_CHANNEL_ID, "陪伴提醒", NotificationManager.IMPORTANCE_DEFAULT);
+                    ch.setDescription("陪伴提醒：昨天说不舒服，第二天问一句");
+                } else {
+                    ch = new NotificationChannel(CHANNEL_ID, "到点提醒", NotificationManager.IMPORTANCE_HIGH);
+                    ch.setDescription("到点提醒：喂药、复诊、洗澡");
+                    ch.enableVibration(true);
+                }
                 nm.createNotificationChannel(ch);
             }
         }
@@ -67,21 +75,22 @@ public class ReminderReceiver extends BroadcastReceiver {
 
         Notification.Builder b;
         if (Build.VERSION.SDK_INT >= 26) {
-            b = new Notification.Builder(ctx, CHANNEL_ID);
+            b = new Notification.Builder(ctx, channelId);
         } else {
             b = new Notification.Builder(ctx);
-            b.setPriority(Notification.PRIORITY_HIGH);
+            b.setPriority(heart ? Notification.PRIORITY_DEFAULT : Notification.PRIORITY_HIGH);
         }
         b.setContentTitle(title == null || title.isEmpty() ? "到点了" : title)
                 .setContentText(content == null || content.isEmpty() ? "该做这件事了" : content)
                 .setSmallIcon(android.R.drawable.ic_popup_reminder)
                 .setAutoCancel(true)
-                .setDefaults(Notification.DEFAULT_ALL)
+                // 陪伴提醒轻一点：只响提示音（旧系统上不震动、不亮灯轰炸）；到点提醒保持 DEFAULT_ALL
+                .setDefaults(heart ? Notification.DEFAULT_SOUND : Notification.DEFAULT_ALL)
                 .setCategory(Notification.CATEGORY_REMINDER)
                 .setVisibility(Notification.VISIBILITY_PUBLIC)
                 .setContentIntent(pi);
 
-        if (Build.VERSION.SDK_INT >= 26) b.setChannelId(CHANNEL_ID);
+        if (Build.VERSION.SDK_INT >= 26) b.setChannelId(channelId);
         try {
             nm.notify(id.hashCode(), b.build());
         } catch (Throwable ignore) { }

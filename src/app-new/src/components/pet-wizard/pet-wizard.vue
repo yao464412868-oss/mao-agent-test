@@ -69,6 +69,17 @@
               <text v-for="(x, i) in facts" :key="i" class="wiz-tag">{{ x }}</text>
             </view>
           </view>
+
+          <!-- 备份换机前置（B0）：数据只在这台手机里、没有云端 —— 第一次就告诉用户，
+               并给一键存一份（不强制：不存也能直接开始） -->
+          <view class="wiz-bk">
+            <text class="wiz-bk-t">{{ $t('wizard.bkTitle') }}</text>
+            <text class="wiz-bk-sub">{{ $t('wizard.bkSub') }}</text>
+            <view class="wiz-bk-btn" :class="{ done: bkState === 'done', busy: bkState === 'busy' }" @tap="backupNow" role="button">
+              <text>{{ bkState === 'busy' ? $t('wizard.bkBusy') : bkState === 'done' ? $t('wizard.bkDone') : $t('wizard.bkBtn') }}</text>
+            </view>
+            <text v-if="bkState === 'fail' && bkMsg" class="wiz-bk-err">{{ bkMsg }}</text>
+          </view>
         </block>
       </view>
     </view>
@@ -97,6 +108,7 @@ import { ref, computed } from 'vue'
 import { t } from '../../locale'
 import { renamePet } from '../../services/store'
 import { saveCatProfile, type Gender, type AgeStage, type NeuterStatus } from '../../services/meow-selector'
+import { saveFullZip } from '../../services/backup'
 
 const props = defineProps<{ petId: string; initialName: string }>()
 const emit = defineEmits<{ (e: 'done', payload: { summary: string }): void }>()
@@ -107,6 +119,9 @@ const breed = ref('')
 const gender = ref<Gender>('unknown')
 const age = ref<AgeStage>('unknown')
 const neutered = ref<NeuterStatus>('unknown')
+/** 向导最后一步「先存一份备份」的状态（本机导出，不联网） */
+const bkState = ref<'idle' | 'busy' | 'done' | 'fail'>('idle')
+const bkMsg = ref('')
 
 const displayName = computed(() => (name.value || '').trim().slice(0, 12) || props.initialName || t('wizard.nameFallback'))
 
@@ -129,7 +144,8 @@ function onBreed(e: any) { breed.value = String(e?.detail?.value ?? e?.target?.v
 function back() { if (step.value > 1) step.value = (step.value - 1) as 1 | 2 | 3 }
 function next() { if (step.value < 3) step.value = (step.value + 1) as 1 | 2 | 3 }
 
-function finish() {
+/** 落库（幂等）：finish 与「先存一份备份」都要先写进去，备份里才有刚填的档案 */
+function persistProfile(): string {
   const nm = displayName.value
   try {
     if (nm && nm !== props.initialName) renamePet(props.petId, nm)
@@ -142,7 +158,26 @@ function finish() {
       breed: breed.value.trim() || undefined,
     })
   } catch { /* 隐私模式下写入失败也不拦用户进聊天 */ }
+  return nm
+}
+function finish() {
+  const nm = persistProfile()
   emit('done', { summary: [nm].concat(facts.value).join(' · ') })
+}
+async function backupNow() {
+  if (bkState.value === 'busy' || bkState.value === 'done') return
+  bkState.value = 'busy'
+  bkMsg.value = ''
+  try {
+    persistProfile()
+    const r = await saveFullZip()
+    if (r.ok) { bkState.value = 'done'; return }
+    bkState.value = 'fail'
+    bkMsg.value = (r.msg === 'NEED_TREE' || r.msg === 'NO_ZIP') ? t('wizard.bkNoNative') : t('wizard.bkFail')
+  } catch {
+    bkState.value = 'fail'
+    bkMsg.value = t('wizard.bkFail')
+  }
 }
 function skipAll() { emit('done', { summary: '' }) }
 </script>
@@ -265,6 +300,39 @@ function skipAll() { emit('done', { summary: '' }) }
   font: 500 14px/1.4 var(--sans);
   color: var(--ink);
 }
+
+.wiz-bk {
+  margin-top: 22px;
+  padding: 18px 18px 16px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, .62);
+  border: 2rpx solid var(--line);
+}
+.wiz-bk-t { display: block; font: 600 15px/1.4 var(--serif); color: var(--ink); }
+.wiz-bk-sub { display: block; margin-top: 6px; font: 400 13px/1.65 var(--sans); color: var(--muted); }
+.wiz-bk-btn {
+  margin-top: 14px;
+  min-height: 84rpx;
+  box-sizing: border-box;
+  padding: 12rpx 20rpx;
+  border-radius: 999rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  font: 600 15px/1.3 var(--serif);
+  color: var(--rust-deep);
+  background: rgba(169, 80, 47, .08);
+  border: 2rpx solid rgba(169, 80, 47, .32);
+}
+.wiz-bk-btn.done {
+  color: var(--muted);
+  background: rgba(33, 30, 26, .04);
+  border-color: var(--line);
+}
+.wiz-bk-btn.busy { opacity: .7; }
+.wiz-bk-btn:active { opacity: .8; }
+.wiz-bk-err { display: block; margin-top: 10px; font: 400 12px/1.5 var(--sans); color: var(--rust-deep); }
 
 .wiz-acts {
   flex: 0 0 auto;

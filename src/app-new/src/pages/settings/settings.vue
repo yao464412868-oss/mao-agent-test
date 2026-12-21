@@ -25,10 +25,19 @@
         </view>
       </view>
 
-      <!-- 换手机/备份快捷入口：不让小白翻到第 7 张卡才找到 -->
-      <view class="quick-backup" @tap="openBackup" role="button">
-        <text class="quick-backup-t">{{ $t('bk2.quickEntry') }}</text>
-        <text class="row-arrow">›</text>
+      <!-- 换机 / 备份（B0 前置到顶部）：导出 / 从备份导入 / 面对面传 三个动作直接摆出来，
+           状态只认「真的主动备份成功过」—— 没备过就直说没备过，不拿自动落盘时间充数 -->
+      <view id="card-quickbk" class="card glass qbk">
+        <view class="qbk-head">
+          <text class="qbk-title">{{ $t('bk2.quickTitle') }}</text>
+          <text class="qbk-sub" :class="{ warn: !bkEver }">{{ bkQuickSub }}</text>
+        </view>
+        <view class="qbk-acts">
+          <view class="qbk-btn primary" @tap="doBackupNow()" role="button"><text>{{ $t('bk2.expBtn') }}</text></view>
+          <view class="qbk-btn" @tap="importFromFile" role="button"><text>{{ $t('bk2.impBtn') }}</text></view>
+          <view class="qbk-btn" :class="{ dis: !quickNearbyOk }" @tap="quickNearby" role="button"><text>{{ $t('bk2.nearbyBtn') }}</text></view>
+        </view>
+        <text v-if="!quickNearbyOk" class="qbk-note">{{ $t('bk2.nearbyOff') }}</text>
       </view>
 
       <!-- 0 离线锁（默认开）。老用户已配云端+Key 的迁移为关；开了就不发任何云端请求 -->
@@ -148,6 +157,26 @@
               <text class="quiet-sub">{{$t('settings.t11')}}</text>
             </view>
             <view class="quiet-check" :class="{ on: presenceCfg.quiet }" aria-hidden="true"><view class="quiet-dot"></view></view>
+          </view>
+
+          <!-- 系统通知心跳（B0 打底）：App 没开时也能收到「真事」通知。
+               独立命名空间（h_）与提醒共用同一个原生对账列表；只发昨天症状的次日跟进，
+               静音 22:30–7:00、一天最多 1 条、可暂停 7 天；没有记录就不发 -->
+          <view class="heart-box">
+            <view class="quiet-row heart-head" @tap="toggleHeart" role="switch" :aria-checked="heartOn" :aria-label="$t('settings.hbTitle')">
+              <view class="quiet-info">
+                <text class="quiet-title">{{ $t('settings.hbTitle') }}</text>
+                <text class="quiet-sub">{{ heartSub }}</text>
+              </view>
+              <view class="switch" :class="{ on: heartOn }" @tap.stop="toggleHeart" role="switch" :aria-checked="heartOn" :aria-label="$t('settings.hbTitle')"><view class="switch-dot"></view></view>
+            </view>
+            <view v-if="heartOn" class="heart-pause-row" @tap="toggleHeartPause" role="button">
+              <view class="quiet-info">
+                <text class="heart-pause-t">{{ heartPaused ? $t('settings.hbResume') : $t('settings.hbPause') }}</text>
+                <text class="quiet-sub">{{ heartPaused ? $t('settings.hbPausedSub', [heartPauseDate]) : $t('settings.hbPauseSub') }}</text>
+              </view>
+              <text class="row-arrow">›</text>
+            </view>
           </view>
         </view>
 
@@ -928,6 +957,8 @@ import { useSheetDrag } from '../../composables/useSheetDrag'
 import { applyChrome, say } from '../../locale'
 import { hasNativeVoice } from '../../services/native-voice'
 import { hasNativeReminder, reminderPermission } from '../../services/native-reminder'
+import { syncNative } from '../../services/reminder-scheduler'
+import { readHeartCfg, setHeartOn, pauseHeartDays, resumeHeart } from '../../services/heartbeat'
 import {
   OEM_STEPS, hasPowerBridge, oemBrand, batteryState,
   openOemAutoStart, openBatteryOptimizations,
@@ -946,6 +977,7 @@ import {
 import { loadPersonaId, rotatePersonaId } from '../../domain/persona'
 import { clearAvatar } from '../../services/avatar'
 import { isVoiceOn, setVoiceOn, previewVoice } from '../../services/voice'
+import { nearbyAvailable } from '../../services/nearby'
 import {
   readPresenceCfg, writePresenceCfg, LEVEL_LIMIT, relationStage,
   type PresenceLevel
@@ -1010,6 +1042,49 @@ function onPresenceToggle(e: any) {
 function setPresenceLevel(id: PresenceLevel) {
   presenceCfg.value = { ...presenceCfg.value, level: id }
   writePresenceCfg(presenceCfg.value)
+}
+
+/* ===== 系统通知心跳（陪伴提醒）：只发真事；静音 22:30–7:00；一天 ≤1 条；可暂停 7 天 ===== */
+const heartCfg = ref(readHeartCfg())
+const heartNative = ref(hasNativeReminder())
+const heartOn = computed(() => heartCfg.value.enabled)
+const heartPaused = computed(() => heartCfg.value.paused)
+const heartPauseDate = computed(() => {
+  try {
+    const d = new Date(heartCfg.value.pausedUntil)
+    return (d.getMonth() + 1) + '-' + d.getDate()
+  } catch { return '' }
+})
+const heartSub = computed(() => {
+  if (!heartNative.value) return say('settings.hbNoNative')
+  if (!heartCfg.value.enabled) return say('settings.hbOff')
+  if (heartCfg.value.paused) return say('settings.hbPausedShort', [heartPauseDate.value])
+  return say('settings.hbOn')
+})
+function refreshHeart() {
+  heartCfg.value = readHeartCfg()
+  heartNative.value = hasNativeReminder()
+}
+function resyncHeart() {
+  try { syncNative() } catch { /* 忽略 */ }
+}
+function toggleHeart() {
+  const next = !heartCfg.value.enabled
+  setHeartOn(next)
+  refreshHeart()
+  resyncHeart()
+  showToast(say(next ? 'settings.hbOnToast' : 'settings.hbOffToast'))
+}
+function toggleHeartPause() {
+  if (heartCfg.value.paused) {
+    resumeHeart()
+    showToast(say('settings.hbResumeToast'))
+  } else {
+    pauseHeartDays(7)
+    showToast(say('settings.hbPauseToast'))
+  }
+  refreshHeart()
+  resyncHeart()
 }
 import { VOICES, getVoiceId, setVoiceId, ttsBase, setTtsBase, ttsReady } from '../../services/tts'
 import {
@@ -1088,8 +1163,12 @@ const bkDone = ref<{ count: number; ids: number; hadPhotos: boolean; preview: an
 const bkCount = ref(0)
 const bkAt = ref(0)
 const bkManualAt = ref(0)
+const bkOkAt = ref(0)
+const bkEver = ref(false)
 const bkArchiveAt = ref(0)
 const bkNative = ref(false)
+/** 面对面传是否可用（壳里有 NativeNearby 桥）；不可用时按钮置灰并说明 */
+const quickNearbyOk = ref(true)
 
 function refreshBackup(): void {
   try {
@@ -1097,10 +1176,13 @@ function refreshBackup(): void {
     bkCount.value = s.count
     bkAt.value = s.at
     bkManualAt.value = s.manualAt
+    bkOkAt.value = s.okAt
+    bkEver.value = s.everBackedUp
     bkArchiveAt.value = s.archiveAt
     bkNative.value = s.native
     bkHasKey.value = hasApiKey()
     bkFresh.value = isFreshLocal()
+    try { quickNearbyOk.value = nearbyAvailable() } catch { quickNearbyOk.value = false }
   } catch { /* 隐私模式读不到就算了 */ }
 }
 
@@ -1130,11 +1212,25 @@ const bkTimeText = computed(() => {
   // 别再看备份目录授权（treeReady）：79 号起手动备份直接写「下载」，不需要授权，
   // 之前拿它当门槛 → 没授权过的手机永远显示「还没选位置」，把真实的上次备份时间藏了。
   void localeNow.value // 建立语言依赖
-  if (!bkManualAt.value) return t('l10nFix.bkNoBackupTime')
-  const d = new Date(bkManualAt.value)
+  if (!bkOkAt.value) return t('l10nFix.bkNoBackupTime')
+  const d = new Date(bkOkAt.value)
   const p = (n: number) => (n < 10 ? '0' + n : String(n))
   return `${d.getMonth() + 1}月${d.getDate()}日 ${p(d.getHours())}:${p(d.getMinutes())}`
 })
+
+/** 顶部「换机 / 备份」卡的状态行：从没成功备份过就直说，不显示首启时间 */
+const bkQuickSub = computed(() => {
+  void localeNow.value
+  if (!bkOkAt.value) return t('bk2.quickNever')
+  const d = new Date(bkOkAt.value)
+  const p = (n: number) => (n < 10 ? '0' + n : String(n))
+  return t('bk2.quickLast', [`${d.getMonth() + 1}月${d.getDate()}日 ${p(d.getHours())}:${p(d.getMinutes())}`])
+})
+/** 顶部卡「面对面传」：桥不可用就置灰并提示，不弹空面板 */
+function quickNearby(): void {
+  if (!quickNearbyOk.value) { showToast(say('bk2.nearbyOffToast')); return }
+  openNearby(bkFresh.value ? 'recv' : 'send')
+}
 
 /** 自动备份（每次聊天后落盘）的最近时间，只用来告诉用户"自动那套还活着" */
 const bkAutoText = computed(() => {
@@ -2577,7 +2673,7 @@ onShow(() => {
   refreshNavMoreSoon()
   // 在档案页切过猫再回来：列表里的「当前」标记要跟 activePetId 对齐（本来只在打开浮层时读）
   refreshPets()
-  probeTts(); void refreshStorage(); refreshBackup()
+  probeTts(); void refreshStorage(); refreshBackup(); refreshHeart()
   // 一进来就先看一眼通没通：只在「进阶展开 + 有 Key + 还没测过」时自动测，
   // 免得用户以为配好了，其实是 Key 填错了。测过就保留结果，不反复打扰。
   if (advanced.value && apiKey.value.trim() && connState.value === 'idle') void testCloud()
@@ -3570,9 +3666,20 @@ onShow(() => {
 .bk-move-btn:active { opacity: .78; }
 .bk-move-note { display: block; margin-top: 14rpx; font: 400 max(21rpx, 11px)/1.55 var(--sans); color: var(--muted); }
 .bk-more { margin: 0 0 6rpx; }
-.quick-backup { margin: 6rpx 0 18rpx; padding: 18rpx 22rpx; min-height: 46px; box-sizing: border-box; border-radius: 18rpx; display: flex; align-items: center; justify-content: space-between; background: rgba(169, 80, 47, .08); border: 2rpx solid rgba(169, 80, 47, .22); }
-.quick-backup:active { opacity: .78; }
-.quick-backup-t { font: 500 var(--fs-caption)/1.4 var(--sans); color: var(--rust-deep); }
+/* 换机 / 备份（顶部卡） */
+.qbk { margin: 6rpx 0 18rpx; padding: 22rpx 24rpx; }
+.qbk-head { display: flex; flex-direction: column; gap: 6rpx; }
+.qbk-title { font: 600 15px/1.35 var(--serif); color: var(--ink); }
+.qbk-sub { font: 400 max(22rpx, 11px)/1.5 var(--sans); color: var(--muted); }
+.qbk-sub.warn { color: var(--rust-deep); }
+.qbk-acts { display: flex; gap: 12rpx; margin-top: 16rpx; }
+.qbk-btn { flex: 1 1 0; min-height: 76rpx; box-sizing: border-box; padding: 10rpx 8rpx; border-radius: var(--r-pill); display: flex; align-items: center; justify-content: center; text-align: center; background: rgba(169, 80, 47, .06); border: 2rpx solid rgba(169, 80, 47, .26); }
+.qbk-btn text { font: 600 max(24rpx, 12px)/1.25 var(--sans); color: var(--rust-deep); }
+.qbk-btn.primary { background: linear-gradient(180deg, #b45a37, var(--rust-deep)); border-color: transparent; }
+.qbk-btn.primary text { color: var(--paper); }
+.qbk-btn.dis { opacity: .5; }
+.qbk-btn:active { opacity: .78; }
+.qbk-note { display: block; margin-top: 10rpx; font: 400 max(21rpx, 11px)/1.5 var(--sans); color: var(--muted); }
 /* 0 离线锁卡 */
 .offline-card { margin: 0 0 18rpx; padding: 20rpx 24rpx; }
 .offline-row { display: flex; align-items: center; gap: 16rpx; }
@@ -3688,4 +3795,19 @@ onShow(() => {
 .quiet-check.on { border-color: var(--rust); }
 .quiet-dot { width: 22rpx; height: 22rpx; border-radius: 50%; background: transparent; }
 .quiet-check.on .quiet-dot { background: var(--rust); }
+/* 系统通知心跳 */
+.heart-box { margin-top: 22rpx; }
+.heart-head { cursor: pointer; }
+.heart-head .quiet-info { flex: 1; min-width: 0; }
+.heart-pause-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20rpx;
+  margin-top: 14rpx;
+  padding-top: 16rpx;
+  border-top: 2rpx solid var(--line);
+}
+.heart-pause-t { display: block; font: 600 max(25rpx, 11px)/1.5 var(--sans); color: var(--rust-deep); }
+.heart-pause-row:active { opacity: .74; }
 </style>

@@ -4,6 +4,7 @@ import {
   scheduleNativeReminder, cancelNativeReminder, syncNativeReminders,
 } from './native-reminder'
 import { activePetId, listPets } from './store'
+import { syncHeartbeat } from './heartbeat'
 
 /**
  * reminder-scheduler.ts —— 本地提醒调度封装（P0）
@@ -678,7 +679,7 @@ const NATIVE_WINDOW_DAYS = 7
 export function syncNative(now = Date.now()): number {
   if (!hasNativeReminder()) return 0
   try {
-    const out: Array<{ id: string; title: string; content: string; at: number }> = []
+    const out: Array<{ id: string; title: string; content: string; at: number; kind?: string }> = []
     const horizon = now + NATIVE_WINDOW_DAYS * 86400000
     for (const r of loadReminders()) {
       if (!r || r.status === 'done') continue
@@ -717,6 +718,11 @@ export function syncNative(now = Date.now()): number {
         }
       }
     }
+    // 系统通知心跳（独立命名空间 h_，但并入同一个全量对账列表：
+    // sync 按整份列表对账，心跳必须在这里出现，否则会被当成"不在名单里"清掉）
+    try {
+      for (const h of syncHeartbeat(now)) out.push({ id: h.id, title: h.title, content: h.content, at: h.at, kind: 'heartbeat' })
+    } catch { /* 心跳失败不影响提醒本身 */ }
     syncNativeReminders(out)
     return out.length
   } catch {
