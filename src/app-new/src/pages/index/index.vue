@@ -297,6 +297,21 @@
 
     <!-- ============ 输入区（「按住说话」已整体移除：系统识别在华为/国产安卓上只有空壳，统一走打字） ============ -->
     <view class="composer">
+      <!-- 状态镜（B2）：精力 / 肚子（有喂食记录才显示）/ 心情 + 一句为什么。只读真实数据，点进它的日记。
+           放在输入区上方（composer 自带 relative z14，不会被 .cam 装饰层盖住）；键盘弹起 / 跟进卡在场时让位 -->
+      <view v-if="mirror && !kbOpen && !followUp" class="mirror-row" @tap="goDiary" role="button" :aria-label="$t('mirror.cardTitle') + ' ' + mirrorFullText">
+        <view class="mirror-line">
+          <text class="ml-k">{{ $t('mirror.energy') }}</text><text class="ml-v">{{ mirrorEnergyText(mirror) }}</text>
+          <template v-if="mirror.hunger !== 'none'">
+            <text class="ml-sep">·</text><text class="ml-k">{{ $t('mirror.hungry') }}</text><text class="ml-v">{{ mirrorHungerText(mirror) }}</text>
+          </template>
+          <template v-if="mirror.mood !== 'none'">
+            <text class="ml-sep">·</text><text class="ml-k">{{ $t('mirror.mood') }}</text><text class="ml-v">{{ mirrorMoodText(mirror) }}</text>
+          </template>
+          <text class="ml-why">— {{ mirrorWhyText(mirror) }}</text>
+          <text class="ml-go">{{ $t('mirror.diaryLink') }} ›</text>
+        </view>
+      </view>
       <!-- 记喂食：唯一写真实喂食时间的入口；有记录后猫的「饿」才跟真实数据走，没记录不显示饿 -->
       <view v-if="!kbOpen" class="fed-row">
         <view class="fed-chip" @tap="onFeedTap" role="button" :aria-label="$t('chat.feedA11y')">
@@ -476,6 +491,8 @@ import {
   writeMemories, normalizeFact, learnFacts, removeMemories
 } from '../../services/cat-memory'
 import { resolveSubject } from '../../services/subject-resolve'
+import { readStatusMirror, mirrorWhyText, mirrorEnergyText, mirrorMoodText, mirrorHungerText } from '../../services/status-mirror-live'
+import { refreshDiary } from '../../services/cat-diary'
 import { watchingText, mateWatchingText } from '../../services/watching-language'
 import { isHealthTopic, healthAnswerText } from '../../services/health-language'
 import { healthBriefForCat, listEvents, addEvent, removeEvent, type SymptomKind } from '../../services/health-event'
@@ -668,6 +685,29 @@ function symptomShort(sym?: string): string {
   if (!p) return symptomLabel(sym)
   return currentLocale() === 'zh-Hant' ? p[1] : p[0]
 }
+/* ===== 状态镜（B2）：每次回到前台 / 记了喂食 / 记了健康或跟进后刷新（mirrorRev 触发重算） ===== */
+const mirrorRev = ref(0)
+const mirror = computed(() => {
+  void mirrorRev.value
+  try { return readStatusMirror(activePetId() || 'legacy') } catch { return null }
+})
+const mirrorFullText = computed(() => {
+  const m = mirror.value
+  if (!m) return ''
+  const parts = [t('mirror.energy') + mirrorEnergyText(m)]
+  if (m.hunger !== 'none') parts.push(t('mirror.hungry') + mirrorHungerText(m))
+  if (m.mood !== 'none') parts.push(t('mirror.mood') + mirrorMoodText(m))
+  return parts.join(' ') + ' ' + mirrorWhyText(m)
+})
+function refreshMirror(): void {
+  mirrorRev.value++
+  try { refreshDiary(activePetId() || 'legacy') } catch { /* 日记补写失败不影响首页 */ }
+}
+function goDiary(): void {
+  try { refreshDiary(activePetId() || 'legacy') } catch { /* 忽略 */ }
+  uni.navigateTo({ url: '/pages/diary/diary' })
+}
+
 function draftTitle(d: Draft): string {
   if (d.kind === 'expense') return t('chat.draftExp', [formatMoney(d.cents || 0), expCatLabel(d.cat)])
   if (d.kind === 'health') return t('chat.draftHealth', [symptomLabel(d.symptom)])
@@ -744,7 +784,7 @@ function confirmDraft(d: Draft): void {
     } else if (d.kind === 'health') {
       const ev = addEvent({ kind: 'symptom', symptom: d.symptom!, count: 1, at: d.at }, d.petId)
       // 写盘可能静默失败：回读确认真的进去了才算 saved
-      if (listEvents(d.petId).some(e => e.id === ev.id)) { d.savedId = ev.id; d.state = 'saved'; try { syncNative() } catch { /* 忽略 */ } } else { d.state = 'open'; showToast(t('chat.saveErr')) }
+      if (listEvents(d.petId).some(e => e.id === ev.id)) { d.savedId = ev.id; d.state = 'saved'; try { syncNative() } catch { /* 忽略 */ } ; mirrorRev.value++ } else { d.state = 'open'; showToast(t('chat.saveErr')) }
     } else if (d.kind === 'rx') {
       const when = d.rxAt || 0
       const title = say('chat.rxOnlyTitle')
@@ -790,7 +830,7 @@ function undoDraft(d: Draft): void {
     } else if (d.kind === 'health') {
       if (!d.savedId) return
       removeEvent(d.savedId)
-      if (!listEvents(d.petId).some(e => e.id === d.savedId)) { d.state = 'open'; d.savedId = ''; try { syncNative() } catch { /* 忽略 */ } } else showToast(t('chat.saveErr'))
+      if (!listEvents(d.petId).some(e => e.id === d.savedId)) { d.state = 'open'; d.savedId = ''; try { syncNative() } catch { /* 忽略 */ } ; mirrorRev.value++ } else showToast(t('chat.saveErr'))
     } else if (d.kind === 'rx') {
       const rid = d.savedReminderId || ''
       if (!rid) return
@@ -844,6 +884,8 @@ function writeFollowDone(done: Record<string, { a: string; at: number }>): void 
 function refreshFollowUp(): void {
   // 顺带重算一次系统通知心跳（健康跟进通知与这里的跟进卡同源；App 每次回到前台/切猫都会走到这）
   try { syncNative() } catch { /* 忽略 */ }
+  // 状态镜与今天的日记也跟着真实数据重算（回到前台 / 切猫 / 跟进回答后）
+  refreshMirror()
   try {
     followUpWorse.value = false
     const pid = activePetId() || 'legacy'
@@ -2022,6 +2064,7 @@ function onFeedTap() {
     const pid = activePetId() || 'legacy'
     logFeeding(pid)
     fedTick.value++
+    mirrorRev.value++
     showToast(t('chat.feedToast', [lastFeedClock(pid)]))
   } catch { /* 写盘失败静默 */ }
 }
@@ -5675,6 +5718,35 @@ onUnmounted(() => {
 .meta { font: 500 var(--fs-micro)/1 var(--mono); letter-spacing: 1.6rpx; color: var(--muted); padding: 0 4rpx; text-shadow: 0 2rpx 0 rgba(255, 255, 255, .5); }
 
 /* 对话里的「记一笔」建议胶囊。右对齐跟随"我"的气泡，不遮挡台词 */
+/* 状态镜一行（B2，在输入区上方）：精力 · 肚子(有记录才出现) · 心情 — 一句为什么 · 日记 ›
+   200% 字号允许换行；点整行进它的日记 */
+.mirror-row { display: flex; }
+.mirror-line {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 8rpx;
+  row-gap: 2rpx;
+  min-height: 44rpx;
+  padding: 0 6rpx;
+  box-sizing: border-box;
+}
+.mirror-line text { white-space: nowrap; flex: none; }
+.ml-k { font: 400 max(21rpx, 11px)/1.3 var(--sans); color: var(--muted); }
+.ml-v { font: 600 max(22rpx, 11px)/1.3 var(--sans); color: var(--ink); }
+.ml-sep { font: 400 max(18rpx, 11px)/1.3 var(--sans); color: var(--faint); }
+.mirror-line .ml-why {
+  flex: 1 1 auto;
+  min-width: 0;
+  font: 400 max(21rpx, 11px)/1.3 var(--sans);
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mirror-line .ml-go { color: var(--rust-deep); font: 600 max(21rpx, 11px)/1.3 var(--sans); margin-left: auto; }
+.mirror-row:active { opacity: .72; }
 .fed-row { display: flex; align-items: center; }
 .fed-chip { display: inline-flex; align-items: center; gap: 8rpx; min-height: 60rpx; padding: 0 20rpx; border-radius: var(--r-pill); background: rgba(255, 255, 255, .5); border: 2rpx solid var(--line); }
 .fed-chip:active { opacity: .72; }

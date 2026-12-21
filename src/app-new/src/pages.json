@@ -1,148 +1,157 @@
 {
-	"pages": [
-		{
-			"path": "pages/index/index",
-			"style": {
-				"navigationStyle": "custom",
-				"navigationBarTitleText": "对话",
-				"navigationBarBackgroundColor": "#f3eee4",
-				"navigationBarTextStyle": "black",
-				"backgroundColor": "#f3eee4"
-			}
-		},
-		{
-			"path": "pages/gallery/gallery",
-			"style": {
-				"navigationBarTitleText": "日程",
-				"navigationBarBackgroundColor": "#f3eee4",
-				"navigationBarTextStyle": "black",
-				"backgroundColor": "#f3eee4"
-			}
-		},
-		{
-			"path": "pages/profile/profile",
-			"style": {
-				"navigationBarTitleText": "档案",
-				"navigationBarBackgroundColor": "#f3eee4",
-				"navigationBarTextStyle": "black",
-				"backgroundColor": "#f3eee4"
-			}
-		},
-		{
-			"path": "pages/wiki/wiki",
-			"style": {
-				"navigationBarTitleText": "百科",
-				"navigationBarBackgroundColor": "#f3eee4",
-				"navigationBarTextStyle": "black",
-				"backgroundColor": "#f3eee4",
-				"enablePullDownRefresh": false
-			}
-		},
-		{
-			"path": "pages/wiki/detail",
-			"style": {
-				"navigationBarTitleText": "百科",
-				"navigationBarBackgroundColor": "#f3eee4",
-				"navigationBarTextStyle": "black",
-				"backgroundColor": "#f3eee4"
-			}
-		},
-		{
-			"path": "pages/settings/settings",
-			"style": {
-				"navigationBarTitleText": "设置",
-				"navigationBarBackgroundColor": "#f3eee4",
-				"navigationBarTextStyle": "black",
-				"backgroundColor": "#f3eee4"
-			}
-		},
-		{
-			"path": "pages/legal/legal",
-			"style": {
-				"navigationBarTitleText": "隐私政策",
-				"navigationBarBackgroundColor": "#f3eee4",
-				"navigationBarTextStyle": "black",
-				"backgroundColor": "#f3eee4"
-			}
-		},
-		{
-			"path": "pages/licenses/licenses",
-			"style": {
-				"navigationBarTitleText": "开源许可",
-				"navigationBarBackgroundColor": "#f3eee4",
-				"navigationBarTextStyle": "black",
-				"backgroundColor": "#f3eee4"
-			}
-		},
-		{
-			"path": "pages/profile/avatar-crop",
-			"style": {
-				"navigationStyle": "custom",
-				"navigationBarTitleText": "调整头像",
-				"backgroundColor": "#1d1a16"
-			}
-		},
-		{
-			"path": "pages/prescription/new",
-			"style": {
-				"navigationBarTitleText": "记医嘱",
-				"navigationBarBackgroundColor": "#f3eee4",
-				"navigationBarTextStyle": "black",
-				"backgroundColor": "#f3eee4"
-			}
-		},
-		{
-			"path": "pages/health/health",
-			"style": {
-				"navigationBarTitleText": "病情观察",
-				"navigationBarBackgroundColor": "#f3eee4",
-				"navigationBarTextStyle": "black",
-				"backgroundColor": "#f3eee4"
-			}
-		},
-		{
-			"path": "pages/health/compare",
-			"style": {
-				"navigationBarTitleText": "健康对比",
-				"navigationBarBackgroundColor": "#f3eee4",
-				"navigationBarTextStyle": "black",
-				"backgroundColor": "#f3eee4"
-			}
-		}
-	],
-	"globalStyle": {
-		"navigationBarTextStyle": "black",
-		"navigationBarTitleText": "AI猫记",
-		"navigationBarBackgroundColor": "#f3eee4",
-		"backgroundColor": "#f3eee4"
-	},
-	"tabBar": {
-		"color": "rgba(33,30,26,.70)",
-		"fontSize": "12px",
-		"selectedColor": "#a9502f",
-		"backgroundColor": "#f3eee4",
-		"borderStyle": "black",
-		"list": [
-			{
-				"pagePath": "pages/index/index",
-				"text": "对话"
-			},
-			{
-				"pagePath": "pages/gallery/gallery",
-				"text": "日程"
-			},
-			{
-				"pagePath": "pages/profile/profile",
-				"text": "档案"
-			},
-			{
-				"pagePath": "pages/wiki/wiki",
-				"text": "百科"
-			},
-			{
-				"pagePath": "pages/settings/settings",
-				"text": "设置"
-			}
-		]
-	}
+  "pages": [
+    {
+      "path": "pages/index/index",
+      "style": {
+        "navigationStyle": "custom",
+        "navigationBarTitleText": "对话",
+        "navigationBarBackgroundColor": "#f3eee4",
+        "navigationBarTextStyle": "black",
+        "backgroundColor": "#f3eee4"
+      }
+    },
+    {
+      "path": "pages/gallery/gallery",
+      "style": {
+        "navigationBarTitleText": "日程",
+        "navigationBarBackgroundColor": "#f3eee4",
+        "navigationBarTextStyle": "black",
+        "backgroundColor": "#f3eee4"
+      }
+    },
+    {
+      "path": "pages/profile/profile",
+      "style": {
+        "navigationBarTitleText": "档案",
+        "navigationBarBackgroundColor": "#f3eee4",
+        "navigationBarTextStyle": "black",
+        "backgroundColor": "#f3eee4"
+      }
+    },
+    {
+      "path": "pages/wiki/wiki",
+      "style": {
+        "navigationBarTitleText": "百科",
+        "navigationBarBackgroundColor": "#f3eee4",
+        "navigationBarTextStyle": "black",
+        "backgroundColor": "#f3eee4",
+        "enablePullDownRefresh": false
+      }
+    },
+    {
+      "path": "pages/wiki/detail",
+      "style": {
+        "navigationBarTitleText": "百科",
+        "navigationBarBackgroundColor": "#f3eee4",
+        "navigationBarTextStyle": "black",
+        "backgroundColor": "#f3eee4"
+      }
+    },
+    {
+      "path": "pages/settings/settings",
+      "style": {
+        "navigationBarTitleText": "设置",
+        "navigationBarBackgroundColor": "#f3eee4",
+        "navigationBarTextStyle": "black",
+        "backgroundColor": "#f3eee4"
+      }
+    },
+    {
+      "path": "pages/legal/legal",
+      "style": {
+        "navigationBarTitleText": "隐私政策",
+        "navigationBarBackgroundColor": "#f3eee4",
+        "navigationBarTextStyle": "black",
+        "backgroundColor": "#f3eee4"
+      }
+    },
+    {
+      "path": "pages/licenses/licenses",
+      "style": {
+        "navigationBarTitleText": "开源许可",
+        "navigationBarBackgroundColor": "#f3eee4",
+        "navigationBarTextStyle": "black",
+        "backgroundColor": "#f3eee4"
+      }
+    },
+    {
+      "path": "pages/profile/avatar-crop",
+      "style": {
+        "navigationStyle": "custom",
+        "navigationBarTitleText": "调整头像",
+        "backgroundColor": "#1d1a16"
+      }
+    },
+    {
+      "path": "pages/prescription/new",
+      "style": {
+        "navigationBarTitleText": "记医嘱",
+        "navigationBarBackgroundColor": "#f3eee4",
+        "navigationBarTextStyle": "black",
+        "backgroundColor": "#f3eee4"
+      }
+    },
+    {
+      "path": "pages/health/health",
+      "style": {
+        "navigationBarTitleText": "病情观察",
+        "navigationBarBackgroundColor": "#f3eee4",
+        "navigationBarTextStyle": "black",
+        "backgroundColor": "#f3eee4"
+      }
+    },
+    {
+      "path": "pages/health/compare",
+      "style": {
+        "navigationBarTitleText": "健康对比",
+        "navigationBarBackgroundColor": "#f3eee4",
+        "navigationBarTextStyle": "black",
+        "backgroundColor": "#f3eee4"
+      }
+    },
+    {
+      "path": "pages/diary/diary",
+      "style": {
+        "navigationBarTitleText": "猫的日记",
+        "navigationBarBackgroundColor": "#f3eee4",
+        "navigationBarTextStyle": "black",
+        "backgroundColor": "#f3eee4"
+      }
+    }
+  ],
+  "globalStyle": {
+    "navigationBarTextStyle": "black",
+    "navigationBarTitleText": "AI猫记",
+    "navigationBarBackgroundColor": "#f3eee4",
+    "backgroundColor": "#f3eee4"
+  },
+  "tabBar": {
+    "color": "rgba(33,30,26,.70)",
+    "fontSize": "12px",
+    "selectedColor": "#a9502f",
+    "backgroundColor": "#f3eee4",
+    "borderStyle": "black",
+    "list": [
+      {
+        "pagePath": "pages/index/index",
+        "text": "对话"
+      },
+      {
+        "pagePath": "pages/gallery/gallery",
+        "text": "日程"
+      },
+      {
+        "pagePath": "pages/profile/profile",
+        "text": "档案"
+      },
+      {
+        "pagePath": "pages/wiki/wiki",
+        "text": "百科"
+      },
+      {
+        "pagePath": "pages/settings/settings",
+        "text": "设置"
+      }
+    ]
+  }
 }

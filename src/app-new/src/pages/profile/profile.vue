@@ -447,6 +447,29 @@
         </view>
       </view>
 
+      <!-- ② 状态镜（B2）：此刻的精力 / 肚子（有喂食记录才显示）/ 心情 + 为什么；点进它的日记 -->
+      <view class="card glass mirror-card" @tap="goDiary" role="button">
+        <view class="mc-head">
+          <text class="mc-en">{{ $t('mirror.cardTitle') }}</text>
+          <text class="mc-link">{{ $t('mirror.diaryLink') }} ›</text>
+        </view>
+        <view class="mc-parts">
+          <view class="mc-part">
+            <text class="mc-k">{{ $t('mirror.energy') }}</text>
+            <text class="mc-v">{{ profileMirror.energyText }}</text>
+          </view>
+          <view v-if="profileMirror.hungerText" class="mc-part">
+            <text class="mc-k">{{ $t('mirror.hungry') }}</text>
+            <text class="mc-v">{{ profileMirror.hungerText }}</text>
+          </view>
+          <view v-if="profileMirror.moodText" class="mc-part">
+            <text class="mc-k">{{ $t('mirror.mood') }}</text>
+            <text class="mc-v">{{ profileMirror.moodText }}</text>
+          </view>
+        </view>
+        <text class="mc-why">{{ profileMirror.why }}</text>
+      </view>
+
       <!-- ② 身份卡 -->
       <view class="card identity glass">
         <view class="avatar-block">
@@ -1293,6 +1316,25 @@ import {
 
 const cats = ref<Pet[]>(listPets())
 const currentPetId = ref(activePetId())
+
+/* ===== 状态镜（B2）：只读当前猫的真实喂食/症状记录；mirrorRev 让它在切猫/回到前台后重算 ===== */
+const mirrorRev = ref(0)
+const profileMirror = computed(() => {
+  void mirrorRev.value
+  try {
+    const m = readStatusMirror(currentPetId.value || 'legacy')
+    return {
+      energyText: mirrorEnergyText(m),
+      hungerText: m.hunger === 'none' ? '' : mirrorHungerText(m),
+      moodText: mirrorMoodText(m),
+      why: mirrorWhyText(m),
+    }
+  } catch { return { energyText: '', hungerText: '', moodText: '', why: '' } }
+})
+function goDiary(): void {
+  try { refreshDiary(currentPetId.value || 'legacy') } catch { /* 忽略 */ }
+  uni.navigateTo({ url: '/pages/diary/diary' })
+}
 const isLegacyPet = (id: string) => {
   const p = cats.value.find(x => x.id === id)
   return !!(p && p.isLegacy)
@@ -1304,6 +1346,8 @@ function pk(base: string): string {
 import { readPetName, writePetName, readAddressName, writeAddressName, syncLegacyName } from '../../services/pet-identity'
 import { relationStage } from '../../services/presence'
 import { readOwnerMemories, readMemories, writeMemories, editMemory, markMemoryWrong, restoreMemory, deleteMemory } from '../../services/cat-memory'
+import { readStatusMirror, mirrorWhyText, mirrorEnergyText, mirrorMoodText, mirrorHungerText } from '../../services/status-mirror-live'
+import { refreshDiary } from '../../services/cat-diary'
 
 /* ===== 猫咪卡片：切猫后整页数据 reload ===== */
 const addingCat = ref(false)
@@ -1511,6 +1555,7 @@ function reloadForCurrentPet() {
   catProfile.value = loadCatProfile()
   // 与对话页同一份数据：走 cat-memory 的 readMemories（profile 键优先，v2 兜底）
   memories.value = readMemories(currentPetId.value || 'legacy') as MemoryFact[]
+  mirrorRev.value++
   try { ownerMemCount.value = readOwnerMemories().length } catch { ownerMemCount.value = 0 }
   intimacy.value = readIntimacy()
   refreshCheckin()
@@ -3422,6 +3467,7 @@ function memMetaOf(m: MemoryFact): string {
 }
 function reloadMemories() {
   memories.value = readMemories(currentPetId.value || 'legacy') as MemoryFact[]
+  mirrorRev.value++
   if (memFilter.value !== 'all' && memFilter.value !== 'wrong' && !memKindChips.value.includes(memFilter.value)) memFilter.value = 'all'
   if (memFilter.value === 'wrong' && !memWrongCount.value) memFilter.value = 'all'
 }
@@ -3504,6 +3550,7 @@ onLoad(() => {
 })
 onShow(() => {
   detectBigFont()
+  mirrorRev.value++
   // 回到页面时重算年龄：跨月跨年后「幼年」该自动变「成年」
   ageNow.value = Date.now()
   // 导航栏标题 / tabBar 文字来自静态配置，按当前语言重设一遍
@@ -3951,6 +3998,18 @@ onShow(() => {
   border-top: 2rpx solid var(--line);
 }
 .address-tip { display: block; margin-top: 12rpx; font: 400 max(22rpx, 11px)/1.4 var(--serif); color: var(--muted); opacity: .8; }
+
+/* 状态镜卡（B2） */
+.mirror-card { padding: 22rpx 24rpx 20rpx; }
+.mc-head { display: flex; align-items: center; justify-content: space-between; }
+.mc-en { font: 600 max(20rpx, 11px)/1 var(--mono); letter-spacing: 3rpx; color: var(--rust); }
+.mc-link { font: 500 max(23rpx, 11px)/1.2 var(--sans); color: var(--rust-deep); }
+.mc-parts { display: flex; flex-wrap: wrap; gap: 12rpx; margin-top: 16rpx; }
+.mc-part { display: inline-flex; align-items: baseline; gap: 8rpx; padding: 8rpx 18rpx; border-radius: var(--r-pill); background: rgba(255, 255, 255, .66); border: 2rpx solid var(--line); }
+.mc-k { font: 400 max(21rpx, 11px)/1.2 var(--sans); color: var(--muted); }
+.mc-v { font: 600 max(25rpx, 12px)/1.2 var(--sans); color: var(--ink); }
+.mc-why { display: block; margin-top: 14rpx; font: 400 max(23rpx, 11px)/1.5 var(--sans); color: var(--muted); }
+.mirror-card:active { opacity: .8; }
 
 /* 它记得的事 */
 .mem-filters { display: flex; flex-wrap: wrap; gap: 12rpx; margin: 6rpx 0 12rpx; }

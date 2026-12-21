@@ -67,6 +67,14 @@ export function feedCountToday(petId?: string, now = Date.now()): number {
   return rec.log.filter(t => t >= day0 && t < day0 + 86400000).length
 }
 
+/** 某只猫的喂食时间戳（升序）；可传时间窗 [from, to) 过滤（状态镜/日记按天取用） */
+export function listFeedTimes(petId?: string, from = 0, to = Infinity): number[] {
+  const b = readBook()
+  const rec = b[pidOf(petId)]
+  const log = rec && Array.isArray(rec.log) ? rec.log : []
+  return log.filter((x: any) => typeof x === 'number' && x >= from && x < to).sort((a: number, c: number) => a - c)
+}
+
 /** 最近一次喂食的 HH:mm（没记过返回 ''） */
 export function lastFeedClock(petId?: string): string {
   const t = readLastFedAt(petId)

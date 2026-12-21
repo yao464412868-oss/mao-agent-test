@@ -583,6 +583,29 @@ export function purgePetScoped(id: string): void {
   rawRemove0('cat_memories_v1_' + id)
   rawRemove0('cat_watching_v1_' + id)
 
+  // 猫的日记（按猫分组的对象）、喂食记录（按猫 id 做 key）、护理记录（数组带 petId）：删猫一起清，别留孤儿
+  try {
+    const dRaw = rawGet0('cat_diary_v1')
+    if (dRaw) {
+      const dBook = JSON.parse(dRaw)
+      if (dBook && dBook.byPet && id in dBook.byPet) { delete dBook.byPet[id]; rawSet0('cat_diary_v1', JSON.stringify(dBook)) }
+    }
+  } catch { /* 损坏就不动 */ }
+  try {
+    const fRaw = rawGet0('cat_fed_v1')
+    if (fRaw) {
+      const fed = JSON.parse(fRaw)
+      if (fed && typeof fed === 'object' && id in fed) { delete fed[id]; rawSet0('cat_fed_v1', JSON.stringify(fed)) }
+    }
+  } catch { /* 损坏就不动 */ }
+  try {
+    const cRaw = rawGet0('cat_care_log_v1')
+    if (cRaw) {
+      const list = JSON.parse(cRaw)
+      if (Array.isArray(list)) rawSet0('cat_care_log_v1', JSON.stringify(list.filter((e: any) => !e || e.petId !== id)))
+    }
+  } catch { /* 损坏就不动 */ }
+
   const idx = readPetIndex()
   if (idx) patchPetIndex({ pets: idx.pets.filter(p => p.id !== id) })
 }
