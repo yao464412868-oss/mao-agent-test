@@ -1842,8 +1842,22 @@ function applyProvider(p: ApiProvider) {
   showToast(say('toast.t116', [p.name]))
 }
 
-/** 官网只复制不跳：壳里没有系统浏览器接手，location.href 会把页面顶白 */
+/**
+ * 官网：优先走原生桥（NativeApp.openUrl）调系统浏览器直达官网；
+ * 没有桥（H5 预览/旧壳）或拉起失败才退回复制地址。
+ * （WebView 里直接 location.href 跳外部站会把页面顶白，所以必须交给系统浏览器）
+ */
 async function copyProviderSite(p: ApiProvider) {
+  const app = (globalThis as any).NativeApp
+  if (app && typeof app.openUrl === 'function') {
+    let opened = false
+    try { opened = !!app.openUrl(p.site) } catch { opened = false }
+    if (opened) {
+      guideTip.value = t('engineFix.guideOpened', [p.site])
+      showToast(say('toast.t134'))
+      return
+    }
+  }
   const ok = await copyText(p.site)
   guideTip.value = ok
     ? t('engineFix.guideCopied', [p.site])

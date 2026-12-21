@@ -1317,6 +1317,40 @@ public class MainActivity extends Activity {
      * 设置页的「卸载前处理」就是为此存在的，不是装饰。
      */
     private class AppBridge {
+        /** 系统浏览器直达 http/https（仅这两类，防 file:/javascript: 注入）；true=已拉起 */
+        @JavascriptInterface
+        public boolean openUrl(final String url) {
+            if (url == null) return false;
+            final String u = url.trim();
+            if (!(u.startsWith("http://") || u.startsWith("https://"))) return false;
+            try {
+                Intent it = new Intent(Intent.ACTION_VIEW, Uri.parse(u));
+                it.addCategory(Intent.CATEGORY_BROWSABLE);
+                it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                startActivity(it);
+                return true;
+            } catch (Exception e) {
+                if (DBG) Log.w("AppBridge", "openUrl failed", e);
+                return false;
+            }
+        }
+
+        /** 调起地图找地点：先 geo: 交给系统地图 App（国内一般弹高德/百度/Petal），没有地图 App 再落网页地图 */
+        @JavascriptInterface
+        public boolean openMap(final String query) {
+            final String q = query == null ? "" : query.trim();
+            if (q.isEmpty()) return false;
+            try {
+                Intent geo = new Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=" + Uri.encode(q)));
+                geo.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                startActivity(geo);
+                return true;
+            } catch (Exception e) {
+                if (DBG) Log.w("AppBridge", "geo failed, fallback to web map", e);
+            }
+            return openUrl("https://uri.amap.com/search?keyword=" + Uri.encode(q));
+        }
+
         @JavascriptInterface
         public boolean uninstallSelf() {
             try {

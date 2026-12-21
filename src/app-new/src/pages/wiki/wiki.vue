@@ -198,7 +198,7 @@
             <text class="ai-t">{{ $t('wikiIn.aiOffTitle') }}</text>
           </view>
           <text class="ai-off-t">{{ $t('wikiIn.aiOffText') }}</text>
-          <view class="ai-off-go" role="button" @tap="goSettingsAi">
+          <view class="ai-btn ai-off-btn" role="button" @tap="goSettingsAi">
             <text class="ai-off-go-t">{{ $t('wikiIn.aiOffGo') }}</text>
             <text class="ai-off-go-i" aria-hidden="true">›</text>
           </view>
@@ -636,13 +636,20 @@ function open(id: string) {
  */
 function openMap() {
   const kw = '24小时动物医院'
+  /* 自建壳：调原生桥直接拉起系统地图（Android geo: → 地图 App，没装地图 App 落网页地图；
+     鸿蒙/iOS 同名方法，见各端 AppBridge）。拉起成功就不再复制关键词。 */
+  const app = (globalThis as any).NativeApp
+  if (app && typeof app.openMap === 'function') {
+    let opened = false
+    try { opened = !!app.openMap(kw) } catch { opened = false }
+    if (opened) return
+  }
+  /* 浏览器预览/旧壳：window.open 可能被拦；再复制关键词并提示，保证总有一条能走的路 */
   try {
     if (typeof window !== 'undefined' && (window as any).open) {
       ;(window as any).open('https://map.baidu.com/search/' + encodeURIComponent(kw), '_blank')
     }
-  } catch { /* 壳 WebView 里 window.open 可能直接失败，下面的复制兜底 */ }
-  /* 壳 WebView 没有处理 window.open（点了没反应，也无提示）→ 一律再复制关键词并提示，
-     保证用户总有一条能走的路（UX 评审 NOTE：wiki openMap 无降级提示） */
+  } catch { /* 忽略，走复制兜底 */ }
   uni.setClipboardData({
     data: kw,
     success: () => uni.showToast({ title: say('toast.t038'), icon: 'none' })
@@ -1141,12 +1148,13 @@ const _unused: Kind[] = []
 
 /* ================= 免责 ================= */
 .ai-ans { margin: 8rpx 0 18rpx; padding: 20rpx 22rpx; border-radius: 20rpx; background: rgba(255, 255, 255, .72); border: 2rpx solid var(--line-soft); }
-.ai-off { background: rgba(243, 238, 228, .6); padding-bottom: 4rpx; }
-.ai-off-t { display: block; margin: 2rpx 0 0; font: 400 max(24rpx, 12px)/1.6 var(--sans); color: var(--muted); }
-/* 去设置：右下文字链接而不是通栏胶囊。整行都是热区（88rpx≈44px），视觉只是一行小字 + 箭头 */
-.ai-off-go { display: flex; align-items: center; justify-content: flex-end; gap: 6rpx; min-height: 88rpx; padding: 0 6rpx 0 20rpx; }
+.ai-off { background: rgba(243, 238, 228, .6); }
+.ai-off-t { display: block; margin: 2rpx 0 14rpx; font: 400 max(24rpx, 12px)/1.6 var(--sans); color: var(--muted); }
+/* 去设置：通栏胶囊（通栏更醒目）；箭头单独排、字号略大于文字并校垂直居中 */
+.ai-off-btn { gap: 8rpx; }
 .ai-off-go-t { font: 600 max(24rpx, 12px)/1.2 var(--sans); color: var(--rust-deep); }
-.ai-off-go-i { flex: none; font-size: var(--caret-size); line-height: 1; color: var(--rust-deep); }
+/* 选择器要压过 .ai-btn text（字体简写会覆盖字号）：箭头按文字 1.5 倍左右取，视觉上才和中文等高 */
+.ai-btn .ai-off-go-i { flex: none; font: 500 36rpx/1 var(--sans); color: var(--rust-deep); margin-top: -2rpx; }
 .ai-head { display: flex; align-items: center; gap: 10rpx; margin-bottom: 10rpx; }
 .ai-badge { font: 600 20rpx/1 var(--mono); color: #fff; background: var(--rust); border-radius: 8rpx; padding: 4rpx 10rpx; letter-spacing: 1rpx; }
 .ai-t { font: 500 max(22rpx, 11px)/1.3 var(--sans); color: var(--muted); }

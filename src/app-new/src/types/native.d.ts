@@ -137,6 +137,16 @@ interface NativeCamApi {
   dropCamUnsaved(): void
 }
 
+/** 系统能力（三端同名） */
+interface NativeAppApi {
+  /** 拉起「卸载自己」：Android 走系统卸载确认；鸿蒙/iOS 固定返回 false（系统不允许，调用方提示去系统设置） */
+  uninstallSelf(): boolean
+  /** 用系统浏览器打开 http/https 链接；true=已拉起，false=不支持/失败（调用方退回复制网址） */
+  openUrl(url: string): boolean
+  /** 调起系统地图找地点：Android geo: → 地图 App（没有则网页地图）；iOS Apple 地图；鸿蒙系统地图/网页地图。false=失败（调用方退回复制关键词） */
+  openMap(query: string): boolean
+}
+
 /** 面对面传备份（仅 Android，同 Wi-Fi 下 UDP 发现 + TCP 加密传 zip）。状态经 window.__nearbyEvent 回调 */
 interface NativeNearbyApi {
   available(): boolean
@@ -167,6 +177,7 @@ declare var NativeSave: NativeSaveApi | undefined
 declare var NativeBackup: NativeBackupApi | undefined
 declare var NativeLLM: NativeLLMApi | undefined
 declare var NativeCam: NativeCamApi | undefined
+declare var NativeApp: NativeAppApi | undefined
 
 /** 壳里用来回调朗读完成 / 模型流式输出的一次性钩子 */
 declare var __nativeVoiceDone: ((what: string) => void) | undefined
