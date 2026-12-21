@@ -12,18 +12,24 @@
  * 配置（enabled / pausedUntil）属于偏好，随备份走；
  * 运行态（done / pending）只在本机，不进备份（见 backup.ts 排除表）。
  *
- * 目前唯一的信号：「健康跟进」—— 昨天/前天记过症状（symptom 事件），
- * 12–48h 内、且用户还没回答 → 早上 09:30 问一句「昨天说 X，今天好些了吗？」。
+ * 信号（高信号白名单；到期提醒走已有的 care-plan / vaccine-plan 提醒系统，这里不重复发）：
+ *   1) 「健康跟进」—— 昨天/前天记过症状（symptom 事件），12–48h 内、用户还没回答 →
+ *      早上 09:30 问一句「昨天说 X，今天好些了吗？」（优先级最高）
+ *   2) 「久未记」—— 连续 ≥3 天没有任何真实记录 → 早上 10:00 说一句「N 天没记新东西了」；
+ *      同一只猫 3 天内最多 1 条、不内疚式（每 3 天最多 1 条）
  */
 
 export const HEART_PAUSE_DAYS = 7
 export const HEART_QUIET_START_MIN = 22 * 60 + 30   // 22:30
 export const HEART_QUIET_END_MIN = 7 * 60           // 07:00
 export const HEART_MORNING_MIN = 9 * 60 + 30        // 09:30：健康跟进问一句
+export const HEART_IDLE_MIN = 10 * 60               // 10:00：久未记提醒
+export const HEART_IDLE_AFTER_DAYS = 3
 export const HEART_MAX_PER_DAY = 1
 export const HEART_TOTAL_DAY_CAP = 2
 
 export type HeartFollowEvent = { id: string; petId: string; at: number; kind?: string; symptom?: string }
+export type HeartIdlePet = { petId: string; lastAt: number }
 export type HeartPending = { key: string; id: string; at: number; kind: string }
 /** 运行态（不进备份） */
 export type HeartState = {
@@ -40,6 +46,8 @@ export type HeartLabels = {
   symName: (sym: string) => string
   fuTitle: (petName: string) => string
   fuBody: (petName: string, sym: string) => string
+  /** 久未记正文：{petName, 天数} */
+  idleBody: (petName: string, days: number) => string
 }
 export type HeartInput = {
   now: number
@@ -49,6 +57,8 @@ export type HeartInput = {
   /** 跟进卡已回答/关闭的标记：eventId → {a, at} */
   followDone: Record<string, any>
   petNameOf: (petId: string) => string
+  /** 久未记候选：每只「有过记录」的猫最近一次真实记录时间（从没记过的猫不要放进这个数组） */
+  idle?: HeartIdlePet[]
   /** 今天（本地日）已排的普通提醒条数（统一每日上限用） */
   remindersToday: number
   /** 今天健康数据里有危险信号（depend: detectDanger）→ 不发可爱心跳，让位给医疗提醒 */
@@ -150,6 +160,16 @@ function safeId(s: string): string {
   return String(s || '').replace(/[^A-Za-z0-9_]/g, '').slice(0, 24) || 'x'
 }
 
+/** 每天固定时点的下一次：今天还没到就今天，过了就「现在+2 分钟」（撞静音窗顺延 07:05） */
+export function nextDailyTarget(now: number, minOfDay: number): number {
+  const t0 = atMinuteOfDay(now, minOfDay)
+  if (t0 > now) return t0
+  let at = nextNonQuiet(now + 2 * 60000)
+  if (at % 60000 !== 0) at = Math.ceil(at / 60000) * 60000
+  if (at < now + 60000) at = Math.ceil((now + 60000) / 60000) * 60000
+  return at
+}
+
 export function planHeartbeat(inp: HeartInput): { state: HeartState; items: HeartItem[] } {
   const now = inp.now
   const cfg = normalizeHeartCfg(inp.cfg)
@@ -176,9 +196,20 @@ export function planHeartbeat(inp: HeartInput): { state: HeartState; items: Hear
     return true
   }
 
-  type Cand = { key: string; at: number; ev: HeartFollowEvent }
+  type Cand = {
+    key: string
+    at: number
+    hi: number
+    priority: number
+    kind: string
+    minOfDay: number
+    idKey: string
+    build: (at: number) => { title: string; content: string }
+  }
+  const DAY = 86400000
   const cands: Cand[] = []
   const followDone = inp.followDone || {}
+  // 1) 健康跟进（优先级最高）
   for (const ev of inp.events || []) {
     if (!ev || ev.kind !== 'symptom' || !ev.symptom || !ev.id || !ev.at) continue
     if (followDone[ev.id]) continue
@@ -186,31 +217,43 @@ export function planHeartbeat(inp: HeartInput): { state: HeartState; items: Hear
     if (settled.done[key] !== undefined) continue
     const at = followTarget(ev, now)
     if (at == null) continue
-    cands.push({ key, at, ev })
+    const petName = inp.petNameOf(ev.petId) || ''
+    const sym = inp.labels.symName(String(ev.symptom || ''))
+    cands.push({
+      key, at, hi: ev.at + 48 * 3600000, priority: 0, kind: 'follow', minOfDay: HEART_MORNING_MIN, idKey: ev.id,
+      build: () => ({ title: inp.labels.fuTitle(petName), content: inp.labels.fuBody(petName, sym) }),
+    })
   }
-  cands.sort((a, b) => a.at - b.at)
+  // 2) 久未记：连续 ≥3 天没有任何真实记录；同一只猫 3 天内最多 1 条（done[key] 记上次发出时间）
+  for (const it of inp.idle || []) {
+    if (!it || !it.petId || !it.lastAt) continue
+    if (now < it.lastAt) continue
+    if (now - it.lastAt < HEART_IDLE_AFTER_DAYS * DAY) continue
+    const key = 'idle:' + it.petId
+    const lastSent = settled.done[key] || 0
+    if (lastSent && now - lastSent < HEART_IDLE_AFTER_DAYS * DAY) continue
+    const petName = inp.petNameOf(it.petId) || ''
+    const days = Math.max(HEART_IDLE_AFTER_DAYS, Math.floor((now - it.lastAt) / DAY))
+    cands.push({
+      key, at: nextDailyTarget(now, HEART_IDLE_MIN), hi: Number.MAX_SAFE_INTEGER, priority: 1, kind: 'idle',
+      minOfDay: HEART_IDLE_MIN, idKey: it.petId,
+      build: () => ({ title: inp.labels.fuTitle(petName), content: inp.labels.idleBody(petName, days) }),
+    })
+  }
+  cands.sort((a, b) => a.priority - b.priority || a.at - b.at)
   for (const c of cands) {
-    const hi = c.ev.at + 48 * 3600000
     let at = c.at
     if (!dayFree(at)) {
-      // 当天排不下（已有 1 条 / 普通提醒占满）：顺延到下一个 09:30，仍须在 48h 窗口内
-      const alt = atMinuteOfDay(at, HEART_MORNING_MIN) + 86400000
-      if (alt <= hi && dayFree(alt)) at = alt
+      // 当天排不下（已有 1 条 / 普通提醒占满）：顺延到下一个同钟点（follow 仍须在 48h 窗口内）
+      const alt = atMinuteOfDay(at, c.minOfDay) + DAY
+      if (alt <= c.hi && dayFree(alt)) at = alt
       else continue
     }
     const dk = ymdLocal(at)
-    const id = 'hb_follow_' + safeId(c.ev.id) + '_' + dk.replace(/-/g, '')
-    const petName = inp.petNameOf(c.ev.petId) || ''
-    const sym = inp.labels.symName(String(c.ev.symptom || ''))
-    items.push({
-      id,
-      title: inp.labels.fuTitle(petName),
-      content: inp.labels.fuBody(petName, sym),
-      at,
-      kind: 'follow',
-      key: c.key,
-    })
-    pending.push({ key: c.key, id, at, kind: 'follow' })
+    const id = 'hb_' + c.kind + '_' + safeId(c.idKey) + '_' + dk.replace(/-/g, '')
+    const txt = c.build(at)
+    items.push({ id, title: txt.title, content: txt.content, at, kind: c.kind, key: c.key })
+    pending.push({ key: c.key, id, at, kind: c.kind })
   }
   return { state: { ...settled, pending }, items }
 }

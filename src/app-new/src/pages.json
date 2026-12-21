@@ -117,6 +117,15 @@
         "navigationBarTextStyle": "black",
         "backgroundColor": "#f3eee4"
       }
+    },
+    {
+      "path": "pages/cards/cards",
+      "style": {
+        "navigationBarTitleText": "分享卡",
+        "navigationBarBackgroundColor": "#f3eee4",
+        "navigationBarTextStyle": "black",
+        "backgroundColor": "#f3eee4"
+      }
     }
   ],
   "globalStyle": {

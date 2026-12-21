@@ -873,6 +873,11 @@
       <!-- ---------- ④ 账单 ---------- -->
       <swiper-item class="seg-pane">
         <scroll-view scroll-y class="content">
+      <!-- 分享卡入口：周记 / 月账单 / 7 天对比三张图，全部来自真实记录 -->
+      <view class="cards-entry" @tap="goCards" role="button">
+        <text class="cards-entry-t">{{ $t('cards.entry') }}</text>
+        <text class="cards-entry-arrow">›</text>
+      </view>
       <view class="card glass">
         <view class="section-head-inner">
           <view>
@@ -1334,6 +1339,10 @@ const profileMirror = computed(() => {
 function goDiary(): void {
   try { refreshDiary(currentPetId.value || 'legacy') } catch { /* 忽略 */ }
   uni.navigateTo({ url: '/pages/diary/diary' })
+}
+function goCards(): void {
+  try { refreshDiary(currentPetId.value || 'legacy') } catch { /* 忽略 */ }
+  uni.navigateTo({ url: '/pages/cards/cards' })
 }
 const isLegacyPet = (id: string) => {
   const p = cats.value.find(x => x.id === id)
@@ -3998,6 +4007,12 @@ onShow(() => {
   border-top: 2rpx solid var(--line);
 }
 .address-tip { display: block; margin-top: 12rpx; font: 400 max(22rpx, 11px)/1.4 var(--serif); color: var(--muted); opacity: .8; }
+
+/* 分享卡入口（账单段顶部） */
+.cards-entry { margin: 0 0 18rpx; padding: 20rpx 24rpx; min-height: 46px; box-sizing: border-box; border-radius: 18rpx; display: flex; align-items: center; justify-content: space-between; gap: 12rpx; background: rgba(169, 80, 47, .06); border: 2rpx solid rgba(169, 80, 47, .22); }
+.cards-entry-t { font: 600 max(24rpx, 11px)/1.4 var(--sans); color: var(--rust-deep); }
+.cards-entry-arrow { font: 500 max(26rpx, 12px)/1 var(--sans); color: var(--rust-deep); }
+.cards-entry:active { opacity: .78; }
 
 /* 状态镜卡（B2） */
 .mirror-card { padding: 22rpx 24rpx 20rpx; }

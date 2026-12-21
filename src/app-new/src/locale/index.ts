@@ -218,6 +218,7 @@ export const PAGE_TITLE: Record<string, string> = {
   'pages/health/health': 'nav.health',
   'pages/health/compare': 'nav.compare',
   'pages/diary/diary': 'nav.diary',
+  'pages/cards/cards': 'nav.cards',
 }
 
 /** tabBar 的 5 项，顺序必须与 pages.json 的 list 一致 */

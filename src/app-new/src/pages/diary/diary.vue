@@ -7,6 +7,7 @@
           <text class="dy-pet">{{ petName }}</text>
           <text class="dy-sub">{{ $t('diary.pSub') }}</text>
         </view>
+        <view class="dy-hd-r" @tap="goCards" role="button"><text>{{ $t('cards.entry') }} ›</text></view>
       </view>
 
       <!-- 周记卡（近 7 天汇总，只统计有数据的那几天） -->
@@ -215,13 +216,18 @@ async function shareWeekImage(): Promise<void> {
 function goHome(): void {
   uni.switchTab({ url: '/pages/index/index' })
 }
+function goCards(): void {
+  uni.navigateTo({ url: '/pages/cards/cards' })
+}
 </script>
 
 <style scoped>
 .page { min-height: 0; height: 100%; background: var(--paper); overflow: hidden; }
 .content { height: 100%; padding: 0 32rpx 48rpx; box-sizing: border-box; }
 
-.dy-hd { padding: 26rpx 0 10rpx; }
+.dy-hd { padding: 26rpx 0 10rpx; display: flex; align-items: flex-end; justify-content: space-between; gap: 12rpx; }
+.dy-hd-r { flex: none; padding: 10rpx 2rpx; }
+.dy-hd-r text { font: 600 max(23rpx, 11px)/1.3 var(--sans); color: var(--rust-deep); }
 .dy-hd-l { display: flex; flex-direction: column; }
 .dy-pet { font: 700 36rpx/1.3 var(--serif); color: var(--ink); }
 .dy-sub { margin-top: 6rpx; font: 400 max(23rpx, 11px)/1.5 var(--sans); color: var(--muted); }

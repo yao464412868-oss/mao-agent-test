@@ -26,6 +26,7 @@ export default {
     health: '健康记录',
     compare: '健康对比',
     diary: '猫的日记',
+    cards: '分享卡',
 
     // tabBar（pages.json 里是静态文字，必须运行时改）
     // 注意：「日程」是 tabBar 用的词，「记录」是页面标题用的词，两者本来就不同，保留
@@ -1466,6 +1467,7 @@ needVet: '仅为数值变化，不构成判断。需兽医结合临床症状评�
   heart: {
     fuTitle: '🐈 {0}',
     fuBody: '{0}昨天说{1}，今天好些了吗？点开回一句',
+    idleBody: '{0}已经 {1} 天没记新东西了，喂过或记一笔都算',
     symOther: '不舒服',
     sym: {
       vomit: '吐',
@@ -1524,6 +1526,10 @@ needVet: '仅为数值变化，不构成判断。需兽医结合临床症状评�
     symSneeze: '打喷嚏',
   },
 
+  cards: {
+    entry: '分享卡（周记 · 月账单 · 7 天对比）',
+    sub: '三张图，全部来自真实记下的数据；没记的不算',
+  },
   diary: {
     pTitle: '猫的日记',
     pSub: '每天一句，只写当天真实记下的事',
@@ -1591,6 +1597,22 @@ needVet: '仅为数值变化，不构成判断。需兽医结合临床症状评�
     cardRange: '{0} · {1} 至 {2}',
     cardBrand: 'AI猫记 · 只记在这台手机里',
     cardFoot: '只统计真实记下的数据，没记的不算',
+    billTitle: 'AI猫记 · 本月账单',
+    billSub: '{0} · {1}',
+    billMonthFmt: '{0}年{1}月',
+    billTotal: '{0}花了 {1}（{2} 笔）',
+    billDayAvg: '日均 {0}（按已过 {1} 天算）',
+    billTop: '花得最多：{0} {1}（占 {2}%）',
+    billBudget: '预算 {0} · 已用 {1}%',
+    billOver: '预算 {0} · 已超支 {1}%',
+    billNone: '本月还没有账单，先记一笔就能生成。',
+    cmpTitle: 'AI猫记 · 近 7 天对比',
+    cmpSub: '{0} · {1} 至 {2} 对比前 7 天',
+    cmpFeed: '喂食（次）',
+    cmpDays: '有记录的天（天）',
+    cmpSpend: '花费',
+    cmpSym: '不舒服（次）',
+    cmpNone: '近 14 天还没有记录，攒一攒再来对比。',
     from: '来自：{0}',
     srcFeed: '喂食记录',
     srcSym: '症状记录',

@@ -34,6 +34,7 @@ export default {
     health: '健康記錄',
     compare: '健康對比',
     diary: '貓的日記',
+    cards: '分享卡',
 
     tabChat: '對話',
     // 台灣口語用「行程」多过「日程」
@@ -1470,6 +1471,7 @@ needVet: '僅為數值變化，不構成判斷。需獸醫結合臨床症狀評�
   heart: {
     fuTitle: '🐈 {0}',
     fuBody: '{0}昨天說{1}，今天好些了嗎？點開回一句',
+    idleBody: '{0}已經 {1} 天沒記新東西了，餵過或記一筆都算',
     symOther: '不舒服',
     sym: {
       vomit: '吐',
@@ -1528,6 +1530,10 @@ needVet: '僅為數值變化，不構成判斷。需獸醫結合臨床症狀評�
     symSneeze: '打噴嚏',
   },
 
+  cards: {
+    entry: '分享卡（週記 · 月帳單 · 7 天對比）',
+    sub: '三張圖，全部來自真實記下的資料；沒記的不算',
+  },
   diary: {
     pTitle: '貓的日記',
     pSub: '每天一句，只寫當天真實記下的事',
@@ -1595,6 +1601,22 @@ needVet: '僅為數值變化，不構成判斷。需獸醫結合臨床症狀評�
     cardRange: '{0} · {1} 至 {2}',
     cardBrand: 'AI貓記 · 只記在這台手機裡',
     cardFoot: '只統計真實記下的資料，沒記的不算',
+    billTitle: 'AI貓記 · 本月帳單',
+    billSub: '{0} · {1}',
+    billMonthFmt: '{0}年{1}月',
+    billTotal: '{0}花了 {1}（{2} 筆）',
+    billDayAvg: '日均 {0}（按已過 {1} 天算）',
+    billTop: '花得最多：{0} {1}（占 {2}%）',
+    billBudget: '預算 {0} · 已用 {1}%',
+    billOver: '預算 {0} · 已超支 {1}%',
+    billNone: '本月還沒有帳單，先記一筆就能生成。',
+    cmpTitle: 'AI貓記 · 近 7 天對比',
+    cmpSub: '{0} · {1} 至 {2} 對比前 7 天',
+    cmpFeed: '餵食（次）',
+    cmpDays: '有記錄的天（天）',
+    cmpSpend: '花費',
+    cmpSym: '不舒服（次）',
+    cmpNone: '近 14 天還沒有記錄，攒一攒再來對比。',
     from: '來自：{0}',
     srcFeed: '餵食記錄',
     srcSym: '症狀記錄',

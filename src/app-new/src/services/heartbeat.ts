@@ -81,11 +81,69 @@ function symptomWord(sym: string): string {
 
 function labels(): HeartLabels {
   const hant = currentLocale() === 'zh-Hant'
+  const fallback = hant ? '貓' : '猫'
   return {
     symName: symptomWord,
-    fuTitle: (petName: string) => t('heart.fuTitle', [petName || (hant ? '貓' : '猫')]),
+    fuTitle: (petName: string) => t('heart.fuTitle', [petName || fallback]),
     fuBody: (petName: string, sym: string) => t('heart.fuBody', [petName || '', sym]),
+    idleBody: (petName: string, days: number) => t('heart.idleBody', [petName || fallback, String(days)]),
   }
+}
+
+/* ===== 久未记：每只猫最近一次真实记录的时间（喂食/健康/花费/护理/疫苗/记忆 取最大） ===== */
+function lastRecordAt(petId: string): number {
+  let last = 0
+  const bump = (ts: any) => { const n = Number(ts); if (isFinite(n) && n > last) last = n }
+  try {
+    const fed = readJson('cat_fed_v1')
+    const rec = fed && fed[petId]
+    if (rec) { bump(rec.last); if (Array.isArray(rec.log)) for (const x of rec.log) bump(x) }
+  } catch { /* 忽略 */ }
+  try {
+    const he = readJson('cat_health_v1')
+    if (Array.isArray(he)) for (const e of he) if (e && e.petId === petId) bump(e.at)
+  } catch { /* 忽略 */ }
+  try {
+    const ex = readJson('cat_expenses_v2')
+    const list = ex && ex.byPet && ex.byPet[petId]
+    if (Array.isArray(list)) for (const e of list) if (e) bump(e.at)
+  } catch { /* 忽略 */ }
+  try {
+    const c = readJson('cat_care_log_v1')
+    if (Array.isArray(c)) for (const e of c) if (e && e.petId === petId) bump(e.at)
+  } catch { /* 忽略 */ }
+  try {
+    const v = readJson('cat_vaccine_v1')
+    if (Array.isArray(v)) for (const e of v) if (e && e.petId === petId) bump(e.at)
+  } catch { /* 忽略 */ }
+  try {
+    const idx = readJson('cat_pets_v1')
+    const p = idx && Array.isArray(idx.pets) ? idx.pets.find((x: any) => x && x.id === petId) : null
+    const legacy = !!(p && p.isLegacy) || petId === 'legacy'
+    const mems = readJson(legacy ? 'cat_memories_v1' : 'cat_memories_v1_' + petId)
+    if (Array.isArray(mems)) for (const m of mems) if (m && !m.wrongAt && m.kind !== 'watching') bump(m.at)
+    if (legacy) {
+      const v2 = readJson('cat_memories_v2')
+      const list = v2 && v2.byPet && v2.byPet[petId]
+      if (Array.isArray(list)) for (const m of list) if (m && !m.wrongAt && m.kind !== 'watching') bump(m.at)
+    }
+  } catch { /* 忽略 */ }
+  return last
+}
+
+function idleList(): { petId: string; lastAt: number }[] {
+  try {
+    const idx = readJson('cat_pets_v1')
+    let pets: { id: string }[] = idx && Array.isArray(idx.pets) ? idx.pets.filter((p: any) => p && p.id && !p.deletedAt) : []
+    // 老索引还没建好：退回 legacy 一只（只当它有记录时才进候选）
+    if (!pets.length) pets = [{ id: 'legacy' }]
+    const out: { petId: string; lastAt: number }[] = []
+    for (const p of pets) {
+      const lastAt = lastRecordAt(p.id)
+      if (lastAt > 0) out.push({ petId: p.id, lastAt })
+    }
+    return out
+  } catch { return [] }
 }
 
 function countRemindersToday(now: number): number {
@@ -153,6 +211,7 @@ export function syncHeartbeat(now = Date.now()): HeartItem[] {
       events,
       followDone,
       petNameOf: (pid: string) => nameMap[pid] || '',
+      idle: idleList(),
       remindersToday: countRemindersToday(now),
       dangerBlocked,
       labels: labels(),
