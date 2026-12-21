@@ -331,6 +331,8 @@ export function quickScreenTodo(text: string): { likely: boolean; timeHit?: stri
   const hasMoney = /(?:\d+(?:\.\d+)?|[零一二两兩三四五六七八九十百千万]+)\s*(?:块|塊|元|毛|角|rmb|¥|￥)/i.test(text);
   const spent = /花了|花掉|付了|支付了|消费了|消費了|支出|刚买|剛買|买了|買了/.test(text);
   if (!explicitReminder && hasMoney && spent) return { likely: false };
+  // 「今天花了 89 买猫粮」没有「块/元」也要认成消费：带「花了/付了/支出」+ 数字，不建待办（原来会建出「买猫粮」提醒）
+  if (!explicitReminder && /花了|花掉|付了|支付了|消费了|消費了|支出/.test(text) && /\d/.test(text)) return { likely: false };
 
   const strongIntent = /记得|提醒|别忘了|别忘|我要|要去|得去|约了/.test(text);
   // 动作表不能只收"买/去/看"这类，还得覆盖日常安排；

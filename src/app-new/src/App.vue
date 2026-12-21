@@ -6,13 +6,16 @@ import { migrateRxIntervalsOnce } from "./services/prescription";
 import { syncAllCheckups } from "./services/checkup-plan";
 import { syncAllCare } from "./services/care-plan";
 import { syncAllVaccines } from "./services/vaccine-plan";
-import { loadEngine, saveEngine } from "./services/ai-engine";
+import { loadEngine, saveEngine } from "./services/ai-engine"
+import { isOfflineLocked, syncOfflineToNative } from "./services/offline-lock";
 import { applyChrome } from "./locale";
 import { installNavBridge } from "./services/nav-state";
 import { installGestureNav } from "./services/gesture-nav";
 import { syncCamPrefs } from "./services/moments";
 
 onLaunch(() => {
+  // 「完全不联网」锁状态同步给原生层（新用户默认开；壳未实现 setOffline 时静默跳过）
+  try { syncOfflineToNative(); } catch (e) { console.warn('[App] 离线锁同步失败', e); }
   // 系统相机开关（85 号）：localStorage 里的两个拍照/录像开关同步给原生壳（壳的 prefs 决定走系统相机还是自研）
   try { syncCamPrefs(); } catch (e) { console.warn('[App] 相机开关同步失败', e); }
   // 启动即与原生闹钟对账：上个版本可能在关机/清数据后留下不一致，
@@ -62,7 +65,7 @@ onLaunch(() => {
   //   只有"选了纯云端但没填 Key"才需要提前落预设，避免每次白等超时。
   try {
     const cfg = loadEngine();
-    if (cfg.engine === 'cloud' && !cfg.apiKey) {
+    if (cfg.engine === 'cloud' && (!cfg.apiKey || isOfflineLocked())) {
       saveEngine({ engine: 'preset' });
     }
   } catch (e) {

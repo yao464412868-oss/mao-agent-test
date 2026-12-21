@@ -253,6 +253,13 @@
 
     <!-- ============ 输入区（「按住说话」已整体移除：系统识别在华为/国产安卓上只有空壳，统一走打字） ============ -->
     <view class="composer">
+      <!-- 记喂食：唯一写真实喂食时间的入口；有记录后猫的「饿」才跟真实数据走，没记录不显示饿 -->
+      <view v-if="!kbOpen" class="fed-row">
+        <view class="fed-chip" @tap="onFeedTap" role="button" :aria-label="$t('chat.feedA11y')">
+          <text class="fed-ic" aria-hidden="true">🍚</text>
+          <text class="fed-t">{{ fedChipText }}</text>
+        </view>
+      </view>
       <view class="inputrow">
         <view class="field-wrap">
           <input
@@ -402,6 +409,8 @@ import {
   daysSinceFirstDay, type ProactiveKind
 } from '../../services/presence'
 import { PROACTIVE_HANT } from '../../services/presence-proactive.hant'
+import { readLastFedAt, logFeeding, lastFeedClock } from '../../services/feeding'
+import { isLocalQuery, answerLocalQuery } from '../../services/local-query'
 import {
   observe, impressionBrief, isSulking, isOvertimeHabit, isLateNight,
   readImpression as readImpressionRaw
@@ -1643,6 +1652,32 @@ function markRoundDone() {
   roundDoneTimer = setTimeout(() => { roundDone.value = false }, 2600)
 }
 const inputText = ref('')
+
+/* ===== 记喂食（v1）：只写本地时间，喂食记录是「饿不饿」的唯一真实来源 ===== */
+const fedTick = ref(0)
+const fedChipText = computed(() => {
+  void fedTick.value
+  void groupCats.value.length
+  void petName.value
+  try {
+    const pid = activePetId() || 'legacy'
+    const at = readLastFedAt(pid)
+    if (!at) return t('chat.feedLog')
+    const d = new Date(at)
+    const now = new Date()
+    const sameDay = d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate()
+    if (sameDay) return t('chat.feedToday', [lastFeedClock(pid)])
+    return t('chat.feedBefore', [lastFeedClock(pid), String(d.getMonth() + 1), String(d.getDate())])
+  } catch { return t('chat.feedLog') }
+})
+function onFeedTap() {
+  try {
+    const pid = activePetId() || 'legacy'
+    logFeeding(pid)
+    fedTick.value++
+    showToast(t('chat.feedToast', [lastFeedClock(pid)]))
+  } catch { /* 写盘失败静默 */ }
+}
 const scrollTop = ref(0)
 const activePanel = ref<'tools' | null>(null)
 const historyMode = ref(false)
@@ -2607,6 +2642,8 @@ function detectTodo(userText: string): TodoTurn {
   // 猫回「啥时候啊？给个准话。」——完全答非所问。
   // 回忆类问句一律不进待办识别，先让对话正常走。
   const q = String(userText || '')
+  // 本地数据查询（这个月花了多少 / 上次吐是什么时候 / 明天有什么提醒…）不是待办，交给回复链路的本地查询分支
+  if (isLocalQuery(q)) return {}
   if (/记得|说过|之前|刚才|上次/.test(q) && /吗[？?]?$|呢[？?]?$|[？?]$/.test(q)) return {}
   // 医嘱类指令：不建普通待办，改为引导去「记医嘱」（避免与医嘱提醒重复/矛盾）
   // 先于「症状」判：带药名/剂量的句子（「不吃药，每天半片」）不该被「不吃」抢走。
@@ -3496,6 +3533,20 @@ async function triggerReply(userText = '', turn: TodoTurn = {}) {
     return false
   }
   const guard = classifyRxIntent(userText)
+  /* ②.3 本地查询（账本/症状记录/护理到期/体重/提醒）：放在百科之前。
+     不然「最近体重多少」「驱虫什么时候到期」会被百科的泛科普抢走（实测）；急症 guard 仍排最前。 */
+  const tryLocalQuery = (): boolean => {
+    if (!userText || turnConfirmLine) return false
+    try {
+      const hit = answerLocalQuery(userText, {
+        petId: speaker.id || activePetId() || 'legacy',
+        petName: speaker.name || petName.value || '',
+        pets: groupCats.value.map(c => ({ id: c.id, name: c.name }))
+      })
+      if (hit && hit.text) { line = hit.text; hardBlocked = true; return true }
+    } catch { /* 查询异常走原链路 */ }
+    return false
+  }
   /** 急症要跳的分诊卡：等安全回复气泡真正上屏后再跳（原来 900ms 定时抢在气泡节奏前触发，
    *  onHide 把在途回复作废 → 返回聊天这条用户消息永远没有猫回复）。 */
   let urgentJump: string | null = null
@@ -3508,6 +3559,8 @@ async function triggerReply(userText = '', turn: TodoTurn = {}) {
       const id = hit.entryId || 'urinary_obstruction'
       urgentJump = '?id=' + encodeURIComponent(id) + '&from=chat-urgent' + (hit.cardId ? '&card=' + encodeURIComponent(hit.cardId) : '')
     }
+  } else if (tryLocalQuery()) {
+    // 本地数据查询命中：line / hardBlocked 已设好，不调模型、不进百科
   } else if (await tryWikiLite(userText)) {
     // line / wikiCite / wikiEntryId / hardBlocked 已在 tryWikiLite 里设好
   } else if (rxGuide) {
@@ -4570,6 +4623,7 @@ function tickProactive() {
     limit: LEVEL_LIMIT[cfg.level],
     dayN: daysSinceFirstDay(),
     quiet: cfg.quiet,
+    lastFedAt: readLastFedAt(activePetId() || 'legacy'),
     hasMemory: (() => {
       const id = activePetId() || 'legacy'
       return readOwnerMemories().length > 0 || readMemories(id).length > 0
@@ -4590,7 +4644,7 @@ function tickProactive() {
 }
 
 /** 当前时段/状态的调试出口（设置页或排查时可读） */
-function currentPresence() { return readPresence({}) }
+function currentPresence() { return readPresence({ lastFedAt: readLastFedAt(activePetId() || 'legacy') }) }
 
 // 排查钩子：印象到底记没记、状态对不对，直接在控制台看得见。
 //
@@ -5233,6 +5287,11 @@ onUnmounted(() => {
 .meta { font: 500 var(--fs-micro)/1 var(--mono); letter-spacing: 1.6rpx; color: var(--muted); padding: 0 4rpx; text-shadow: 0 2rpx 0 rgba(255, 255, 255, .5); }
 
 /* 对话里的「记一笔」建议胶囊。右对齐跟随"我"的气泡，不遮挡台词 */
+.fed-row { display: flex; align-items: center; }
+.fed-chip { display: inline-flex; align-items: center; gap: 8rpx; min-height: 60rpx; padding: 0 20rpx; border-radius: var(--r-pill); background: rgba(255, 255, 255, .5); border: 2rpx solid var(--line); }
+.fed-chip:active { opacity: .72; }
+.fed-ic { font-size: 22rpx; line-height: 1; opacity: .85; }
+.fed-t { font: 500 max(22rpx, 11px)/1.2 var(--sans); color: var(--muted); }
 .exp-hint {
   align-self: flex-end;
   min-height: 44px; display: inline-flex; align-items: center;

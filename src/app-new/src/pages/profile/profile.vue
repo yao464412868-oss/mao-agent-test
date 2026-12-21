@@ -1270,7 +1270,7 @@ function pk(base: string): string {
 }
 import { readPetName, writePetName, readAddressName, writeAddressName, syncLegacyName } from '../../services/pet-identity'
 import { relationStage } from '../../services/presence'
-import { readOwnerMemories } from '../../services/cat-memory'
+import { readOwnerMemories, readMemories, writeMemories } from '../../services/cat-memory'
 
 /* ===== 猫咪卡片：切猫后整页数据 reload ===== */
 const addingCat = ref(false)
@@ -1476,7 +1476,8 @@ function reloadForCurrentPet() {
   addressName.value = readAddressName()
   syncLegacyName()
   catProfile.value = loadCatProfile()
-  memories.value = loadList(pk('cat_memories_v1'), DEFAULT_MEMORIES)
+  // 与对话页同一份数据：走 cat-memory 的 readMemories（profile 键优先，v2 兜底）
+  memories.value = readMemories(currentPetId.value || 'legacy') as MemoryFact[]
   try { ownerMemCount.value = readOwnerMemories().length } catch { ownerMemCount.value = 0 }
   intimacy.value = readIntimacy()
   refreshCheckin()
@@ -1530,7 +1531,7 @@ function confirmAddCat() {
 
 const petName = ref(readPetName())
 const addressName = ref(readAddressName())
-const memories = ref<MemoryFact[]>(loadList(pk('cat_memories_v1'), DEFAULT_MEMORIES))
+const memories = ref<MemoryFact[]>(readMemories(currentPetId.value || 'legacy') as MemoryFact[])
 /* ===== 三段横滑：关系 / 记忆 / 打卡 =====
    日程（PLAN）已整体搬到「记录」页：它和那里的 TO DO 是同一份数据，
    分两处展示只会让人疑惑哪一边才是准的。 */
@@ -3374,7 +3375,8 @@ async function removeMemory(id: string) {
   })
   if (!ok) return
   memories.value = memories.value.filter(m => m.id !== id)
-  saveList(pk('cat_memories_v1'), memories.value)
+  // 必须走 writeMemories 同步 profile 键 + v2 作用域：只写 profile 键会让对话页继续用旧记忆（删了还提）
+  writeMemories(currentPetId.value || 'legacy', memories.value as any)
   showToast(say('toast.t081'))
 }
 

@@ -141,6 +141,8 @@ interface NativeCamApi {
 interface NativeAppApi {
   /** 拉起「卸载自己」：Android 走系统卸载确认；鸿蒙/iOS 固定返回 false（系统不允许，调用方提示去系统设置） */
   uninstallSelf(): boolean
+  /** 可选：把「完全不联网」锁状态同步给原生壳（Android 后续做 WebView 层拦截时用；未实现则忽略） */
+  setOffline?(on: boolean): void
   /** 用系统浏览器打开 http/https 链接；true=已拉起，false=不支持/失败（调用方退回复制网址） */
   openUrl(url: string): boolean
   /** 调起系统地图找地点：Android geo: → 地图 App（没有则网页地图）；iOS Apple 地图；鸿蒙系统地图/网页地图。false=失败（调用方退回复制关键词） */

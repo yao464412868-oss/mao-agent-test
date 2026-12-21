@@ -31,6 +31,19 @@
         <text class="row-arrow">›</text>
       </view>
 
+      <!-- 0 离线锁（默认开）。老用户已配云端+Key 的迁移为关；开了就不发任何云端请求 -->
+      <view id="card-offline" class="card glass offline-card">
+        <view class="offline-row">
+          <view class="offline-texts">
+            <text class="offline-title">{{ $t('settings.offTitle') }}</text>
+            <text class="offline-sub">{{ offlineLocked ? $t('settings.offOn') : $t('settings.offOff') }}</text>
+          </view>
+          <view class="switch" :class="{ on: offlineLocked }" @tap="toggleOfflineLock" role="switch" :aria-checked="offlineLocked" :aria-label="$t('settings.offTitle')">
+            <view class="switch-dot"></view>
+          </view>
+        </view>
+      </view>
+
       <!-- ① 对话引擎（本页主操作） -->
       <view id="card-engine" class="card glass">
         <view class="section-head-inner head-tap" @tap="engineOpen = !engineOpen" :aria-expanded="engineOpen">
@@ -1486,6 +1499,7 @@ function archiveCurrent() {
 
 /* ===== ① 对话引擎 ===== */
 import { loadEngine, saveEngine, type EngineId } from '../../services/ai-engine'
+import { isOfflineLocked, setOfflineLocked } from '../../services/offline-lock'
 import { getContextPreset, setContextPreset, type ContextPreset } from '../../services/chat-limits'
 import { isH5 } from '../../services/platform'
 import { WIKI2_VERSION } from '../../services/wiki2/repo'
@@ -1510,6 +1524,28 @@ function chooseCtx(id: ContextPreset) {
 }
 /** 进阶设置默认收起：默认版只给"本机模型"，不逼用户配 Key */
 const advanced = ref(initialEngine.engine === 'cloud' || initialEngine.engine === 'preset' || !!initialEngine.apiKey)
+
+/* 「完全不联网」总开关（默认开，老云端用户迁移为关）。
+   打开时：中止连接测试、云端引擎退回本机台词；引擎层 generate() 也会拒发云端请求（双保险）。 */
+const offlineLocked = ref(isOfflineLocked())
+function toggleOfflineLock() {
+  const next = !offlineLocked.value
+  offlineLocked.value = next
+  setOfflineLocked(next)
+  if (next) {
+    try { connAbort?.abort() } catch { /* 忽略 */ }
+    connState.value = 'idle'
+    connMsg.value = ''
+    if (engine.value === 'cloud' || cloudOn.value) {
+      engine.value = 'preset'
+      saveEngineCfg()
+    }
+    showToast(say('toast.t135'))
+  } else {
+    advanced.value = true
+    showToast(say('toast.t136'))
+  }
+}
 
 /**
  * 选择「云端 AI」要二次确认。
@@ -1563,6 +1599,7 @@ function onApiKeyBlur() {
   saveEngineCfg()
 }
 function chooseEngine(id: string) {
+  if (id === 'cloud' && offlineLocked.value) { showToast(t('settings.offNeedOff')); return }
   engine.value = id as EngineId
   applyEngine()
   refreshDeviceInfo()
@@ -1695,6 +1732,7 @@ async function deepseekBalanceIssue(base: string, key: string, signal: AbortSign
  * 比让用户对着一个"可能通可能不通"的条子猜要好。
  */
 async function testCloud() {
+  if (offlineLocked.value) return
   if (connState.value === 'testing') return
   const key = apiKey.value.trim()
   const base = normalizeBase(cloudBase.value)
@@ -1786,6 +1824,7 @@ function onCfgBlur() {
 }
 
 function toggleCloudBrain() {
+  if (!cloudOn.value && offlineLocked.value) { showToast(t('settings.offNeedOff')); return }
   if (cloudOn.value) {
     engine.value = 'local-device'
     saveEngineCfg()
@@ -3534,6 +3573,12 @@ onShow(() => {
 .quick-backup { margin: 6rpx 0 18rpx; padding: 18rpx 22rpx; min-height: 46px; box-sizing: border-box; border-radius: 18rpx; display: flex; align-items: center; justify-content: space-between; background: rgba(169, 80, 47, .08); border: 2rpx solid rgba(169, 80, 47, .22); }
 .quick-backup:active { opacity: .78; }
 .quick-backup-t { font: 500 var(--fs-caption)/1.4 var(--sans); color: var(--rust-deep); }
+/* 0 离线锁卡 */
+.offline-card { margin: 0 0 18rpx; padding: 20rpx 24rpx; }
+.offline-row { display: flex; align-items: center; gap: 16rpx; }
+.offline-texts { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.offline-title { font: 600 15px/1.3 var(--serif); color: var(--ink); }
+.offline-sub { margin-top: 4rpx; font: 400 max(22rpx, 11px)/1.45 var(--sans); color: var(--muted); }
 .bk-manual-row { margin-top: 14rpx; display: flex; justify-content: flex-end; }
 .bk-manual-link { font: 500 max(22rpx, 12px)/1.4 var(--sans); color: var(--rust-deep); text-decoration: underline; text-underline-offset: 3px; padding: 8rpx 4rpx; }
 .bk-manual-link:active { opacity: .7; }

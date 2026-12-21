@@ -108,6 +108,7 @@ export type GeneratePayload = LocalPayload & { systemPrompt?: string }
 
 import { generateOnDevice } from './device-llm'
 import { REPLY_MAX_TOKENS, getContextLimits } from './chat-limits'
+import { isOfflineLocked } from './offline-lock'
 
 /**
  * 按当前引擎路由生成。
@@ -137,6 +138,9 @@ export async function generate(payload: GeneratePayload, maxTokens = REPLY_MAX_T
   const engine: EngineId = forceEngine || cfg.engine
 
   if (engine === 'preset') throw new Error('preset engine')
+  // 「完全不联网」开着时：云端（含强制云端、失败转云端）一律不发请求
+  const locked = isOfflineLocked()
+  if (locked && engine === 'cloud') throw new Error('offline-lock')
 
   const tryLocalServer = async (): Promise<string> => {
     if (!isH5()) throw new Error('local engine only available in H5 preview')
@@ -194,8 +198,8 @@ export async function generate(payload: GeneratePayload, maxTokens = REPLY_MAX_T
       return await tryLocalServer()
     } catch (e) {
       console.warn('[engine] 本机服务不可用', e)
-      // 用户没主动允许转云端，就在这里停下 —— 交给上层用兜底台词
-      if (!cfg.allowCloudFallback || !cfg.apiKey) throw e
+      // 用户没主动允许转云端（或离线锁开着），就在这里停下 —— 交给上层用兜底台词
+      if (locked || !cfg.allowCloudFallback || !cfg.apiKey) throw e
     }
   }
 

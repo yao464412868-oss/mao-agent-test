@@ -3,11 +3,13 @@
  * 可让模型补一段带免责声明的回答（不进训练、不存服务器，只在本机做 LRU 缓存）。
  */
 import { loadEngine, generate } from '../ai-engine'
+import { isOfflineLocked } from '../offline-lock'
 
 const KEY = 'cat_wiki_ai_cache_v1'
 
 export function wikiAiReady(): boolean {
   try {
+    if (isOfflineLocked()) return false
     const e = loadEngine()
     return e.engine === 'cloud' && !!e.apiKey
   } catch { return false }
@@ -30,6 +32,7 @@ export function wikiAiCached(q: string): string {
 }
 
 export async function askWikiAI(q: string, ctx?: { ageMonths?: number; weightKg?: number }): Promise<string> {
+  if (isOfflineLocked()) return ''
   const k = normKey(q)
   const hit = wikiAiCached(q)
   if (hit) return hit

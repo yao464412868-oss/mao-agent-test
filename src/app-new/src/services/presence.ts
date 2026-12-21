@@ -29,6 +29,8 @@ export type Presence = {
   energy: number
   /** 0-100，越高越饿 */
   hunger: number
+  /** 有没有真实喂食记录。没有时不能显示「饿 / 碗空了」（饥饿值只是兜底占位，不是事实） */
+  hasFeedData: boolean
   mood: CatMood
   /** 给人看的一句话状态，比如「这个点它正疯」 */
   label: string
@@ -81,19 +83,20 @@ export function readPresence(opts: { now?: number; lastFedAt?: number } = {}): P
   const period = periodOf(d)
   const energy = energyOf(period)
   const hunger = hungerOf(opts.lastFedAt || 0, now)
+  const hasFeedData = (opts.lastFedAt || 0) > 0
   const awake = period !== 'noon' && period !== 'deep'
 
   let mood: CatMood = '平静'
   // 「饿」只算饭点（早 6-9 / 晚 17-20）。否则没有喂食机制时 hunger 永远是满的，
   // 猫会一整天都在喊饿 —— 那是 bug 不是人设。
   const mealWindow = (d.getHours() >= 6 && d.getHours() < 9) || (d.getHours() >= 17 && d.getHours() < 20)
-  if (hunger >= 70 && mealWindow) mood = '饿'
+  if (hasFeedData && hunger >= 70 && mealWindow) mood = '饿'
   else if (period === 'noon') mood = '烦躁'   // 睡得好好的被吵，会烦
   else if (!awake) mood = '困'
   else if (period === 'dawn' || period === 'night') mood = '黏人'
   else if (energy >= 85) mood = '得意'
 
-  return { period, hour: d.getHours(), awake, energy, hunger, mood, label: PERIOD_LABEL[period] }
+  return { period, hour: d.getHours(), awake, energy, hunger, hasFeedData, mood, label: PERIOD_LABEL[period] }
 }
 
 /** 打扰程度：偶尔 1 次/天、正常 6 次、黏人 12 次 */
@@ -199,7 +202,7 @@ export function planProactive(opts: {
 
   // ④ 饿了（只在饭点说，且醒着）—— 没有喂食机制时不能让它全天喊饿
   const mealWindow = (hour >= 6 && hour < 9) || (hour >= 17 && hour < 20)
-  if (!shy && !opts.saidToday.hungry && mealWindow && p.hunger >= 60 && p.awake) {
+  if (!shy && !opts.saidToday.hungry && mealWindow && p.hasFeedData && p.hunger >= 60 && p.awake) {
     return { kind: 'hungry', urgency: 70 }
   }
 
@@ -328,7 +331,7 @@ export const PROACTIVE: Record<ProactiveKind, Record<string, string[]>> = {
     p003: ['……刚睡醒。', '在舔毛，没别的事。', '（背过身）别问了。', '……窗边有太阳。'],
     p004: ['我刚在门口等你呀~', '（滚了一圈）在打滚，你要看吗~', '刚在想你，真的~', '（扒拉你的袖子）陪你一会儿嘛~'],
     p005: ['……在睡。', '（眯眼）没什么。', '趴着。', '（换了只爪子）'],
-    p006: ['刚翻了翻碗，是空的。', '在闻你的外卖。', '刚舔完盘子，还有吗。', '（盯着你手里的东西）'],
+    p006: ['刚在沙发缝里掏了半天。', '在闻你的外卖。', '刚舔完盘子，还有吗。', '（盯着你手里的东西）'],
     p007: ['刚追了会儿光斑，累死。', '在看你桌上的键盘，能踩吗。', '无事，纯路过。', '（歪头）你忙你的。'],
     p008: ['刚在窗边看了会儿云。', '（伸了个懒腰）在晒太阳。', '在等你回来。', '（安静地趴在旁边）']
   },

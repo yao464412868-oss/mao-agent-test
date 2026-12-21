@@ -34,6 +34,8 @@ const MANUAL_KEY = 'cat_backup_manual_v1'
 const NAG_KEY = 'cat_backup_nag_v1'
 /** 上次「每周归档」的时间：滚动备份只有一份，历史版本靠它攒 */
 const ARCHIVE_KEY = 'cat_backup_archive_v1'
+/** 「完全不联网」开关：本机设置，不随备份跨设备迁移（换机后按新机默认重新来） */
+const OFFLINE_LOCK_KEY = 'cat_offline_lock_v1'
 /** 多少天没成功落盘才算"该看一眼备份了" */
 const NAG_DAYS = 7
 /** 每周留一份历史版本 */
@@ -88,7 +90,7 @@ export function snapshot(opts: { includeApiKey?: boolean } = {}): Snapshot {
       for (let i = 0; i < s.length; i++) {
         const k = s.key(i)
         if (!k || !k.startsWith(PREFIX)) continue
-        if (k === AT_KEY || k === NAG_KEY || k === MANUAL_KEY || k === ARCHIVE_KEY) continue
+        if (k === AT_KEY || k === NAG_KEY || k === MANUAL_KEY || k === ARCHIVE_KEY || k === OFFLINE_LOCK_KEY) continue
         const v = s.getItem(k)
         if (v != null) keys[k] = k === ENGINE_KEY ? scrubEngineKey(v, include) : v
       }
