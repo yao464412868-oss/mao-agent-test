@@ -2,6 +2,8 @@
   <view class="page" :style="kbStyle" :class="{ 'kb-on': kbOpen }">
     <!-- 首启闸门：不先同意就不进入。盖在所有内容之上，且不参与后面的布局 -->
     <ConsentGate v-if="needConsent" @agree="onAgree" />
+    <!-- P0-2：同意之后、进入聊天之前，30 秒认猫向导（只写本地；不想填可整步跳过） -->
+    <PetWizard v-if="needWizard" :pet-id="wizardPetId" :initial-name="wizardPetName" @done="onWizardDone" />
     <!-- 自绘确认/输入框：替代 uni.showModal 的系统白底弹窗 -->
     <AppDialog ref="dlg" />
     <CamUnsavedDialog page="index" />
@@ -53,11 +55,8 @@
       <text class="bk-nag-x" @tap.stop="dismissBackupNag" role="button" :aria-label="$t('a11y.dismissNag')">✕</text>
     </view>
 
-    <!-- ============ 新手机提示：默认猫已建好 ≠ 这是台"老手机"，不提示就没人知道能把旧手机的数据接过来 ============ -->
-    <view v-if="showTransferHint && !isEmpty && backupNagDays <= 0 && !kbTyping" class="bk-nag xfer-hint" @tap="openNearbyRecv" role="button" :aria-label="$t('nb.homeHintA11y')">
-      <text class="bk-nag-txt">{{ $t('nb.homeHint') }}</text>
-      <text class="bk-nag-x" @tap.stop="dismissTransferHint" role="button" :aria-label="$t('nb.closeA11y')">✕</text>
-    </view>
+    <!-- P0-6：原来这里还有一条悬浮的「换了新手机？…」提示条，聊起来之后会压在第一条回复上面。
+         空态里已经有同一个入口（.eh-xfer），这里不再重复、也不再遮挡消息。 -->
 
     <!-- ============ 首次启动提示：一句话，不再压一整张卡在猫身上 ============ -->
     <!-- 面板展开时让位：否则「＋」九宫格会把这两行提示压掉一半 -->
@@ -68,14 +67,12 @@
     <view v-if="isEmpty && !kbTyping && !activePanel" class="empty-wrap">
       <view class="empty-hint">
         <text class="eh-line">{{$t('chat.t02')}}</text>
-        <text class="eh-sub">{{$t('chat.t03')}}</text>
+        <!-- P0-3：原来这里固定写着「它正在想怎么回你…」——没在回也一直挂着，像卡在加载；删掉 -->
+        <text v-if="knownSummary" class="eh-known">{{ $t('wizard.known', [knownSummary]) }}</text>
         <text class="eh-promise">{{$t('chat.t28')}}</text>
         <text v-if="groupCats.length > 1" class="eh-group">{{ $t('chatIn.t102', [groupCats[0].name, groupCats.length - 1]) }}</text>
       </view>
-      <!-- 动作按钮必须独立于 .empty-hint：那层是 pointer-events:none 的纯文字层 -->
-      <view class="eh-go" @tap="focusInput">
-        <text>{{$t('chat.t04')}}</text>
-      </view>
+      <!-- P0-3：原来的「先说一句」大按钮和下面的输入框是同一件事，去掉；专注输入框 + 示例即可 -->
       <!-- 空态给 4 条可点的领域示例：首句门槛高，光一个"先说一句"用户不知道能说什么 -->
       <view class="eh-egs">
         <text class="eh-egs-t">{{ $t('chat.egTitle') }}</text>
@@ -439,6 +436,8 @@ import { readAvatar, type AvatarMeta } from '../../services/avatar'
 import { pickQuirk, quirksOf, quirkByTopic, quirkTpls, quirkReplys } from '../../services/quirks'
 // 首启同意闸门：未同意前挡住整个界面，也不做任何写数据的初始化
 import ConsentGate from '../../components/consent-gate/consent-gate.vue'
+// P0-2：首启认猫向导（名字/性别/年龄/品种/绝育，只写本地）
+import PetWizard from '../../components/pet-wizard/pet-wizard.vue'
 // 自绘确认框：系统 showModal 的白底 + 系统蓝按钮和这套米纸界面不搭
 import AppDialog from '../../components/app-dialog/app-dialog.vue'
 import CamUnsavedDialog from '../../components/cam-unsaved-dialog/cam-unsaved-dialog.vue'
@@ -463,7 +462,7 @@ let turnOwnerMood: 'down' | 'tired' | null = null
 import { classifyRxIntent, answerFromCard } from '../../services/rx-intent'
 import {
   loadCatProfile, loadCatProfileOf, selectMeow, recordFeedback, ageBriefOf, ageShortOf, identityBriefOf,
-  type MeowChoice
+  saveCatProfile, type MeowChoice
 } from '../../services/meow-selector'
 
 
@@ -769,6 +768,447 @@ const AGE_TPL: Record<string, string[]> = {
   p006: ['{a}了！按猫龄算…那能开两个罐头吗？', '{a}，正是最能吃的年纪。'],
   p007: ['{a}啦，这题我会！', '{a}，我算得可清楚了。'],
   p008: ['{a}了呀。', '{a}，还好好的呢。'],
+}
+
+
+/* ===== P0-1 本地秒回补位：花费确认 / 问猫近况 / 症状规范问法 =====
+   原来「今天花了 89 块买猫粮」「你今天心情怎么样」全掉进 default 冷句池
+   （"你今天话挺多。""说重点。"）。这里按内容给有来有回的回应，简繁各一份。 */
+const EXPENSE_ACK: Record<string, string[]> = {
+  p001: [
+    "{x}？行，记下了。月底别又喊穷。",
+    "又花 {x}。本喵记着呢，省得你装失忆。"
+  ],
+  p002: [
+    "{x}……本宫记下了。为它花的，算你有心。",
+    "（颔首）{x}，这本账本宫替你盯着。"
+  ],
+  p003: [
+    "{x}……记下了。才不是替你心疼钱。",
+    "哼，{x}。花都花了。"
+  ],
+  p004: [
+    "{x}呀，记好啦~ 你对它真好！",
+    "{x}！我记住啦，谢谢你给它买好吃的~"
+  ],
+  p005: [
+    "{x}。记下了。",
+    "嗯，{x}。为它花的，值得。"
+  ],
+  p006: [
+    "{x}？！买猫粮了？本喵先记一笔，再问啥时候开饭。",
+    "{x}——记下了，最好有一半是进本喵肚子的。"
+  ],
+  p007: [
+    "{x}，行啊，这账我给你记着，月底帮你对。",
+    "哟，{x}。花得挺痛快，我记下了。"
+  ],
+  p008: [
+    "{x}，记下了。你为它花的每一笔，它都记得。",
+    "嗯，{x}。辛苦了，我记着。"
+  ]
+}
+const EXPENSE_ACK_HANT: Record<string, string[]> = {
+  p001: [
+    "{x}？行，記下了。月底別又喊窮。",
+    "又花 {x}。本喵記著呢，省得你裝失憶。"
+  ],
+  p002: [
+    "{x}……本宮記下了。為牠花的，算你有心。",
+    "（頷首）{x}，這本賬本宮替你盯著。"
+  ],
+  p003: [
+    "{x}……記下了。才不是替你心疼錢。",
+    "哼，{x}。花都花了。"
+  ],
+  p004: [
+    "{x}呀，記好啦~ 你對牠真好！",
+    "{x}！我記住啦，謝謝你給牠買好吃的~"
+  ],
+  p005: [
+    "{x}。記下了。",
+    "嗯，{x}。為牠花的，值得。"
+  ],
+  p006: [
+    "{x}？！買貓糧了？本喵先記一筆，再問啥時候開飯。",
+    "{x}——記下了，最好有一半是進本喵肚子的。"
+  ],
+  p007: [
+    "{x}，行啊，這賬我給你記著，月底幫你對。",
+    "喲，{x}。花得挺痛快，我記下了。"
+  ],
+  p008: [
+    "{x}，記下了。你為牠花的每一筆，牠都記得。",
+    "嗯，{x}。辛苦了，我記著。"
+  ]
+}
+const CAT_STATE: Record<string, Record<string, string[]>> = {
+  p001: {
+    mood: [
+      "心情？还行，前提是你今天没忘了添粮。",
+      "本喵心情好不好，全看你手里有没有罐头。"
+    ],
+    doing: [
+      "刚巡完领地，顺便盯着你。",
+      "在窗台上看鸟，有事说事。"
+    ],
+    miss: [
+      "想你？……少自作多情，顶多有点想你开罐头的手。",
+      "想没想你，看本喵今天让不让你摸。"
+    ]
+  },
+  p002: {
+    mood: [
+      "（理了理毛）本宫今日心绪尚佳。",
+      "（轻哼）还行，除非你又做了什么失礼的事。"
+    ],
+    doing: [
+      "（斜倚软垫）本宫在听风。",
+      "（翻了一页册子）在核账——今早少开了一罐。"
+    ],
+    miss: [
+      "（掩面）想不想的，本宫不说。",
+      "（微抬下巴）你若不在，这殿里倒确实清静得过了头。"
+    ]
+  },
+  p003: {
+    mood: [
+      "……还行吧。问这个干嘛。",
+      "哼，好不好都跟你没关系。……也不是很差。"
+    ],
+    doing: [
+      "……发呆。不行吗。",
+      "在窗边等你——等你开饭，别误会。"
+    ],
+    miss: [
+      "才没有想你。……就一点点。",
+      "唔……你不在的时候，家里太安静了。"
+    ]
+  },
+  p004: {
+    mood: [
+      "开心呀！你回来我就开心~",
+      "心情超好！因为你今天跟我说话了~"
+    ],
+    doing: [
+      "在等你呀，一直在等你~",
+      "在数你什么时候会来找我！"
+    ],
+    miss: [
+      "想你想你！超级想你的！",
+      "当然想呀，一分一秒都在想~"
+    ]
+  },
+  p005: {
+    mood: [
+      "……还行。",
+      "还好。你呢。"
+    ],
+    doing: [
+      "……趴着。",
+      "在看窗外。"
+    ],
+    miss: [
+      "……想。别问了。",
+      "（尾巴轻轻绕过来）……有一点。"
+    ]
+  },
+  p006: {
+    mood: [
+      "心情不错，只要饭点准时。",
+      "还行，就是有点饿——顺便说一句。"
+    ],
+    doing: [
+      "在等饭。还能干嘛。",
+      "在检查碗底还有没有一粒粮。"
+    ],
+    miss: [
+      "想你？你要是带着罐头回来，就有一点点。",
+      "想，想你怎么还不开饭。"
+    ]
+  },
+  p007: {
+    mood: [
+      "哟，心情相当不错，刚在窗台跟隔壁猫吵了一架，赢了。",
+      "心情嘛，七分饱八分爽，就看你接下来请不请我吃罐头。"
+    ],
+    doing: [
+      "正忙着呢——忙着观察人类，你就是我的头号样本。",
+      "在窗台上晒太阳，顺便盘点一下楼下的猫。"
+    ],
+    miss: [
+      "想啊，想你怎么还不回来给我讲八卦。",
+      "想得不得了，你看我尾巴都诚实地翘起来了。"
+    ]
+  },
+  p008: {
+    mood: [
+      "我很好，看到你就更好了。",
+      "心情很平静，有你在就安心。"
+    ],
+    doing: [
+      "在等你回来。现在等到了。",
+      "在晒太阳，顺便想你会不会早点回来。"
+    ],
+    miss: [
+      "嗯，会想你。你不在的时候，时间会慢一点。",
+      "想你，不过知道你会回来，就不着急。"
+    ]
+  }
+}
+const CAT_STATE_HANT: Record<string, Record<string, string[]>> = {
+  p001: {
+    mood: [
+      "心情？還行，前提是你今天沒忘了添糧。",
+      "本喵心情好不好，全看你手裡有沒有罐頭。"
+    ],
+    doing: [
+      "剛巡完領地，順便盯著你。",
+      "在窗臺上看鳥，有事說事。"
+    ],
+    miss: [
+      "想你？……少自作多情，頂多有點想你開罐頭的手。",
+      "想沒想你，看本喵今天讓不讓你摸。"
+    ]
+  },
+  p002: {
+    mood: [
+      "（理了理毛）本宮今日心緒尚佳。",
+      "（輕哼）還行，除非你又做了什麼失禮的事。"
+    ],
+    doing: [
+      "（斜倚軟墊）本宮在聽風。",
+      "（翻了一頁冊子）在核賬——今早少開了一罐。"
+    ],
+    miss: [
+      "（掩面）想不想的，本宮不說。",
+      "（微抬下巴）你若不在，這殿裡倒確實清靜得過了頭。"
+    ]
+  },
+  p003: {
+    mood: [
+      "……還行吧。問這個幹嘛。",
+      "哼，好不好都跟你沒關係。……也不是很差。"
+    ],
+    doing: [
+      "……發呆。不行嗎。",
+      "在窗邊等你——等你開飯，別誤會。"
+    ],
+    miss: [
+      "才沒有想你。……就一點點。",
+      "唔……你不在的時候，家裡太安靜了。"
+    ]
+  },
+  p004: {
+    mood: [
+      "開心呀！你回來我就開心~",
+      "心情超好！因為你今天跟我說話了~"
+    ],
+    doing: [
+      "在等你呀，一直在等你~",
+      "在數你什麼時候會來找我！"
+    ],
+    miss: [
+      "想你想你！超級想你的！",
+      "當然想呀，一分一秒都在想~"
+    ]
+  },
+  p005: {
+    mood: [
+      "……還行。",
+      "還好。你呢。"
+    ],
+    doing: [
+      "……趴著。",
+      "在看窗外。"
+    ],
+    miss: [
+      "……想。別問了。",
+      "（尾巴輕輕繞過來）……有一點。"
+    ]
+  },
+  p006: {
+    mood: [
+      "心情不錯，只要飯點準時。",
+      "還行，就是有點餓——順便說一句。"
+    ],
+    doing: [
+      "在等飯。還能幹嘛。",
+      "在檢查碗底還有沒有一粒糧。"
+    ],
+    miss: [
+      "想你？你要是帶著罐頭回來，就有一點點。",
+      "想，想你怎麼還不開飯。"
+    ]
+  },
+  p007: {
+    mood: [
+      "喲，心情相當不錯，剛在窗臺跟隔壁貓吵了一架，贏了。",
+      "心情嘛，七分飽八分爽，就看你接下來請不請我吃罐頭。"
+    ],
+    doing: [
+      "正忙著呢——忙著觀察人類，你就是我的頭號樣本。",
+      "在窗臺上曬太陽，順便盤點一下樓下的貓。"
+    ],
+    miss: [
+      "想啊，想你怎麼還不回來給我講八卦。",
+      "想得不得了，你看我尾巴都誠實地翹起來了。"
+    ]
+  },
+  p008: {
+    mood: [
+      "我很好，看到你就更好了。",
+      "心情很平靜，有你在就安心。"
+    ],
+    doing: [
+      "在等你回來。現在等到了。",
+      "在曬太陽，順便想你會不會早點回來。"
+    ],
+    miss: [
+      "嗯，會想你。你不在的時候，時間會慢一點。",
+      "想你，不過知道你會回來，就不著急。"
+    ]
+  }
+}
+
+/** 主人自己说身体不舒服（"我今天吐了/有点难受"）—— 别再用通用台词"有意思，继续。"接 */
+const OWNER_SICK: Record<string, string[]> = {
+  p001: [
+    "病了？先去看医生，别硬扛。本喵准你今天躺着。",
+    "不舒服就歇着，别逞强。"
+  ],
+  p002: [
+    "（蹙眉）身子不适就别撑着，快歇下。",
+    "（正色）先顾好自己，别的事都往后放。"
+  ],
+  p003: [
+    "……不舒服就躺着。别逞强。",
+    "……要不要紧。去休息。"
+  ],
+  p004: [
+    "你怎么啦？要不要紧呀，快躺好！",
+    "不舒服吗？我陪着你，别硬撑哦~"
+  ],
+  p005: [
+    "……去躺着。",
+    "嗯。先休息。"
+  ],
+  p006: [
+    "病了？那得先吃点清淡的……本喵分你半碗。",
+    "不舒服就躺着，饭点到了我叫你。"
+  ],
+  p007: [
+    "咋了这是？先歇着，别的事都靠边。",
+    "身体要紧，快去休息，我替你看着猫粮。"
+  ],
+  p008: [
+    "不舒服就歇着吧，我在这儿陪你。",
+    "先顾好自己，别硬撑。"
+  ]
+}
+const OWNER_SICK_HANT: Record<string, string[]> = {
+  p001: [
+    "病了？先去看醫生，別硬扛。本喵準你今天躺著。",
+    "不舒服就歇著，別逞強。"
+  ],
+  p002: [
+    "（蹙眉）身子不適就別撐著，快歇下。",
+    "（正色）先顧好自己，別的事都往後放。"
+  ],
+  p003: [
+    "……不舒服就躺著。別逞強。",
+    "……要不要緊。去休息。"
+  ],
+  p004: [
+    "你怎麼啦？要不要緊呀，快躺好！",
+    "不舒服嗎？我陪著你，別硬撐哦~"
+  ],
+  p005: [
+    "……去躺著。",
+    "嗯。先休息。"
+  ],
+  p006: [
+    "病了？那得先吃點清淡的……本喵分你半碗。",
+    "不舒服就躺著，飯點到了我叫你。"
+  ],
+  p007: [
+    "咋了這是？先歇著，別的事都靠邊。",
+    "身體要緊，快去休息，我替你看著貓糧。"
+  ],
+  p008: [
+    "不舒服就歇著吧，我在這兒陪你。",
+    "先顧好自己，別硬撐。"
+  ]
+}
+
+const UNKNOWN_Q: Record<string, string[]> = {
+  p001: ['这个本喵不知道。你去「百科」搜搜看？', '问倒本喵了。要不换个说法，或者去「百科」查一下？'],
+  p002: ['（蹙眉）此事本宫也不知晓。去「百科」翻翻？', '这问题超出了本宫的范围，去「百科」问问吧。'],
+  p003: ['……不知道。去「百科」搜搜吧。', '……这个我不会。你查查「百科」。'],
+  p004: ['唔……这个我不知道耶，去「百科」搜搜好不好？', '这题我不会呀，我们一起查「百科」吧~'],
+  p005: ['……不知道。', '这个我不懂。你查百科吧。'],
+  p006: ['这个本喵真不知道……跟吃的有关吗？', '不知道。不过你可以去「百科」找找。'],
+  p007: ['哟，这问题把我问住了。去「百科」搜搜？', '这个我是真不懂，去「百科」翻翻吧。'],
+  p008: ['这个我不太清楚，去「百科」搜搜看？', '我不知道，不过可以陪你去「百科」查。']
+}
+const UNKNOWN_Q_HANT: Record<string, string[]> = {
+  p001: ['這個本喵不知道。你去「百科」搜搜看？', '問倒本喵了。要不換個說法，或者去「百科」查一下？'],
+  p002: ['（蹙眉）此事本宮也不知曉。去「百科」翻翻？', '這問題超出了本宮的範圍，去「百科」問問吧。'],
+  p003: ['……不知道。去「百科」搜搜吧。', '……這個我不會。你查查「百科」。'],
+  p004: ['唔……這個我不知道耶，去「百科」搜搜好不好？', '這題我不會呀，我們一起查「百科」吧~'],
+  p005: ['……不知道。', '這個我不懂。你查百科吧。'],
+  p006: ['這個本喵真不知道……跟吃的有關嗎？', '不知道。不過你可以去「百科」找找。'],
+  p007: ['喲，這問題把我問住了。去「百科」搜搜？', '這個我是真不懂，去「百科」翻翻吧。'],
+  p008: ['這個我不太清楚，去「百科」搜搜看？', '我不知道，不過可以陪你去「百科」查。']
+}
+
+/** 只填了年龄阶段（向导选 1–6 岁）时的说法：年龄模板里的 {a} 用它，别因为没精确岁数就答不上来 */
+function ageStageWord(stage: any): string {
+  if (stage === 'kitten') return currentLocale() === 'zh-Hant' ? '不到一歲' : '不到一岁'
+  if (stage === 'adult') return currentLocale() === 'zh-Hant' ? '成年' : '成年'
+  if (stage === 'senior') return currentLocale() === 'zh-Hant' ? '上了年紀' : '上了年纪'
+  return ''
+}
+
+/** 问猫自己的近况：「你今天心情怎么样 / 在干嘛 / 想我没」→ 按人格回一句（不进模型也有活人感） */
+function catStateReply(text: string, persona: string): string {
+  const s = String(text || '')
+  let sub = ''
+  if (/在干嘛|在干什么|干嘛呢|在做什么|做什么呢|忙什么|忙啥/.test(s)) sub = 'doing'
+  else if (/想我没|想我吗|想不想我|喜欢我吗|爱我吗|喜欢我|爱我|想我么/.test(s)) sub = 'miss'
+  else if (/心情|开心吗|高兴吗|过得好|今天过得|过得好吗|心情好|心情不好/.test(s)) sub = 'mood'
+  if (!sub) return ''
+  // 「心情不好」是在倾诉，交给 down 分支；这里只接“问猫”
+  if (sub === 'mood' && /心情不好|不开心|难过/.test(s)) return ''
+  const T = currentLocale() === 'zh-Hant' ? CAT_STATE_HANT : CAT_STATE
+  const pool = (T[persona] || T.p001)[sub]
+  if (!pool || !pool.length) return ''
+  return pickLine(pool, 'cst:' + persona + ':' + sub)
+}
+
+/** 症状口语 → 百科里能被高置信命中的规范问法（如「它最近不太爱吃饭」→「猫不吃饭」） */
+const SYMPTOM_CANON: Array<[RegExp, string]> = [
+  [/尿不出|尿不出來|尿闭|尿閉|尿血|尿频|尿頻|蹲.{0,4}(?:猫砂|貓砂)|排尿/, '猫尿不出'],
+  [/拉稀|拉肚子|腹泻|腹瀉|软便|軟便|便血|拉血/, '猫拉稀'],
+  [/便秘|拉不出|几天没拉|好幾天沒拉/, '猫便秘'],
+  [/不太爱.{0,2}(?:吃|喝)|不太愛.{0,2}(?:吃|喝)|不爱.{0,2}(?:吃|喝)|不愛.{0,2}(?:吃|喝)|不吃饭|不吃飯|不吃东西|不吃東西|不肯吃|不想吃|拒食|食欲|食慾|胃口|吃得少|吃的少|吃不下|没怎么吃|沒怎麼吃|没吃饭|沒吃飯/, '猫不吃饭'],
+  [/呕吐|嘔吐|吐了|吐黄水|吐黃水|干呕|乾嘔|吐毛球|吐白沫|一直吐/, '猫吐了'],
+  [/没精神|沒精神|蔫|精神差|不爱动|不愛動|不想动|不想動|一直趴|嗜睡|躲起来|躲起來|躲着|躲著|发抖|發抖/, '它今天没精神'],
+  [/打喷嚏|打噴嚏|流鼻涕|咳嗽|鼻塞|流鼻水/, '猫一直打喷嚏'],
+  [/不喝水|喝水少|喝水变少|喝水變少/, '猫不喝水'],
+  [/流口水|口臭|口炎/, '猫流口水'],
+  [/走路.{0,2}(?:不稳|不穩)|一瘸一拐|瘸了|腿.{0,2}不敢着地/, '猫走路不稳']
+]
+function symptomCanonical(text: string, petNames: string[] = []): string {
+  const s = String(text || '').trim()
+  if (!s || s.length > 60) return ''
+  // 「我」说的、且没有任何猫的线索 → 主人在说自己，不能导到猫的症状上
+  const petCue = /猫|貓|它|牠|主子|毛孩子/.test(s) || (petNames || []).some(n => !!n && s.includes(n))
+  if (/我|俺/.test(s) && !petCue) return ''
+  // 吃药/喂药语境交给医嘱链路
+  if (/药|藥/.test(s) && /吃|服|喂|餵|滴/.test(s)) return ''
+  for (const [re, q] of SYMPTOM_CANON) if (re.test(s)) return q
+  return ''
 }
 
 /** 问性别 / 绝育 / 品种（可能和年龄一起问）：{x} 填档案里有的「母猫，已绝育，布偶猫，8岁」 */
@@ -1528,13 +1968,35 @@ function rateBubble(good: boolean) {
   showToast(say(good ? 'chat.fbThanksGood' : 'chat.fbThanksBad'))
 }
 
-/** 空态的可点示例（4 条覆盖 待办 / 健康观察 / 记忆问句 / 记账） */
-const emptyExamples = computed(() => [
-  t('chat.eg1'), t('chat.eg2'), t('chat.eg3'), t('chat.eg4')
-])
+/** 空态的可点示例（P0-3）：只留必有有效回应的 3–4 条；认过猫之后补一条「你多大了？」 */
+const emptyExamples = computed(() => {
+  const arr: string[] = []
+  // 依赖响应式信号：localStorage 不是响应式的，认猫完成 / 群聊刷新后必须重算（否则示例永远是旧的一套）
+  void knownSummary.value
+  void groupCats.value.length
+  try {
+    const pid = activePetId() || 'legacy'
+    const prof = loadCatProfileOf(pid)
+    const hasId = (prof.gender && prof.gender !== 'unknown') || (prof.age && prof.age !== 'unknown')
+    if (hasId) arr.push(t('chat.egAsk'))
+  } catch { /* 忽略 */ }
+  arr.push(t('chat.eg2'), t('chat.eg1'), t('chat.eg4'))
+  return arr
+})
+/** 点示例 = 直接发出去（原来只填进输入框还要再点发送，等于点两次） */
 function useEmptyExample(text: string) {
   inputText.value = text
-  nextTick(() => focusInput())
+  nextTick(() => {
+    try {
+      const el = document.querySelector('.field input, .field .uni-input-input') as HTMLInputElement | null
+      if (el) {
+        const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
+        set?.call(el, text)
+        el.dispatchEvent(new Event('input', { bubbles: true }))
+      }
+    } catch { /* 忽略 */ }
+    nextTick(() => sendText())
+  })
 }
 
 function focusInput() {
@@ -2133,8 +2595,8 @@ function rxGuideText(): string {
 }
 
 /** 健康观察引导话术：简繁各一份（照 rxGuide 的写法放页内）。 */
-const HEALTH_GUIDE_HANS = '听着不太对劲，别只记在聊天里。点「＋ → 记观察」，我把刚才那句带过去，点几下就能记下来；出现尿不出、张嘴呼吸这类情况，观察页会直接标红。'
-const HEALTH_GUIDE_HANT = '聽著不太對勁，別只記在聊天裡。點「＋ → 記觀察」，我把剛才那句帶過去，點幾下就能記下來；出現尿不出、張嘴呼吸這類情況，觀察頁會直接標紅。'
+const HEALTH_GUIDE_HANS = '听着不太对劲，别只记在聊天里。点「＋ → 健康记录」，我把刚才那句带过去，点几下就能记下来；出现尿不出、张嘴呼吸这类情况，页面会直接标红。'
+const HEALTH_GUIDE_HANT = '聽著不太對勁，別只記在聊天裡。點「＋ → 健康記錄」，我把剛才那句帶過去，點幾下就能記下來；出現尿不出、張嘴呼吸這類情況，頁面會直接標紅。'
 function healthGuideText(): string {
   return currentLocale() === 'zh-Hant' ? HEALTH_GUIDE_HANT : HEALTH_GUIDE_HANS
 }
@@ -3011,9 +3473,20 @@ async function triggerReply(userText = '', turn: TodoTurn = {}) {
     try {
       const w2 = await import('../../services/wiki2')
       if (!w2.v2Enabled()) return false
-      const wl = await w2.answerLite(text)
+      let wl = await w2.answerLite(text)
+      let canon = ''
+      if (!(wl && wl.confidence === 'high' && wl.lead)) {
+        // P0-1：症状口语先归一成百科问法（"它最近不太爱吃饭" → "猫不吃饭"），本地/云端都能拿到权威直答
+        canon = symptomCanonical(text, groupCats.value.map(c => c.name))
+        if (canon) wl = await w2.answerLite(canon)
+      }
       if (wl && wl.confidence === 'high' && wl.lead) {
         line = wl.lead
+        // 症状报告：答完把「记到健康记录」递到手上（预填原句）
+        if (looksLikeHealthReport(text, groupCats.value.map(c => c.name))) {
+          try { uni.setStorageSync('cat_health_prefill_v1', String(text).slice(0, 180)) } catch { /* 忽略 */ }
+          line = line + ' ' + healthGuideText()
+        }
         wikiCite = wl.citation?.org ? ('来自百科 · ' + wl.citation.org) : '来自百科'
         wikiEntryId = wl.entryId || 'human_food_bad'
         hardBlocked = true
@@ -3071,7 +3544,7 @@ async function triggerReply(userText = '', turn: TodoTurn = {}) {
     const nWord = gWord && profNow.neutered === 'yes' ? '已绝育' : gWord && profNow.neutered === 'no' ? '未绝育' : ''
     const breedNow = String(profNow.breed || '').trim()
     const breedWord = breedNow && breedNow !== 'unknown' ? breedNow : ''
-    const ageNow = ageShortOf(speaker.id)
+    const ageNow = ageShortOf(speaker.id) || ageStageWord(profNow.age)
     if (askGender || askBreed) {
       const parts: string[] = []
       if (askGender && gWord) parts.push(gWord + (nWord ? '，' + nWord : ''))
@@ -3167,6 +3640,48 @@ async function triggerReply(userText = '', turn: TodoTurn = {}) {
     const pool = KNOWN_ACK[speaker.persona] || KNOWN_ACK.p001
     line = pickLine(pool, 'known:' + speaker.persona + ':' + alreadyKnown).replace(/\{x\}/g, alreadyKnown)
     hardBlocked = true
+  }
+
+  // ④.56 P0-1 本地秒回补位：花费确认（"今天花了 89 块买猫粮"）→ 一句猫格反应（记账胶囊另有渲染）
+  if (!hardBlocked && !line && userText && !cloudChatOk && !preferDeepChat()) {
+    try {
+      const exp = guessExpense(userText)
+      if (exp) {
+        const T = currentLocale() === 'zh-Hant' ? EXPENSE_ACK_HANT : EXPENSE_ACK
+        line = pickLine(T[speaker.persona] || T.p001, 'exp:' + speaker.persona).replace(/\{x\}/g, formatMoney(exp.cents))
+        hardBlocked = true
+      }
+    } catch { /* 忽略 */ }
+  }
+
+  // ④.57 P0-1 本地秒回补位：问猫自己的近况（"你今天心情怎么样 / 在干嘛 / 想我没"）
+  if (!hardBlocked && !line && userText && !cloudChatOk && !preferDeepChat()) {
+    const st = catStateReply(userText, speaker.persona)
+    if (st) { line = st; hardBlocked = true }
+  }
+
+  // ④.59 P0-1 本地模式遇到答不上来的「真问题」（"猫坐高铁要办什么手续"）→ 诚实说不会 + 指去百科/搜，
+  //       不再用回声或冷句糊弄（实测回过"你说高铁啊……然后呢。"）
+  if (!hardBlocked && !line && userText && !cloudChatOk && !preferDeepChat() && !turnConfirmLine) {
+    const q0 = String(userText).trim()
+    const isQ = /[？?]\s*$|[吗麼]\s*$|什么|什麼|怎么办|怎麼辦|怎么样|怎麼樣|怎么|怎麼|怎样|怎樣|为什么|為什麼|为啥|為啥|能不能|可以吗|可以嗎|要不要|多少|多久|多远|多遠|哪|几点|幾點/.test(q0)
+    const greetQ = /^(?:在吗|在麼|在么|在不在|你好吗|你好嗎|吃了吗|吃了嗎|睡了吗|睡了嗎|干嘛呢|幹嘛呢|你呢)[？?~!！。]*$/.test(q0)
+    if (isQ && !greetQ) {
+      const T = currentLocale() === 'zh-Hant' ? UNKNOWN_Q_HANT : UNKNOWN_Q
+      line = pickLine(T[speaker.persona] || T.p001, 'uq:' + speaker.persona)
+      hardBlocked = true
+    }
+  }
+
+  // ④.58 主人说「我今天吐了 / 有点难受」→ 关心一句；不能掉进通用台词（实测回过"有意思，继续。"）
+  if (!hardBlocked && !line && userText && !cloudChatOk && !preferDeepChat()) {
+    const ownSick = /(?:我|俺|本人)(?:今天|刚才|刚刚|有点|好像|突然|这两天)?(?:吐了|呕吐|不太舒服|不舒服|难受|生病|发烧|发烧了|头疼|头痛|肚子疼|拉肚子|感冒|咳嗽|头晕)/.test(userText)
+    const petCue2 = /猫|貓|它|牠|主子|毛孩子/.test(userText)
+    if (ownSick && !petCue2) {
+      const T = currentLocale() === 'zh-Hant' ? OWNER_SICK_HANT : OWNER_SICK
+      line = pickLine(T[speaker.persona] || T.p001, 'sick:' + speaker.persona)
+      hardBlocked = true
+    }
   }
 
   // ④.7 用户提到了具体东西，而它正好有相关癖好 → 用它自己的癖好接。
@@ -3682,6 +4197,40 @@ function hasConsent(): boolean {
 }
 const needConsent = ref(!hasConsent())
 
+/* P0-2：首启认猫向导。只在「同意过 + 没有 Wizard 标记 + 还没聊过 + 单猫 + 档案空 + 没有提醒」时出现一次 */
+const WIZARD_KEY = 'cat_wizard_v1'
+const needWizard = ref(false)
+const knownSummary = ref('')
+const wizardPetId = ref('')
+const wizardPetName = ref('')
+function wizardSeen(): boolean {
+  try { return localStorage.getItem(WIZARD_KEY) === '1' } catch { return true }
+}
+function wizardFilled(): boolean {
+  const pid = activePetId() || 'legacy'
+  const prof = loadCatProfileOf(pid)
+  return !!((prof.gender && prof.gender !== 'unknown') || (prof.age && prof.age !== 'unknown') || (prof.neutered && prof.neutered !== 'unknown') || prof.breed)
+}
+function maybeStartWizard() {
+  if (wizardSeen() || needWizard.value) return
+  try {
+    if (!isEmpty.value) return
+    const pets = listPets()
+    if (pets.length > 1) return
+    if (wizardFilled()) return
+    if (loadReminders().some(r => r.status === 'pending')) return
+    wizardPetId.value = pets[0]?.id || activePetId() || 'legacy'
+    wizardPetName.value = petName.value || pets[0]?.name || '汤圆'
+    needWizard.value = true
+  } catch { /* 忽略 */ }
+}
+function onWizardDone(payload: { summary?: string }) {
+  try { localStorage.setItem(WIZARD_KEY, '1') } catch { /* 忽略 */ }
+  needWizard.value = false
+  if (payload && payload.summary) knownSummary.value = payload.summary
+  try { petName.value = readPetName(); refreshGroup() } catch { /* 忽略 */ }
+}
+
 /** 同意之后才做的初始化：这些都会写本地数据，属于"处理" */
 function initApp() {
   migrateIntimacy()
@@ -3699,6 +4248,7 @@ function onAgree() {
   try { localStorage.setItem(CONSENT_KEY, '1') } catch { /* 隐私模式：本次会话仍可用 */ }
   needConsent.value = false
   initApp()
+  maybeStartWizard()
   refreshTransferHint()
   void applyLateCamResult()
 }
@@ -3756,6 +4306,7 @@ onShow(() => {
   if (next !== personaId) personaId = next
   // 设置页里加猫/改名/归档后，回到聊天室要立刻看到新成员
   refreshGroup()
+  maybeStartWizard()
   // 档案页换过头像后，聊天里这一整列气泡的头像要跟着换（历史消息也算）
   refreshAvatars()
   // 档案页左右滑切猫后，当前猫的名字/称呼也要跟着换
@@ -4383,29 +4934,13 @@ onUnmounted(() => {
   text-align: center;
   pointer-events: none;
 }
-.eh-line, .eh-sub, .eh-promise, .eh-group { overflow-wrap: anywhere; word-break: break-word; }
+.eh-line, .eh-known, .eh-promise, .eh-group { overflow-wrap: anywhere; word-break: break-word; }
 .eh-line { font: 700 32rpx/1.4 var(--serif); letter-spacing: 1rpx; color: var(--ink); }
-.eh-sub { font: 400 max(24rpx, 11px)/1.5 var(--sans); color: var(--muted); }
+/* 认猫完成后的一句「它记住了：…」—— 新用户第一眼的「它知道我家猫」 */
+.eh-known { display: inline-block; margin-top: 10rpx; padding: 10rpx 22rpx; border-radius: 14rpx; background: rgba(169, 80, 47, .08); font: 500 max(24rpx, 12px)/1.5 var(--sans); color: var(--rust-deep); }
 .eh-promise { font: 400 max(22rpx, 11px)/1.5 var(--serif); color: var(--rust); opacity: .9; letter-spacing: 1rpx; }
 .eh-group { font: 400 max(21rpx, 11px)/1.4 var(--sans); color: var(--rust); opacity: .82; }
-/* 按钮必须放在 .empty-hint 外面：那个容器是 pointer-events:none 的纯文字层，
-   WebView 里子元素收不到真实触摸（历史坑，见模板注释）。 */
-.eh-go {
-  flex: none;
-  max-width: 100%;
-  box-sizing: border-box;
-  padding: 20rpx 44rpx;
-  border-radius: var(--r-pill);
-  background: linear-gradient(180deg, #b45a37, var(--rust-deep));
-  font: 600 max(27rpx, 12px)/1.25 var(--serif);
-  color: var(--paper);
-  letter-spacing: 3rpx;
-  text-align: center;
-  white-space: nowrap;
-  box-shadow: 0 14rpx 32rpx rgba(138, 64, 34, .26);
-}
-.eh-go:active { transform: scale(.96); opacity: .86; }
-/* 空态示例：4 条可点短句，点一下填进输入框 */
+/* 空态示例：可点短句，点一下直接发出去 */
 .eh-egs { flex: none; display: flex; flex-direction: column; align-items: center; gap: 12rpx; max-width: 92%; }
 .eh-egs-t { font: 600 max(22rpx, 11px)/1.3 var(--sans); color: var(--muted); }
 .eh-egs-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 12rpx; }

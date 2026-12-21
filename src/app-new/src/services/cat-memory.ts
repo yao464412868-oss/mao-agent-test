@@ -145,10 +145,16 @@ function profileKey(petId: string): string {
  *   ② v2 作用域（迁移时写过，某些老版本可能只在这里有）
  *   ③ 老 key（仅 legacy 猫，避免它读成空）
  */
+/** 旧规则把「它最近不太爱吃饭」记成「偏好：不吃饭」——把症状当喜好的错误条目，读到就过滤掉 */
+function isBadSymptomPreference(x: any): boolean {
+  if (!x || x.kind !== 'preference' || typeof x.text !== 'string') return false
+  return /^不(?:太)?(?:爱|愛)?(?:吃|喝)?(?:饭|飯|东西|東西|食物|猫粮|貓糧|粮|糧)?$/.test(x.text.trim())
+}
+
 export function readMemories(petId: string): MemoryFact[] {
   if (!petId) return []
   const own = parseArr(rawGet(profileKey(petId)))
-  if (own.length) return own
+  if (own.length) return own.filter((x: any) => !isBadSymptomPreference(x))
 
   // ② v2
   const v2raw = rawGet(V2_KEY)
@@ -157,7 +163,7 @@ export function readMemories(petId: string): MemoryFact[] {
       const parsed = JSON.parse(v2raw)
       const list = parsed?.byPet?.[petId]
       if (Array.isArray(list) && list.length) {
-        return list.filter((x: any) => x && typeof x.text === 'string' && x.text)
+        return list.filter((x: any) => x && typeof x.text === 'string' && x.text && !isBadSymptomPreference(x))
       }
     } catch { /* 忽略损坏 */ }
   }
@@ -431,6 +437,18 @@ const PATTERNS: { re: RegExp; kind: MemoryKind; build: (m: RegExpMatchArray) => 
   { re: /(?:昨天|今天|上周|上週|前几天|前幾天)(去|做了|买了|買了|吃了)([\u4e00-\u9fa5]{1,8})/, kind: 'event', build: m => m[1] + m[2] }
 ]
 
+/**
+ * 「食欲下降 / 不爱吃饭」是状态描述，不是喜好（P0-4）。
+ * 「它最近不太爱吃饭」原来被偏好规则抽成「不吃饭 · 偏好」——语义反了，用户看一眼就不信。
+ * 这类句子交给健康链路（健康记录 + 分诊），不进「它记得」；明确的「不爱吃鱼」不受影响。
+ */
+function looksLikeAppetiteSymptom(raw: string): boolean {
+  const s = String(raw || '')
+  if (/(?:不爱|不愛|不太爱|不太愛|不肯|不想|不敢|不)(?:吃|喝)\s*(?:饭|飯|东西|東西|食物|猫粮|貓糧|粮|糧)/.test(s)) return true
+  if (/没胃口|沒胃口|食欲|食慾|胃口\s*(?:差|不好|不太好|不行)|吃得少|吃的少|吃不下|拒食|没怎么吃|沒怎麼吃/.test(s)) return true
+  return false
+}
+
 function looksLikeQuestion(text: string): boolean {
   return /[？?]|吗$|呢$|什么|几点|多久|多少|哪儿|哪里/.test(text)
 }
@@ -477,6 +495,8 @@ export function extractFacts(
     if (!m) continue
     const hit = m[1]
     if (!hit || STOP.test(hit) || hit.length < 1) continue
+    // P0-4：食欲/症状句不写成「偏好」（交给健康引导）；其他偏好规则照旧
+    if (p.kind === 'preference' && looksLikeAppetiteSymptom(raw)) continue
     const fact = p.build(m)
     const named = opts.pets.find(x => x.name && raw.includes(x.name))
     if (named) {

@@ -581,8 +581,18 @@
           <text class="rx-med-go">›</text>
         </view>
 
+        <!-- P0-6：护理和疫苗都还没记过时，合并成一行提示卡（原来一进来 7 个「还没记过 / 记一次」像作业清单）。
+             点一下展开全部，记过任意一项后自动恢复完整列表。 -->
+        <view v-if="showCareFold" class="care-card care-fold" @tap="careFolded = false" role="button">
+          <view class="care-fold-main">
+            <text class="care-t">{{ $t('care.foldTitle') }}</text>
+            <text class="care-fold-tip">{{ $t('care.foldTip') }}</text>
+          </view>
+          <text class="care-fold-go">{{ $t('care.foldGo') }}</text>
+        </view>
+
         <!-- 日常护理：驱虫 / 指甲 / 洗澡 / 梳毛。记一次就自动排下一次 -->
-        <view v-if="careRows.length" class="care-card">
+        <view v-if="careRows.length && !showCareFold" class="care-card">
           <view class="care-h">
             <text class="care-t">{{ $t('care.section') }}</text>
             <text class="care-hint">{{ $t('care.hint') }}</text>
@@ -633,7 +643,7 @@
         </view>
 
         <!-- 疫苗：幼猫系列针 + 年度加强，漏针要重来，所以单独一块 -->
-        <view v-if="vacRows.length" class="vac-card">
+        <view v-if="vacRows.length && !showCareFold" class="vac-card">
           <view class="care-h">
             <text class="care-t">{{ $t('vac.section') }}</text>
             <text class="care-hint">{{ $t('vac.hint') }}</text>
@@ -2867,6 +2877,18 @@ const careHistOf = (kind: CareKind) => {
   return listCareOf(kind, currentPetId.value || 'legacy', 8)
 }
 
+/** P0-6：护理 + 疫苗全部「还没记过」时折叠成一行提示（用户主动点开或记过一项后恢复完整列表） */
+const careFolded = ref(true)
+const careAllEmpty = computed(() => {
+  void careRev.value; void careHistRev.value; void vacHistRev.value
+  const pid = currentPetId.value
+  if (!pid) return false
+  const c = careRows.value.every(r => !careHistOf(r.kind).length)
+  const v = vacRows.value.every(x => !vacHistOf(x.kind).length)
+  return c && v
+})
+const showCareFold = computed(() => careFolded.value && careAllEmpty.value && careRows.value.length > 0 && vacRows.value.length > 0)
+
 /** 展开/收起。展开后滚到可见，避免展开了却在屏幕外 */
 function toggleCareExpand(kind: CareKind) {
   const same = careExpand.value === kind
@@ -4681,6 +4703,10 @@ onShow(() => {
   border: 2rpx solid var(--line);
   background: rgba(255, 255, 255, .5);
 }
+.care-fold { display: flex; align-items: center; padding: 20rpx 22rpx; }
+.care-fold-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.care-fold-tip { margin-top: 6rpx; font: 400 12px/1.5 var(--sans); color: var(--muted); }
+.care-fold-go { flex: none; margin-left: 14rpx; font: 600 13px/1.2 var(--sans); color: var(--rust-deep); }
 .care-h { display: flex; align-items: baseline; gap: 12rpx; margin-bottom: 6rpx; }
 .care-t { font: 600 max(26rpx, 12px)/1.2 var(--sans); color: var(--ink); }
 .care-hint { font: 400 max(21rpx, 11px)/1.2 var(--sans); color: var(--faint); }

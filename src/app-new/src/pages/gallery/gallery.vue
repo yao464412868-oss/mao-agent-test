@@ -24,6 +24,19 @@
           @tap="segSwitch('records')"><text>{{ $t('galleryIn.tabRecords') }}</text></view>
       </view>
 
+      <!-- P0-5：健康记录入口提到一级可见。原来它叫「记观察」、只在医嘱标题行和 ＋ 菜单里，
+           新用户根本不知道「十秒记今天」才是这个 App 最该每天用的东西。 -->
+      <view class="health-card hc-entry" @tap="goHealthRecord" role="button" :aria-label="$t('gallery.healthEntryT')">
+        <view class="hc-entry-main">
+          <text class="hc-entry-t">{{ $t('gallery.healthEntryT') }}</text>
+          <text class="hc-entry-s">{{ $t('gallery.healthEntryS') }}</text>
+        </view>
+        <view class="hc-entry-r">
+          <text class="hc-entry-c">{{ $t('gallery.healthEntryCta') }}</text>
+          <text class="hc-entry-go">{{ $t('gallery.healthEntryGo') }} ›</text>
+        </view>
+      </view>
+
       <view v-if="seg === 'todo'">
 
       <!-- 空状态由日程卡自己承担（「眼下没有待办 · 记下第一件事」），
@@ -41,7 +54,8 @@
 
         <!-- 通知被系统关掉时，到点提醒不会响。这里明说，并给一条能点的出口——
              1.0.0 的教训：用户设了提醒、锁屏什么都没发生，还以为 App 骗人。 -->
-        <view v-if="warnTextKey" class="rem-warn" @tap="goNotifySettings">
+        <!-- P0-6：还没建任何提醒时别先挂「未允许精确闹钟 · 提醒可能晚几分钟」——等真的有提醒了再提醒权限 -->
+        <view v-if="warnTextKey && todoList.length" class="rem-warn" @tap="goNotifySettings">
           <text class="rem-warn-t">{{ $t(warnTextKey) }}</text>
           <text class="rem-warn-go">{{ $t('remNotify.t02') }}</text>
         </view>
@@ -2116,6 +2130,14 @@ onShow(() => {
   border: 2rpx solid rgba(126,200,184,.34); background: rgba(126,200,184,.09);
 }
 .health-card:active { transform: scale(.995); }
+/* P0-5：一级健康记录入口卡（与已有观察摘要同色系，更亮一点） */
+.hc-entry { display: flex; align-items: center; margin: 0 0 18rpx; padding: 22rpx 24rpx; border-color: rgba(53, 112, 106, .34); background: rgba(126, 200, 184, .14); }
+.hc-entry-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.hc-entry-t { font: 600 16px/1.3 var(--serif); color: #2b5f59; }
+.hc-entry-s { margin-top: 6rpx; font: 400 12px/1.5 var(--sans); color: var(--muted); }
+.hc-entry-r { flex: none; display: flex; flex-direction: column; align-items: flex-end; margin-left: 16rpx; }
+.hc-entry-c { font: 500 11px/1.3 var(--sans); color: var(--muted); text-align: right; }
+.hc-entry-go { margin-top: 6rpx; font: 600 14px/1.2 var(--sans); color: #2b5f59; }
 .hc-top { display: flex; align-items: baseline; gap: 12rpx; }
 /* 标题 + 条数 + › 是一组，整组可点（去健康页）；药丸在这组之外，各点各的 */
 .hc-hit { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 12rpx; }
