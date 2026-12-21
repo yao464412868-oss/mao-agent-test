@@ -159,30 +159,6 @@
           <text class="warn-s">{{$t('wiki.t08')}}</text>
         </view>
 
-        <!-- AI 兜底：百科没收录/只有泛化兜底时，已配云端 AI 可「让 AI 答一答」（标注来源+免责） -->
-        <view v-if="showAi" class="ai-ans">
-          <view class="ai-head">
-            <text class="ai-badge">AI</text>
-            <text class="ai-t">{{ $t('wikiIn.aiTitle') }}</text>
-          </view>
-          <view v-if="!aiText" class="ai-btn" role="button" @tap="askAi">
-            <text>{{ aiBusy ? $t('wikiIn.aiBusy') : $t('wikiIn.aiAsk') }}</text>
-          </view>
-          <text v-else class="ai-text">{{ aiText }}</text>
-          <text v-if="aiText || aiErr" class="ai-disc">{{ aiErr ? $t('wikiIn.aiFail') : $t('wikiIn.aiDisc') }}</text>        </view>
-
-        <!-- 没配云端 AI：给一条提醒 + 一键去处（不显示 AI 按钮，不让用户空等） -->
-        <view v-if="showAiOff" class="ai-ans ai-off">
-          <view class="ai-head">
-            <text class="ai-badge">AI</text>
-            <text class="ai-t">{{ $t('wikiIn.aiOffTitle') }}</text>
-          </view>
-          <text class="ai-off-t">{{ $t('wikiIn.aiOffText') }}</text>
-          <view class="ai-btn" role="button" @tap="goSettingsAi">
-            <text>{{ $t('wikiIn.aiOffGo') }}</text>
-          </view>
-        </view>
-
         <view v-if="results.length">
           <!-- 「按标题/说法匹配」是检索层的内部说法，用户只想知道「找到几条」；
                只有近似命中才需要坦白「不是完全匹配」 -->
@@ -203,8 +179,33 @@
           </view>
         </view>
 
+        <!-- AI 兜底（已配 Key）：放「最接近的结果」下面。有近似命中时先让用户看词条（急症红标优先），看完还不解渴再让 AI 答；完全没命中时它仍在空态上方 -->
+        <view v-if="showAi" class="ai-ans">
+          <view class="ai-head">
+            <text class="ai-badge">AI</text>
+            <text class="ai-t">{{ $t('wikiIn.aiTitle') }}</text>
+          </view>
+          <view v-if="!aiText" class="ai-btn" role="button" @tap="askAi">
+            <text>{{ aiBusy ? $t('wikiIn.aiBusy') : $t('wikiIn.aiAsk') }}</text>
+          </view>
+          <text v-else class="ai-text">{{ aiText }}</text>
+          <text v-if="aiText || aiErr" class="ai-disc">{{ aiErr ? $t('wikiIn.aiFail') : $t('wikiIn.aiDisc') }}</text>        </view>
+
+        <!-- 没配云端 AI：轻提醒 + 右下文字链接（不做通栏大按钮，不盖过下面的安全内容） -->
+        <view v-if="showAiOff" class="ai-ans ai-off">
+          <view class="ai-head">
+            <text class="ai-badge">AI</text>
+            <text class="ai-t">{{ $t('wikiIn.aiOffTitle') }}</text>
+          </view>
+          <text class="ai-off-t">{{ $t('wikiIn.aiOffText') }}</text>
+          <view class="ai-off-go" role="button" @tap="goSettingsAi">
+            <text class="ai-off-go-t">{{ $t('wikiIn.aiOffGo') }}</text>
+            <text class="ai-off-go-i" aria-hidden="true">›</text>
+          </view>
+        </view>
+
         <!-- 没命中：不写「我不知道」，给方向和动作 -->
-        <view v-else class="empty">
+        <view v-if="!results.length" class="empty">
           <text class="empty-icon">⌕</text>
           <text class="empty-title">{{ $t('wikiIn.t104', [q]) }}</text>
           <text v-if="fallback.length" class="empty-sub">{{$t('wiki.t09')}}</text>
@@ -1140,8 +1141,12 @@ const _unused: Kind[] = []
 
 /* ================= 免责 ================= */
 .ai-ans { margin: 8rpx 0 18rpx; padding: 20rpx 22rpx; border-radius: 20rpx; background: rgba(255, 255, 255, .72); border: 2rpx solid var(--line-soft); }
-.ai-off { background: rgba(243, 238, 228, .6); }
-.ai-off-t { display: block; margin: 2rpx 0 14rpx; font: 400 max(24rpx, 12px)/1.6 var(--sans); color: var(--muted); }
+.ai-off { background: rgba(243, 238, 228, .6); padding-bottom: 4rpx; }
+.ai-off-t { display: block; margin: 2rpx 0 0; font: 400 max(24rpx, 12px)/1.6 var(--sans); color: var(--muted); }
+/* 去设置：右下文字链接而不是通栏胶囊。整行都是热区（88rpx≈44px），视觉只是一行小字 + 箭头 */
+.ai-off-go { display: flex; align-items: center; justify-content: flex-end; gap: 6rpx; min-height: 88rpx; padding: 0 6rpx 0 20rpx; }
+.ai-off-go-t { font: 600 max(24rpx, 12px)/1.2 var(--sans); color: var(--rust-deep); }
+.ai-off-go-i { flex: none; font-size: var(--caret-size); line-height: 1; color: var(--rust-deep); }
 .ai-head { display: flex; align-items: center; gap: 10rpx; margin-bottom: 10rpx; }
 .ai-badge { font: 600 20rpx/1 var(--mono); color: #fff; background: var(--rust); border-radius: 8rpx; padding: 4rpx 10rpx; letter-spacing: 1rpx; }
 .ai-t { font: 500 max(22rpx, 11px)/1.3 var(--sans); color: var(--muted); }
