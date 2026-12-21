@@ -303,6 +303,25 @@ export function ageBriefOf(petId: string, now = Date.now()): string {
 }
 
 /**
+ * 给对话用的档案身份（性别 / 绝育 / 品种）：档案里填过才给，没填返回空串（宁可不提，也别让猫瞎猜）。
+ * 形如「性别：母猫（已绝育）；品种：布偶猫」。
+ */
+export function identityBriefOf(petId: string): string {
+  const prof = loadCatProfileOf(petId)
+  const parts: string[] = []
+  const g = prof.gender === 'male' ? '公猫' : prof.gender === 'female' ? '母猫' : ''
+  if (g) {
+    const n = prof.neutered === 'yes' ? '（已绝育）' : prof.neutered === 'no' ? '（未绝育）' : ''
+    parts.push('性别：' + g + n)
+  } else if (prof.neutered === 'yes' || prof.neutered === 'no') {
+    parts.push('绝育：' + (prof.neutered === 'yes' ? '已绝育' : '未绝育'))
+  }
+  const breed = String(prof.breed || '').trim()
+  if (breed && breed !== 'unknown') parts.push('品种：' + breed.slice(0, 16))
+  return parts.join('；')
+}
+
+/**
  * 极简年龄，给端侧小模型用：只要「9岁」这种。
  * 0.6B 的 prompt 越短越稳，多一个字都是噪音。
  */

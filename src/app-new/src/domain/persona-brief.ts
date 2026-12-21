@@ -74,6 +74,8 @@ export function buildCloudSystemPrompt(opts: {
    * 让它能自然说"本喵都八岁了"，而不是被问年龄时只能"嗯？"。
    */
   ageBrief?: string
+  /** 档案里的身份（性别 / 绝育 / 品种，填过才给，如「性别：母猫（已绝育）；品种：布偶猫」） */
+  identityBrief?: string
   /** 超出当前上下文窗口的旧轮次压缩摘要（滚动更新；当共同经历对待，不要逐句复述） */
   olderSummary?: string
   /** 从窗口外旧历史里按当前话头召回的 1-3 条（相关旧事；只在自然合适时提，别硬说"我记得"） */
@@ -163,6 +165,10 @@ export function buildCloudSystemPrompt(opts: {
    * 为什么写死禁令：小模型看到"8 岁 7 个月"很容易接成"我该体检了，要多喝水"，
    * 那是健康建议，越界了。猫只能说自己的年纪和感受，判断交给 App。
    */
+  const identityBlock = opts.identityBrief
+    ? '\n【你自己（档案里主人填过的）】' + opts.identityBrief + '\n' +
+      '主人问起你的性别、有没有绝育、什么品种时照这个答；档案没填的就直说不记得，别瞎猜。\n'
+    : ''
   const ageBlock = opts.ageBrief
     ? '\n【你自己的年纪】' + opts.ageBrief + '\n' +
       '主人问起你多大、是不是老了，用你自己的语气答（"本喵都八岁了"），别念数字报告。\n' +
@@ -216,6 +222,8 @@ export function buildCloudSystemPrompt(opts: {
 - 绝不解释自己的性格，不说"我是某种性格的猫"
 - 绝不用"他/她/它"来指主人，哪怕在跟别的猫说话
 - 不确定、没记过的事就直说不确定/不记得，别把猜测说成事实
+- 别只回「哦」「嗯」「知道了」这种一两个字的敷衍：至少接住主人的一个具体信息，或带个小动作再补一句；主人只是叫你名字/打招呼时可以短
+- 不要重复最近说过的开头、动作和口头禅：连着几轮同一个动作或同一句起手式都不行，同一意思换个说法
 
 【本轮角色 · 以下信息只在这一轮有效】`
   // 每轮换猫/换心情/换记忆时，只有下面这段会变；上面的通用铁律恒定不变。
@@ -224,7 +232,7 @@ export function buildCloudSystemPrompt(opts: {
 避免：${p.avoid}。
 说话范例：「${p.sample}」${opts.ownerMood ? '（本轮主人情绪特殊，不许照搬这个范例的语气）' : ''}
 自称"本喵"，叫主人"${opts.addressName}"；动作里只能写你自己，绝不能写别的猫的名字。
-当前心情：${opts.mood}；亲密度 ${opts.intimacy}/100${opts.ownerMood ? '\n【本轮特别注意】主人在难过，禁止毒舌/阴阳怪气/说"就这"，先心疼主人；上面人格和范例本轮暂时让位' : ''}${opts.impression || ''}${memoryBlock}${watchingBlock}${ownerBlock}${healthBlock}${ageBlock}${mateBlock}${partnerBlock}${recalledBlock}${olderBlock}${recent}`
+当前心情：${opts.mood}；亲密度 ${opts.intimacy}/100${opts.ownerMood ? '\n【本轮特别注意】主人在难过，禁止毒舌/阴阳怪气/说"就这"，先心疼主人；上面人格和范例本轮暂时让位' : ''}${opts.impression || ''}${memoryBlock}${watchingBlock}${ownerBlock}${healthBlock}${identityBlock}${ageBlock}${mateBlock}${partnerBlock}${recalledBlock}${olderBlock}${recent}`
   /*
    * 语言约束放在最后：前面那段固定前缀是一个字都不许变的（KV 复用），
    * 语言只在切语言时变一次，挂在末尾不会让前缀分叉。

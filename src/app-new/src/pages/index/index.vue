@@ -462,7 +462,7 @@ import { generateOnDevice } from '../../services/device-llm'
 let turnOwnerMood: 'down' | 'tired' | null = null
 import { classifyRxIntent, answerFromCard } from '../../services/rx-intent'
 import {
-  loadCatProfile, selectMeow, recordFeedback, ageBriefOf, ageShortOf,
+  loadCatProfile, loadCatProfileOf, selectMeow, recordFeedback, ageBriefOf, ageShortOf, identityBriefOf,
   type MeowChoice
 } from '../../services/meow-selector'
 
@@ -769,6 +769,18 @@ const AGE_TPL: Record<string, string[]> = {
   p006: ['{a}了！按猫龄算…那能开两个罐头吗？', '{a}，正是最能吃的年纪。'],
   p007: ['{a}啦，这题我会！', '{a}，我算得可清楚了。'],
   p008: ['{a}了呀。', '{a}，还好好的呢。'],
+}
+
+/** 问性别 / 绝育 / 品种（可能和年龄一起问）：{x} 填档案里有的「母猫，已绝育，布偶猫，8岁」 */
+const IDENTITY_TPL: Record<string, string[]> = {
+  p001: ['{x}。查户口呢？', '（抬下巴）本喵{x}，记好了。'],
+  p002: ['{x}。怎么，要对本宫验明正身？', '本宫{x}，有意见？'],
+  p003: ['……{x}。', '{x}。问这个做什么。'],
+  p004: ['本喵{x}呀~ 你要一直记得哦。', '{x}，你都记住啦？'],
+  p005: ['{x}。谢谢你愿意了解我。', '{x}，档案里都写着呢。'],
+  p006: ['{x}。记这么清楚干嘛，又不加餐。', '{x}，本喵可没记错。'],
+  p007: ['{x}，这题我会！', '{x}——本喵记得清清楚楚。'],
+  p008: ['{x}呀，怎么啦？', '{x}，嘿嘿。'],
 }
 
 /** 回忆类台词的三种口气，{m} 填这只猫自己记得的事 */
@@ -2678,6 +2690,7 @@ async function generateLineWithAI(
   const healthBrief = healthBriefForCat(catId)
   // 年龄按这只猫算：让它能自然说「本喵都八岁了」
   const ageBrief = ageBriefOf(catId)
+  const identityBrief = identityBriefOf(catId)
   const name = speaker ? speaker.name : petName.value
   const persona = speaker ? speaker.persona : personaId
   const text = await generate({
@@ -2712,8 +2725,9 @@ async function generateLineWithAI(
       impression: impressionBrief(catId),
       // 健康记录：猫知道被记了什么，但不知道意味着什么（prompt 里写死了禁令）
       healthBrief,
-      // 自己的年纪：能应「你多大了」，但不许给健康建议
-      ageBrief
+      // 自己的年纪 / 性别·绝育·品种（档案填过才给）
+      ageBrief,
+      identityBrief
     })
   }, REPLY_MAX_TOKENS, forceEngine, onPartial ? {
     // 流式：云端 SSE 每来一段就清洗后回调（节流 60ms / 累计涨 10 字才发一次）——只在气泡里实时显示
@@ -3042,12 +3056,33 @@ async function triggerReply(userText = '', turn: TodoTurn = {}) {
   }
 
 
-  // ②.4 问年龄：档案里有就直接答，短路掉模型。
-  //      端侧 0.6B 对 prompt 里的年龄基本无感（实测问「你多大了」只回「哦。」），
-  //      这条走模板反而稳，也不会瞎编岁数；没填年龄就交给模型，不硬编。
-  if (!hardBlocked && !line && userText && /多大|几岁|年龄|多老|老了|岁数/.test(userText)) {
+  // ②.4 问性别 / 绝育 / 品种 / 年龄：
+  //   · 云端模型可用 → 让模型答（systemPrompt 已注入【你自己（档案里…）】性别/绝育/品种 + 【你自己的年纪】），
+  //     语气和人设统一，还能自然接住「你怎么突然问这个」；
+  //   · 端侧/本地预览（0.6B 对 prompt 里的档案基本无感）→ 走模板短路，照档案答、不瞎编。
+  const askGender = /公猫|母猫|公貓|母貓|男猫|女猫|性别|性別|绝育|絕育|弟弟|妹妹/.test(userText || '')
+  const askBreed = /品种|品種|什么猫|什麼貓|啥猫|啥貓|哪种猫|哪種貓/.test(userText || '')
+  const askAge = /多大|几岁|幾歲|年龄|年齡|多老|老了|岁数|歲數/.test(userText || '')
+  const ecNow = loadEngine()
+  const cloudChatOk = ecNow.engine === 'cloud' && !!ecNow.apiKey
+  if (!hardBlocked && !line && userText && !cloudChatOk && (askGender || askBreed || askAge)) {
+    const profNow = loadCatProfileOf(speaker.id)
+    const gWord = profNow.gender === 'male' ? '公猫' : profNow.gender === 'female' ? '母猫' : ''
+    const nWord = gWord && profNow.neutered === 'yes' ? '已绝育' : gWord && profNow.neutered === 'no' ? '未绝育' : ''
+    const breedNow = String(profNow.breed || '').trim()
+    const breedWord = breedNow && breedNow !== 'unknown' ? breedNow : ''
     const ageNow = ageShortOf(speaker.id)
-    if (ageNow) {
+    if (askGender || askBreed) {
+      const parts: string[] = []
+      if (askGender && gWord) parts.push(gWord + (nWord ? '，' + nWord : ''))
+      if (askBreed && breedWord) parts.push(breedWord)
+      if (askAge && ageNow) parts.push(ageNow)
+      if (parts.length) {
+        const tpl = pickLine(IDENTITY_TPL[speaker.persona] || IDENTITY_TPL.p001, 'ident:' + speaker.persona)
+        line = tpl.replace(/\{x\}/g, parts.join('，'))
+        hardBlocked = true
+      }
+    } else if (askAge && ageNow) {
       const tpl = pickLine(AGE_TPL[speaker.persona] || AGE_TPL.p001, 'age:' + speaker.persona)
       line = tpl.replace(/\{a\}/g, ageNow)
       hardBlocked = true
