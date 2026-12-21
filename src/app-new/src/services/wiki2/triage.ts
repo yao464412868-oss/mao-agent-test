@@ -10,7 +10,8 @@
 import type { UrgentHit } from './types'
 
 const PUNC = /[\s，。！？、,.!?:：;；""''「」『』（）()【】\[\]…·—_\-/\\~`]/g
-const norm = (s: string) => String(s || '').toLowerCase().replace(PUNC, '')
+// 同音/形近错字归一：尿吳出 → 尿不出、唔舒服 → 不舒服（只在急症词面匹配层用）
+const norm = (s: string) => String(s || '').toLowerCase().replace(PUNC, '').replace(/[吳吴唔]/g, '不')
 const isHantT = () => { try { return (localStorage.getItem('cat_locale_v1') || '') === 'zh-Hant' } catch { return false } }
 
 /** L1 词表：只有真正「立刻去医院」的说法才进来 */

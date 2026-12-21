@@ -47,7 +47,7 @@ type Desc =
   | { intent: 'month_total'; mk: string; prev: boolean; all: boolean }
   | { intent: 'cat_spend'; mk: string; prev: boolean; cat: ExpenseCat; labelHans: string; labelHant: string; all: boolean }
   | { intent: 'symptom_last'; sym: 'vomit' | 'diarrhea' | 'not_eating' | 'lethargy' | 'urine' | 'scratch' | 'hairball' | 'sneeze' }
-  | { intent: 'care_due'; kinds: Array<'deworm' | 'vaccine'>; which: 'all' | 'core' | 'rabies' | 'deworm_in' | 'deworm_out' }
+  | { intent: 'care_due'; kinds: Array<'deworm' | 'vaccine' | 'bath'>; which: 'all' | 'core' | 'rabies' | 'deworm_in' | 'deworm_out' | 'bath' }
   | { intent: 'weight_last' }
   | { intent: 'agenda'; tomorrow: boolean }
 
@@ -159,8 +159,13 @@ function symptomDesc(s: string): Desc | null {
 function careDesc(s: string): Desc | null {
   const isVac = /疫苗|猫三联|貓三聯|狂犬|妙三多/.test(s)
   const isDew = /驱虫|驅蟲|体内驱|體內驅|外驱|外驅|内驱|內驅|跳蚤|蜱虫|蜱蟲/.test(s)
-  if (!isVac && !isDew) return null
-  if (/(多久.{0,3}(一次|打|驱|驅)|间隔|間隔|一般|多少钱|多少錢|哪种|哪種|副作用|几针|幾針|几联|幾聯|要不要|必须|必須|注意什么|注意什麼)/.test(s)) return null
+  const isBath = /洗澡/.test(s)
+  if (!isVac && !isDew && !isBath) return null
+  if (/(多久.{0,3}(一次|打|驱|驅|洗)|间隔|間隔|一般|多少钱|多少錢|哪种|哪種|副作用|几针|幾針|几联|幾聯|要不要|必须|必須|注意什么|注意什麼|怎么洗|怎麼洗|能洗|可以洗|洗澡水)/.test(s)) return null
+  if (isBath && !isVac && !isDew) {
+    const qb = /(上次|上一次|下次|下一次|到期|过期|過期|还有多久|還有多久|还有几天|還有幾天|该洗|該洗|该洗澡|該洗澡|洗了没|洗了沒|什么时候|什麼時候|啥时候|啥時候|吗|嗎|多久了)/.test(s)
+    return qb ? { intent: 'care_due', kinds: ['bath'], which: 'bath' } : null
+  }
   const q = /(上次|上一次|下次|下一次|到期|过期|過期|还有多久|還有多久|还有几天|還有幾天|该打|該打|该驱|該驅|打了没|打了沒|驱了没|驅了沒|什么时候|什麼時候|啥时候|啥時候|吗|嗎|多久了)/.test(s)
   if (!q) return null
   if (isVac && !isDew) {
@@ -177,7 +182,7 @@ function careDesc(s: string): Desc | null {
 function weightDesc(s: string): Desc | null {
   if (!/(体重|體重|多重|胖了|瘦了|称重|稱重)/.test(s)) return null
   if (/(算正常|正常|标准|標準|合适|合適|算胖|算瘦|偏胖|偏瘦)/.test(s)) return null
-  if (!/(多少|几|幾|最近|上次|怎么样|怎麼樣|吗|嗎|呢|记录|紀錄|[?？])/.test(s)) return null
+  if (!/(多少|几|幾|多重|最近|上次|怎么样|怎麼樣|吗|嗎|呢|记录|紀錄|[?？])/.test(s)) return null
   return { intent: 'weight_last' }
 }
 
@@ -361,6 +366,18 @@ function answerCare(d: Extract<Desc, { intent: 'care_due' }>, ctx: LocalQueryCtx
         const dl = p.daysLeft == null ? 0 : p.daysLeft
         parts.push(`${lab}${L('下次', '下次')}${p.nextAt ? dateWord(p.nextAt, now) : ''}${dl > 0 ? L(`，还有${dl}天`, `，還有${dl}天`) : dl === 0 ? L('，就是今天', '，就是今天') : ''}`)
       }
+    }
+  }
+  if (d.kinds.includes('bath')) {
+    const lab = L('洗澡', '洗澡')
+    const p = carePlanOf('bath', ctx.petId, now)
+    if (!p) { parts.push(`${lab}${L('还没记过，排不出下次', '還沒記過，排不出下次')}`) }
+    else if (p.daysLeft > 0) {
+      parts.push(`${lab}${L('上次', '上次')}${dateWord(p.lastAt || 0, now)}，${L('下次', '下次')}${dateWord(p.nextAt, now)}${L('，还有', '，還有')}${p.daysLeft}${L('天', '天')}`)
+    } else if (p.daysLeft === 0) {
+      parts.push(`${lab}${L('今天到期', '今天到期')}（${L('上次', '上次')}${dateWord(p.lastAt || 0, now)}）`)
+    } else {
+      parts.push(`${lab}${L('上次', '上次')}${dateWord(p.lastAt || 0, now)}，${L('下次', '下次')}${dateWord(p.nextAt, now)}，${L('已过期', '已過期')}${-p.daysLeft}${L('天', '天')}`)
     }
   }
   return { intent: 'care_due', text: `${prefix}${parts.join('；')}。`, facts: { kinds: d.kinds.join(','), which: d.which } }

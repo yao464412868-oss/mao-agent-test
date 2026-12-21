@@ -116,6 +116,8 @@ public class MainActivity extends Activity {
     private NativeNearby nearby;
     private VoiceBridge voiceBridge;
     private ReminderBridge reminderBridge;
+    /** 「完全不联网」总开关（NativeApp.setOffline）：开着时 WebView 层拦掉一切非本地请求 */
+    private volatile boolean offlineLock = false;
     /**
      * H5 的 <input type="file"> 回调。
      *
@@ -213,6 +215,12 @@ public class MainActivity extends Activity {
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest req) {
                 String url = req.getUrl().toString();
+                // 「完全不联网」：app.local 以外的请求一律 403，不给 WebView 发起外连的机会（本地资源/前置相机照常）。
+                // 口径是「App 自身不发起联网」：点官网/地图由系统浏览器打开（NativeApp.openUrl/openMap），不在此列。
+                if (offlineLock && !url.startsWith(BASE)) {
+                    return new WebResourceResponse("text/plain", "utf-8", 403, "Offline", null,
+                            new java.io.ByteArrayInputStream(new byte[0]));
+                }
                 if (!url.startsWith(BASE)) return null;   // 外网/本地服务放行
                 String path = url.substring(BASE.length());
                 int cut = path.length();
@@ -1354,6 +1362,13 @@ public class MainActivity extends Activity {
                 if (DBG) Log.w("AppBridge", "geo failed, fallback to web map", e);
             }
             return openUrl("https://uri.amap.com/search?keyword=" + Uri.encode(q));
+        }
+
+        /** 「完全不联网」总开关（H5 offline-lock.syncOfflineToNative 每次启动/切换时同步过来） */
+        @JavascriptInterface
+        public boolean setOffline(final boolean on) {
+            offlineLock = on;
+            return true;
         }
 
         @JavascriptInterface

@@ -364,11 +364,11 @@ export function readAllExpenses(): Record<string, Expense[]> {
  * "医院买的药"要归医疗而不是用品，所以医疗排在用品前面。
  */
 const CAT_HINTS: { re: RegExp; cat: ExpenseCat }[] = [
-  { re: /医院|看病|诊|医生|药|检查|手术|化验|挂水/, cat: 'medical' },
-  { re: /疫苗|驱虫|打针|绝育|免疫/, cat: 'vaccine' },
-  { re: /洗澡|美容|剪毛|修甲/, cat: 'grooming' },
-  { re: /粮|罐头|零食|冻干|主食|湿粮|生骨肉/, cat: 'food' },
-  { re: /猫砂|玩具|窝|抓板|用品|爬架|猫包/, cat: 'supply' },
+  { re: /医院|醫院|看病|诊|診|医生|醫生|药|藥|检查|檢查|手术|手術|化验|化驗|挂水|掛水/, cat: 'medical' },
+  { re: /疫苗|驱虫|驅蟲|打针|打針|绝育|絕育|免疫/, cat: 'vaccine' },
+  { re: /洗澡|美容|剪毛|修甲|剃毛|洗护|洗護/, cat: 'grooming' },
+  { re: /粮|糧|罐头|罐頭|零食|冻干|凍乾|主食|湿粮|濕糧|生骨肉|猫条|貓條/, cat: 'food' },
+  { re: /猫砂|貓砂|玩具|窝|窩|抓板|用品|爬架|猫包|貓包/, cat: 'supply' },
 ]
 
 /**

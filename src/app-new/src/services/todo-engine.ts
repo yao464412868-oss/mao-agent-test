@@ -84,6 +84,18 @@ function matchDatePart(text: string, now: Date): DateHit | null {
   });
   if (hit) return hit;
 
+  // 1.5) 这个月 / 本月 / 下个月 + X 号（日）
+  hit = pick(/(下个?月|下個?月|这个?月|這個?月|本月|这月|這月)\s*([0-3]?\d)\s*[号號]/, (m) => {
+    const which = m[1] || '';
+    const day = Math.max(1, Math.min(31, Number(m[2])));
+    const next = /^下/.test(which);
+    const d = new Date(base.getFullYear(), base.getMonth() + (next ? 1 : 0), day);
+    // 「这个月 N 号」说的时候已经过了 → 顺延下个月同一天（不排一个过去的闹钟）
+    if (!next && d.getTime() < base.getTime()) d.setMonth(d.getMonth() + 1);
+    return d;
+  });
+  if (hit) return hit;
+
   // 2) 周末 / 周未 → 本周六（方案 2B.5；时刻由时间补丁补 09:00）
   hit = pick(/[周週]末|[周週]未/, () => weekDay(6, 0));
   if (hit) return hit;
@@ -333,6 +345,10 @@ export function quickScreenTodo(text: string): { likely: boolean; timeHit?: stri
   if (!explicitReminder && hasMoney && spent) return { likely: false };
   // 「今天花了 89 买猫粮」没有「块/元」也要认成消费：带「花了/付了/支出」+ 数字，不建待办（原来会建出「买猫粮」提醒）
   if (!explicitReminder && /花了|花掉|付了|支付了|消费了|消費了|支出/.test(text) && /\d/.test(text)) return { likely: false };
+  // 已经做完的陈述（「我今天已经喂过了」「刚才已经带它打疫苗了」）不是待办；「已经…明天要…」这类含新计划词的不拦
+  if (!explicitReminder && /已经|已經|刚刚|剛剛|刚才|剛才/.test(text) && /(了|过|過)/.test(text) && !/要|得|该|該|别忘|別忘|记得|記得|提醒/.test(text)) return { likely: false };
+  // 带「过了/过了…」的完成陈述（「我今天喂过了」「刚刚洗过了」）同样不是待办
+  if (!explicitReminder && /(喂|餵|买|買|洗|带|帶|去|做|打|吃|剪|驱|驅|梳|喂过|喂過)了?过[了啦]?$/.test(text) && /今天|今日|刚才|剛才|刚刚|剛剛|已经|已經/.test(text)) return { likely: false };
 
   const strongIntent = /记得|提醒|别忘了|别忘|我要|要去|得去|约了/.test(text);
   // 动作表不能只收"买/去/看"这类，还得覆盖日常安排；
