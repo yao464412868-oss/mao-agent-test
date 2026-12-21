@@ -1659,6 +1659,34 @@ async function probeChat(base: string, key: string, model: string, signal: Abort
 }
 
 /**
+ * DeepSeek 特有：余额 ≤ 0 时 GET /models 仍返回 200（Key 合法、模型列表照常），
+ * 只看 /models 会显示「连接成功」，真正提问才 402。这里补一次免费的 /user/balance 探测。
+ * 返回非空 = 余额不足提示；空串 = 正常 / 查不到 / 非 DeepSeek（都按原逻辑继续）。
+ */
+async function deepseekBalanceIssue(base: string, key: string, signal: AbortSignal): Promise<string> {
+  let origin = ''
+  try {
+    const u = new URL(base)
+    if (!/(^|\.)deepseek\.com$/i.test(u.hostname)) return ''
+    origin = u.origin
+  } catch { return '' }
+  try {
+    const r = await fetch(origin + '/user/balance', { headers: { Authorization: 'Bearer ' + key }, signal })
+    if (!r.ok) return ''
+    const d: any = await r.json()
+    if (d && d.is_available === false) {
+      const b = Array.isArray(d.balance_infos) && d.balance_infos[0] ? d.balance_infos[0] : null
+      const amt = b ? String(b.total_balance) + ' ' + String(b.currency || 'CNY') : ''
+      return t('engineFix.connNoBalance', [amt || '—'])
+    }
+  } catch (e: any) {
+    if (e && e.name === 'AbortError') throw e
+    /* 查不到余额（接口变动/网络抖动）不拦，按原逻辑继续 */
+  }
+  return ''
+}
+
+/**
  * 真的发一次请求，而不是"看起来在测"。
  *
  * 先打 GET /models：不计费、不产生聊天记录，Key 对就 200。
@@ -1694,8 +1722,11 @@ async function testCloud() {
     if (s === 'ok') connDetail.value = detail
     else connMsg.value = detail
   }
-
   try {
+    // DeepSeek 余额 ≤ 0 时 /models 也可能 200、只有真正提问才 402；先做一次免费余额探测，
+    // 不足就直接说清楚，别让用户看到「对方返回 HTTP 402 · 稍后再试」这种误以为网络抖动的提示。
+    const low = await deepseekBalanceIssue(base, key, ctrl.signal)
+    if (low) { done('fail', low); return }
     const resp = await fetch(base + '/models', {
       method: 'GET',
       headers: { Authorization: 'Bearer ' + key },

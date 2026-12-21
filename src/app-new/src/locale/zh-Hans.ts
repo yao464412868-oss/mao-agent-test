@@ -2001,6 +2001,7 @@ needVet: '仅为数值变化，不构成判断。需兽医结合临床症状评�
     connNoModel: '没有这个模型「{0}」· 检查第三栏',
     connHttpRetry: '对方返回 HTTP {0} · 稍后再试',
     connRateLimited: '被限流了（429）· 等一下再测',
+    connNoBalance: '账户余额不足（{0}）· 充值后才能用，去服务商官网充值',
     connServerErr: '对方服务器出错（{0}）· 不是你的问题',
     connHttpCheck: '对方返回 HTTP {0} · 检查地址与 Key',
     connTimeout: '超时了（12 秒）· 检查网络',

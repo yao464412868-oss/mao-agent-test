@@ -1993,6 +1993,7 @@ needVet: '僅為數值變化，不構成判斷。需獸醫結合臨床症狀評�
     connNoModel: '沒有這個模型「{0}」· 檢查第三欄',
     connHttpRetry: '對方回傳 HTTP {0} · 稍後再試',
     connRateLimited: '被限流了（429）· 等一下再測',
+    connNoBalance: '帳戶餘額不足（{0}）· 儲值後才能用，去服務商官網儲值',
     connServerErr: '對方伺服器出錯（{0}）· 不是你的問題',
     connHttpCheck: '對方回傳 HTTP {0} · 檢查位址與 Key',
     connTimeout: '逾時了（12 秒）· 檢查網路',
