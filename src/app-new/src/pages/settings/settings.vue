@@ -1086,7 +1086,7 @@ function toggleHeartPause() {
   refreshHeart()
   resyncHeart()
 }
-import { VOICES, getVoiceId, setVoiceId, ttsBase, setTtsBase, ttsReady } from '../../services/tts'
+import { VOICES, getVoiceId, setVoiceId, ttsBase, setTtsBase, ttsReady, hasCustomTtsBase } from '../../services/tts'
 import {
   listPets, addPet, archivePet, activePetId, setActivePet, type Pet
 } from '../../services/store'
@@ -2178,7 +2178,8 @@ async function pickVoice(id: string) {
 async function probeTts() {
   /* 朗读没开就不探测：默认内置引擎时根本没有 8789 服务，每次打开设置都会在控制台报
      localhost:8789 连接失败（第 14 轮 iOS 复验 minor）。开了朗读才需要知道服务通没通。 */
-  if (!voiceOn.value || !nativeVoice) { ttsDown.value = false; return }
+  // 只有用户自己配过 TTS 服务地址才去探活；默认 localhost:8789 在真机上必然失败，别再每次进设置都打一遍（控制台 CORS 报错）
+  if (!voiceOn.value || !nativeVoice || !hasCustomTtsBase()) { ttsDown.value = false; return }
   ttsDown.value = !(await ttsReady())
 }
 
@@ -3672,9 +3673,9 @@ onShow(() => {
 .qbk-title { font: 600 15px/1.35 var(--serif); color: var(--ink); }
 .qbk-sub { font: 400 max(22rpx, 11px)/1.5 var(--sans); color: var(--muted); }
 .qbk-sub.warn { color: var(--rust-deep); }
-.qbk-acts { display: flex; gap: 12rpx; margin-top: 16rpx; }
-.qbk-btn { flex: 1 1 0; min-height: 76rpx; box-sizing: border-box; padding: 10rpx 8rpx; border-radius: var(--r-pill); display: flex; align-items: center; justify-content: center; text-align: center; background: rgba(169, 80, 47, .06); border: 2rpx solid rgba(169, 80, 47, .26); }
-.qbk-btn text { font: 600 max(24rpx, 12px)/1.25 var(--sans); color: var(--rust-deep); }
+.qbk-acts { display: flex; flex-wrap: wrap; gap: 12rpx; margin-top: 16rpx; }
+.qbk-btn { flex: 1 1 auto; min-height: 76rpx; box-sizing: border-box; padding: 10rpx 14rpx; border-radius: var(--r-pill); display: flex; align-items: center; justify-content: center; text-align: center; background: rgba(169, 80, 47, .06); border: 2rpx solid rgba(169, 80, 47, .26); white-space: nowrap; }
+.qbk-btn text { font: 600 max(24rpx, 12px)/1.25 var(--sans); color: var(--rust-deep); white-space: nowrap; }
 .qbk-btn.primary { background: linear-gradient(180deg, #b45a37, var(--rust-deep)); border-color: transparent; }
 .qbk-btn.primary text { color: var(--paper); }
 .qbk-btn.dis { opacity: .5; }

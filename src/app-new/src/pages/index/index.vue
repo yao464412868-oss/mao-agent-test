@@ -195,6 +195,11 @@
                    旧消息（内存里没有草稿）仍走原来的 💰 胶囊，不破坏历史。 -->
               <view v-for="d in draftsOfMsg(m.id)" :key="d.id" class="draft-card">
                 <text class="draft-t">{{ draftTitle(d) }}</text>
+                <!-- 多猫：卡上明确显示归属猫，可点一下重选（单猫保持原样不显示）；QA D1 -->
+                <view v-if="groupCats.length > 1 && d.petId && draftPetName(d)" class="draft-target" @tap.stop="reopenDraftPet(d)" role="button">
+                  <text class="draft-target-t">{{ $t('chat.draftTarget', [draftPetName(d)]) }}</text>
+                  <text v-if="d.state !== 'saved'" class="draft-target-x">{{ $t('chat.draftSwitch') }}</text>
+                </view>
                 <!-- 多猫未点名/轮内无主题：不猜「它」是哪只，先在卡里选猫（选中后下方按钮才出现） -->
                 <view v-if="!d.petId" class="draft-pick">
                   <text class="draft-pick-t">{{ $t('chat.draftPickPet') }}</text>
@@ -448,7 +453,7 @@ import type { Msg } from '../../types/chat'
 import { ref, computed, watch, nextTick, getCurrentInstance, onMounted, onUnmounted } from 'vue'
 import { onLoad, onReady, onShow, onHide } from '@dcloudio/uni-app'
 import { loadPersonaId, type HiddenPersonaId } from '../../domain/persona'
-import { speakOnDemand, stopSpeak } from '../../services/voice'
+import { isVoiceOn, speakOnDemand, stopSpeak } from '../../services/voice'
 import { unlockAudio } from '../../services/tts'
 import {
   prepareBundledModel, hasNativeRuntime, findInstalledModel, isDeviceWoken, BUNDLED_MODEL_FLAG
@@ -771,6 +776,15 @@ function pickDraftPet(d: Draft, petId: string): void {
   if (!petId || d.state === 'saved') return
   d.petId = petId
   setTopic(petId)
+}
+/** 卡面显示归属猫名（多猫）；找不到就不显示，不硬编 */
+function draftPetName(d: Draft): string {
+  try { return (groupCats.value.find(c => c.id === d.petId) || ({} as any)).name || '' } catch { return '' }
+}
+/** 已选猫的卡点一下可重选（保存后不可改） */
+function reopenDraftPet(d: Draft): void {
+  if (d.state === 'saved' || d.state === 'busy') return
+  d.petId = ''
 }
 function confirmDraft(d: Draft): void {
   if (d.state !== 'open') return
@@ -2263,6 +2277,12 @@ function onBubbleTap(m: Msg) {
   // 只有猫的话会被念出来。自己的气泡点了只做缩放——
   // 原来这里不分类型一律提示"在听它说话"，点自己发的消息也在"听"，很怪。
   if (m.type !== 'cat') return
+  if (!isVoiceOn()) {
+    // 朗读默认关着：点猫气泡先明确说清怎么开，不装出「在听」的样子（D3）
+    wavePlaying.value = null
+    showToast(say('voice.mutedTap'))
+    return
+  }
   showPhase('在听它说话')
   if (wavePlaying.value === m.id) {
     stopSpeak()
@@ -2278,7 +2298,8 @@ function onBubbleTap(m: Msg) {
     // 三种声源都没有（没接声音服务 + 这台设备没有朗读引擎）时，
     // 不能让用户对着无声的波形反复点 —— 直接说清楚缺什么。
     // 'muted'（自己关的）和 'empty'（只有动作描写）不提示，那是预期行为。
-    if (r === 'unavailable' && m.speech?.trim()) showToast(say('voice.noengine'))
+    // 只要三种声源都没有就如实提示（不能因为这条没带 speech 字段就沉默；muted/empty 在上面已提前返回）
+    if (r === 'unavailable') showToast(say('voice.noengine'))
   })
 }
 
@@ -3967,9 +3988,11 @@ async function triggerReply(userText = '', turn: TodoTurn = {}, msgId = 0) {
   const tryLocalQuery = (): boolean => {
     if (!userText || turnConfirmLine) return false
     try {
+      // 本地查询按「当前选中的猫」答（与档案/账单一致）；多猫群聊不再随轮值发言猫切换账本（QA D4）
+      const qCat = groupCats.value.find(c => c.id === activePetId()) || speaker
       const hit = answerLocalQuery(userText, {
-        petId: speaker.id || activePetId() || 'legacy',
-        petName: speaker.name || petName.value || '',
+        petId: qCat.id || activePetId() || 'legacy',
+        petName: qCat.name || petName.value || '',
         pets: groupCats.value.map(c => ({ id: c.id, name: c.name }))
       })
       if (hit && hit.text) { line = hit.text; hardBlocked = true; return true }
@@ -5770,6 +5793,11 @@ onUnmounted(() => {
 .draft-cat { min-height: 64rpx; box-sizing: border-box; padding: 0 24rpx; border-radius: var(--r-pill); display: inline-flex; align-items: center; background: var(--rust-soft); border: 2rpx solid rgba(169, 80, 47, .32); }
 .draft-cat text { font: 600 max(24rpx, 12px)/1 var(--sans); color: var(--rust-deep); }
 .draft-cat:active { opacity: .74; }
+/* 多猫：草稿卡归属猫（可点重选） */
+.draft-target { display: inline-flex; align-items: center; gap: 10rpx; margin-top: 8rpx; min-height: 52rpx; box-sizing: border-box; padding: 6rpx 16rpx; border-radius: var(--r-pill); background: rgba(169, 80, 47, .07); border: 2rpx solid rgba(169, 80, 47, .22); }
+.draft-target-t { font: 600 max(23rpx, 11px)/1.2 var(--sans); color: var(--rust-deep); }
+.draft-target-x { font: 500 max(22rpx, 10.5px)/1.2 var(--sans); color: var(--muted); text-decoration: underline; }
+.draft-target:active { opacity: .74; }
 /* B1 跟进卡（输入区上方） */
 /* position+z-index 必须给：.cam 是 absolute z-index:0 的装饰层，静态定位的卡片会被它盖住（DOM 在、屏上不见） */
 .follow-card { position: relative; z-index: 14; flex: none; margin: 0 28rpx 6rpx; padding: 18rpx 22rpx; border-radius: 22rpx; background: rgba(255, 255, 255, .9); border: 2rpx solid rgba(169, 80, 47, .28); box-shadow: 0 8rpx 22rpx rgba(33, 30, 26, .06); }

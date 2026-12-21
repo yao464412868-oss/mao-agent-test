@@ -71,6 +71,11 @@ export function ttsBase(): string {
   return DEFAULT_BASE
 }
 
+/** 用户是否配置过自己的 TTS 服务地址（没配时默认 localhost:8789 只在桌面预览有意义） */
+export function hasCustomTtsBase(): boolean {
+  try { return !!ls()?.getItem(KEY_BASE) } catch { return false }
+}
+
 export function setTtsBase(url: string) {
   try {
     const v = String(url || '').trim().replace(/\/+$/, '')

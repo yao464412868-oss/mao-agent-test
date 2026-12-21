@@ -40,7 +40,7 @@
  */
 import { ref } from 'vue'
 import { onLoad, onShow } from '@dcloudio/uni-app'
-import { t, say } from '../../locale'
+import { applyChrome, t, say } from '../../locale'
 import { activePetId, listPets } from '../../services/store'
 import { useToast } from '../../composables/useToast'
 import { buildShareCards, cardPlainText, type ShareCard } from '../../services/share-cards'
@@ -71,7 +71,7 @@ function refresh(): void {
     } catch { /* 单张失败不影响其它 */ }
   }
   urls.value = u
-  try { uni.setNavigationBarTitle({ title: t('cards.entry') }) } catch { /* 忽略 */ }
+  try { applyChrome('/pages/cards/cards') } catch { /* 忽略 */ }
 }
 
 onLoad(() => { refresh() })

@@ -14,7 +14,7 @@
  */
 
 import { loadPersonaId } from '../domain/persona'
-import { synthesize, getVoiceId, playUrl, stopPlay, revokeUrl, ttsReady } from './tts'
+import { synthesize, getVoiceId, playUrl, stopPlay, revokeUrl, ttsReady, hasCustomTtsBase } from './tts'
 import { hasNativeVoice, nativeSpeak, nativeStop, nativeVoiceState } from './native-voice'
 import { currentLocale } from '../locale'
 const VOICE_KEY = 'cat_voice_v1'
@@ -51,15 +51,17 @@ function store(): any {
 }
 
 /**
- * 默认**开着**，但只是「允许点播」，不会自动开口。
- *
- * 以前默认关 + 收到回复就自动读，两头都不对：想听要先去设置打开，
- * 打开了又被每句话念出来吵到。现在改成微信那样——点一下气泡才响，
- * 所以默认允许点播即可；真想彻底静音再去设置里关掉。
+ * 默认**关着**：真机 APK 没有内置朗读引擎（也没接外部 TTS 服务），默认开着只会让人点一下才发现念不了。
+ * 开着时也只是「允许点播」，不会自动开口；桌面预览接了 TTS 服务或真机有系统语音后在设置里打开即可。
  */
 export function isVoiceOn(): boolean {
   const raw = store()?.getItem(VOICE_KEY)
-  return raw == null ? true : raw === 'true'
+  return raw == null ? false : raw === 'true'
+}
+
+/** 没配自定义 TTS 地址、又有系统朗读桥（真机壳）时，不必去打 localhost:8789（必失败、只刷控制台报错） */
+function ttsServerWanted(): boolean {
+  try { return hasCustomTtsBase() || !hasNativeVoice() } catch { return true }
 }
 
 export function setVoiceOn(on: boolean) {
@@ -138,7 +140,7 @@ export async function speakLine(text: string, personaId?: string) {
   const pid = personaId || loadPersonaId()
 
   try {
-    if (await ttsReady()) {
+    if (ttsServerWanted() && await ttsReady()) {
       if (my !== speakSeq) return
       const url = await synthesize(clean, getVoiceId(pid))
       if (my !== speakSeq) { if (url) revokeUrl(url); return }
@@ -183,7 +185,7 @@ export async function speakOnDemand(text: string, personaId?: string): Promise<S
   const voiceId = getVoiceId(personaId || loadPersonaId())
 
   try {
-    if (await ttsReady()) {
+    if (ttsServerWanted() && await ttsReady()) {
       if (my !== speakSeq) return 'muted'
       const url = await synthesize(clean, voiceId)
       if (my !== speakSeq) { if (url) revokeUrl(url); return 'muted' }
@@ -220,7 +222,7 @@ export async function previewVoice(text: string, voiceId: string): Promise<boole
   stopSpeak()
   const clean = cleanForSpeech(text)
   try {
-    if (await ttsReady()) {
+    if (ttsServerWanted() && await ttsReady()) {
       const url = await synthesize(clean, voiceId)
       if (url) { playUrl(url); return true }
     }

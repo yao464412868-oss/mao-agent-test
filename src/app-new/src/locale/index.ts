@@ -225,6 +225,16 @@ export const PAGE_TITLE: Record<string, string> = {
 const TAB_KEYS = ['nav.tabChat', 'nav.tabGallery', 'nav.tabProfile', 'nav.tabWiki', 'nav.tabSettings']
 
 export function currentRoute(): string {
+  // H5（hash 路由）：location.hash 才是当前可见页；getCurrentPages() 在切页/直连后可能停在旧页（切语言会把页头改成旧页标题）
+  try {
+    const hash = String((globalThis as any).location?.hash || '')
+    if (hash === '' || hash === '#' || hash === '#/') return '/pages/index/index'
+    if (hash.indexOf('#/') === 0) {
+      const m = hash.match(/^#\/?([^?]+)/)
+      const p = m ? String(m[1] || '').replace(/^\/+/, '') : ''
+      if (p) return '/' + p
+    }
+  } catch { /* 非 H5 环境 */ }
   try {
     const pages = getCurrentPages()
     const cur = pages[pages.length - 1] as any
@@ -234,6 +244,7 @@ export function currentRoute(): string {
   }
   return ''
 }
+
 
 /**
  * 把「框架自己的文字」刷一遍。

@@ -65,7 +65,7 @@
  */
 import { ref, computed } from 'vue'
 import { onLoad, onShow } from '@dcloudio/uni-app'
-import { t, say } from '../../locale'
+import { applyChrome, t, say } from '../../locale'
 import { activePetId, listPets } from '../../services/store'
 import { useToast } from '../../composables/useToast'
 import { refreshDiary, listDiary, weekSummary, weekRange, dayKeyOf, composeDiaryText, type DiaryDay } from '../../services/cat-diary'
@@ -103,7 +103,7 @@ function refresh(): void {
   try { days.value = listDiary(pid) } catch { days.value = [] }
   try { week.value = weekSummary(pid, nowRef.value) } catch { /* 保留旧值 */ }
   petName.value = pname(pid)
-  uni.setNavigationBarTitle({ title: t('diary.pTitle') })
+  try { applyChrome('/pages/diary/diary') } catch { /* 忽略 */ }
 }
 
 onLoad(() => { refresh() })
