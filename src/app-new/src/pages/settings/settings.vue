@@ -2495,6 +2495,14 @@ onShow(() => {
       scrollInto.value = ''
       nextTick(() => { scrollInto.value = 'card-backup' })
     }
+    // 从百科「去设置云端 AI」跳来：展开引擎卡 + 进阶，并滚到引擎
+    if (localStorage.getItem('cat_open_engine_v1')) {
+      localStorage.removeItem('cat_open_engine_v1')
+      engineOpen.value = true
+      advanced.value = true
+      scrollInto.value = ''
+      nextTick(() => { scrollInto.value = 'card-engine' })
+    }
   } catch { /* 忽略 */ }
 })
 </script>

@@ -171,6 +171,18 @@
           <text v-else class="ai-text">{{ aiText }}</text>
           <text v-if="aiText || aiErr" class="ai-disc">{{ aiErr ? $t('wikiIn.aiFail') : $t('wikiIn.aiDisc') }}</text>        </view>
 
+        <!-- 没配云端 AI：给一条提醒 + 一键去处（不显示 AI 按钮，不让用户空等） -->
+        <view v-if="showAiOff" class="ai-ans ai-off">
+          <view class="ai-head">
+            <text class="ai-badge">AI</text>
+            <text class="ai-t">{{ $t('wikiIn.aiOffTitle') }}</text>
+          </view>
+          <text class="ai-off-t">{{ $t('wikiIn.aiOffText') }}</text>
+          <view class="ai-btn" role="button" @tap="goSettingsAi">
+            <text>{{ $t('wikiIn.aiOffGo') }}</text>
+          </view>
+        </view>
+
         <view v-if="results.length">
           <!-- 「按标题/说法匹配」是检索层的内部说法，用户只想知道「找到几条」；
                只有近似命中才需要坦白「不是完全匹配」 -->
@@ -285,6 +297,12 @@ const aiText = ref('')
 const aiBusy = ref(false)
 const aiErr = ref(false)
 const showAi = computed(() => aiReady.value && (!answer.value.cards.length || answer.value.confidence === 'low'))
+/** 没配云端 AI：不显示入口，但给一条不打扰的「提醒 + 去处」（否则用户不知道百科还能兜底） */
+const showAiOff = computed(() => !aiReady.value && (!answer.value.cards.length || answer.value.confidence === 'low'))
+function goSettingsAi() {
+  try { localStorage.setItem('cat_open_engine_v1', '1') } catch { /* 忽略 */ }
+  uni.switchTab({ url: '/pages/settings/settings', fail: () => {} })
+}
 async function askAi() {
   const key = q.value.trim()
   if (!key || aiBusy.value) return
@@ -1122,6 +1140,8 @@ const _unused: Kind[] = []
 
 /* ================= 免责 ================= */
 .ai-ans { margin: 8rpx 0 18rpx; padding: 20rpx 22rpx; border-radius: 20rpx; background: rgba(255, 255, 255, .72); border: 2rpx solid var(--line-soft); }
+.ai-off { background: rgba(243, 238, 228, .6); }
+.ai-off-t { display: block; margin: 2rpx 0 14rpx; font: 400 max(24rpx, 12px)/1.6 var(--sans); color: var(--muted); }
 .ai-head { display: flex; align-items: center; gap: 10rpx; margin-bottom: 10rpx; }
 .ai-badge { font: 600 20rpx/1 var(--mono); color: #fff; background: var(--rust); border-radius: 8rpx; padding: 4rpx 10rpx; letter-spacing: 1rpx; }
 .ai-t { font: 500 max(22rpx, 11px)/1.3 var(--sans); color: var(--muted); }
