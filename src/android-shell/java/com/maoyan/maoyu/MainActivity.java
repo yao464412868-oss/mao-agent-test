@@ -1046,7 +1046,12 @@ public class MainActivity extends Activity {
         // 文本必须声明编码，否则中文会变乱码；二进制传 null
         String enc = (m.startsWith("text/") || m.endsWith("javascript") || m.endsWith("json"))
                 ? "utf-8" : null;
-        return new WebResourceResponse(m, enc, 200, "OK", null, in);
+        // 本地壳资源一律 no-store：WebView 的 HTTP 缓存可能在装新包后仍吐旧 index.html（引用旧 chunk），
+        // 用户看着"升级了还是旧版"（12-21 模拟器实测复现）。每次从 APK assets 现读最稳。
+        java.util.Map<String, String> hdrs = new java.util.HashMap<>();
+        hdrs.put("Cache-Control", "no-store, no-cache, must-revalidate");
+        hdrs.put("Pragma", "no-cache");
+        return new WebResourceResponse(m, enc, 200, "OK", hdrs, in);
     }
 
     private static String mime(String p) {

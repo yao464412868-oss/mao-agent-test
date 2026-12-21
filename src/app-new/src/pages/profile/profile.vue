@@ -168,6 +168,25 @@
       </view>
     </view>
 
+    <!-- ============ 记忆条目：点一下改 / 标「记错了」/ 删 ============ -->
+    <view v-if="memMenu" class="sheet-mask bottom" @tap="memMenu = null">
+      <view class="sheet sheet-bottom" @tap.stop>
+        <text class="sheet-en">{{ $t('eyebrow.memory') }}</text>
+        <text class="sheet-title mem-menu-title">{{ memMenu.text }}</text>
+        <text v-if="memMenu.src" class="sheet-sub">{{ $t('profile.memSrcLabel', [memMenu.src]) }}</text>
+        <text v-if="memMenu.at" class="sheet-sub">{{ $t('profile.memDateLabel', [memDateOf(memMenu.at)]) }}</text>
+        <view class="menu-list">
+          <view class="menu-row" @tap="memEdit" role="button"><text>{{ $t('profile.memEdit') }}</text><text class="menu-arrow">›</text></view>
+          <view v-if="!memMenu.wrongAt && memMenu.kind !== 'watching'" class="menu-row" @tap="memWrong" role="button"><text>{{ $t('profile.memWrong') }}</text><text class="menu-arrow">›</text></view>
+          <view v-if="memMenu.wrongAt" class="menu-row" @tap="memRestore" role="button"><text>{{ $t('profile.memRestore') }}</text><text class="menu-arrow">›</text></view>
+          <view class="menu-row danger" @tap="memDelete" role="button"><text>{{ $t('profile.memDelOk') }}</text><text class="menu-arrow">›</text></view>
+        </view>
+        <view class="sheet-btns">
+          <view class="sheet-btn ghost" @tap="memMenu = null"><text>{{ $t('profile.t09') }}</text></view>
+        </view>
+      </view>
+    </view>
+
     <!-- ============ 改名：猫卡「⋯」就近操作 ============ -->
     <view v-if="renamingCat" class="sheet-mask bottom" @tap="renamingCat = null">
       <view class="sheet sheet-bottom" :class="{ dragging: renameDrag.dragging }" :style="renameDrag.style" @tap.stop>
@@ -724,15 +743,23 @@
           </view>
           <text class="card-rule">{{ petNo }}</text>
         </view>
-        <view v-if="memories.length" class="mem-list">
-          <view v-for="m in memories" :key="m.id" class="mem-row" @tap="onMemoryTap(m)">
+        <view v-if="memories.length" class="mem-filters">
+          <view class="mem-chip" :class="{ on: memFilter === 'all' }" @tap="memFilter = 'all'" role="button"><text>{{ $t('profile.memAll') }}</text></view>
+          <view v-for="k in memKindChips" :key="k" class="mem-chip" :class="{ on: memFilter === k }" @tap="memFilter = k" role="button"><text>{{ kindLabel(k) }}</text></view>
+          <view v-if="memWrongCount" class="mem-chip" :class="{ on: memFilter === 'wrong' }" @tap="memFilter = 'wrong'" role="button"><text>{{ $t('profile.memWrongChip', [memWrongCount]) }}</text></view>
+        </view>
+        <view v-if="memVisible.length" class="mem-list">
+          <view v-for="m in memVisible" :key="m.id" class="mem-row" :class="{ wrong: m.wrongAt }" @tap="openMemMenu(m)">
             <text class="mem-dot">●</text>
-            <text class="mem-text">{{ m.text }}</text>
+            <view class="mem-main">
+              <text class="mem-text">{{ m.text }}</text>
+              <text v-if="memMetaOf(m)" class="mem-meta">{{ memMetaOf(m) }}</text>
+            </view>
             <text class="kind" :class="{ promise: m.kind === 'promise' }">{{ kindLabel(m.kind) }}</text>
             <view class="mem-del" @tap.stop="removeMemory(m.id)" role="button" :aria-label="$t('a11y.forgetMemory')">×</view>
           </view>
         </view>
-        <view v-else class="mem-empty">
+        <view v-else-if="!memories.length" class="mem-empty">
           <text>{{$t('profile.t39')}}</text>
           <view class="mem-cta" @tap="goChat">{{ $t('profile.t60') }}</view>
 
@@ -754,6 +781,7 @@
             <text class="mem-howto-warn">{{ $t('memory.howtoWarn') }}</text>
           </view>
         </view>
+        <view v-else class="mem-empty"><text>{{ $t('profile.memFilterEmpty') }}</text></view>
         <view class="card-foot">{{ $t('profile.t61', [memories.length]) }}</view>
       </view>
 
@@ -1216,14 +1244,19 @@ import {
   AVATAR_MAX_INPUT, type AvatarMeta
 } from '../../services/avatar'
 
-type MemoryKind = 'preference' | 'event' | 'emotion' | 'promise'
-type MemoryFact = { id: string; text: string; kind: MemoryKind }
+type MemoryKind = 'preference' | 'event' | 'emotion' | 'promise' | 'watching'
+type MemoryFact = { id: string; text: string; kind: MemoryKind; at?: number; src?: string; wrongAt?: number; edited?: boolean; subject?: string }
 const KIND_LABEL: Record<MemoryKind, string> = {
-  preference: '偏好',
-  event: '事件',
-  emotion: '情绪',
-  promise: '承诺'
+  preference: 'profile.memKindPref',
+  event: 'profile.memKindEvent',
+  emotion: 'profile.memKindEmotion',
+  promise: 'profile.memKindPromise',
+  watching: 'profile.memKindWatching'
 }
+/* 记忆册筛选：全部 / 按主题（只列出现过的）/ 记错了 */
+type MemFilter = 'all' | MemoryKind | 'wrong'
+const memFilter = ref<MemFilter>('all')
+const memMenu = ref<MemoryFact | null>(null)
 
 /* 记忆与提醒都不再预置假数据：
    以前一装就有「你提过金枪鱼罐头」四条记忆、三条假待办，用户看到的全是别人编的。
@@ -1270,7 +1303,7 @@ function pk(base: string): string {
 }
 import { readPetName, writePetName, readAddressName, writeAddressName, syncLegacyName } from '../../services/pet-identity'
 import { relationStage } from '../../services/presence'
-import { readOwnerMemories, readMemories, writeMemories } from '../../services/cat-memory'
+import { readOwnerMemories, readMemories, writeMemories, editMemory, markMemoryWrong, restoreMemory, deleteMemory } from '../../services/cat-memory'
 
 /* ===== 猫咪卡片：切猫后整页数据 reload ===== */
 const addingCat = ref(false)
@@ -3358,10 +3391,84 @@ function persistAddressName() {
   writeAddressName(n)
 }
 
-function kindLabel(k: MemoryKind) { return KIND_LABEL[k] || '事件' }
-/* ===== 记忆：承诺条目 P1 跳备忘详情，现在只给提示；× 删除并写回 ===== */
-function onMemoryTap(m: MemoryFact) {
-  if (m.kind === 'promise') showToast(say('toast.t052'))
+function kindLabel(k: MemoryKind) { return t(KIND_LABEL[k] || 'profile.memKindEvent') }
+/* ===== 记忆册：按主题/时间浏览；点条目改 / 标「记错了」/ 删；附原话与日期 ===== */
+const memKindChips = computed<MemoryKind[]>(() => {
+  const live = memories.value.filter(m => !m.wrongAt)
+  return (['preference', 'event', 'emotion', 'promise', 'watching'] as MemoryKind[]).filter(k => live.some(m => m.kind === k))
+})
+const memWrongCount = computed(() => memories.value.filter(m => m.wrongAt).length)
+const memVisible = computed<MemoryFact[]>(() => {
+  const f = memFilter.value
+  if (f === 'wrong') return memories.value.filter(m => !!m.wrongAt)
+  const live = memories.value.filter(m => !m.wrongAt)
+  return f === 'all' ? live : live.filter(m => m.kind === f)
+})
+function memDateOf(at?: number): string {
+  if (!at) return ''
+  try {
+    const d = new Date(at)
+    const mm = String(d.getMonth() + 1).padStart(2, '0')
+    const dd = String(d.getDate()).padStart(2, '0')
+    const nowY = new Date().getFullYear()
+    return d.getFullYear() === nowY ? mm + '-' + dd : d.getFullYear() + '-' + mm + '-' + dd
+  } catch { return '' }
+}
+function memMetaOf(m: MemoryFact): string {
+  const parts: string[] = []
+  if (m.at) parts.push(memDateOf(m.at))
+  if (m.src) parts.push(t('profile.memSrcShort', [m.src]))
+  return parts.join(' · ')
+}
+function reloadMemories() {
+  memories.value = readMemories(currentPetId.value || 'legacy') as MemoryFact[]
+  if (memFilter.value !== 'all' && memFilter.value !== 'wrong' && !memKindChips.value.includes(memFilter.value)) memFilter.value = 'all'
+  if (memFilter.value === 'wrong' && !memWrongCount.value) memFilter.value = 'all'
+}
+function openMemMenu(m: MemoryFact) { memMenu.value = m }
+async function memEdit() {
+  const cur = memMenu.value
+  if (!cur) return
+  memMenu.value = null
+  const v = await dlg.value?.prompt({
+    en: t('eyebrow.memory'),
+    title: t('profile.memEditTitle'),
+    value: cur.text,
+    placeholder: t('profile.memEditHint'),
+    hint: cur.src ? t('profile.memSrcLabel', [cur.src]) : '',
+    confirmText: t('profile.memEditSave'),
+    cancelText: t('profile.memEditCancel'),
+    maxlength: 40
+  })
+  if (v == null) return
+  const ok = editMemory(currentPetId.value || 'legacy', cur.id, String(v))
+  if (!ok) { showToast(t('profile.memEditBad')); return }
+  reloadMemories()
+  showToast(t('profile.memEdited'))
+}
+function memWrong() {
+  const cur = memMenu.value
+  if (!cur) return
+  memMenu.value = null
+  if (markMemoryWrong(currentPetId.value || 'legacy', cur.id)) {
+    reloadMemories()
+    showToast(t('profile.memWrongDone'))
+  }
+}
+function memRestore() {
+  const cur = memMenu.value
+  if (!cur) return
+  memMenu.value = null
+  if (restoreMemory(currentPetId.value || 'legacy', cur.id)) {
+    reloadMemories()
+    showToast(t('profile.memRestored'))
+  }
+}
+function memDelete() {
+  const cur = memMenu.value
+  if (!cur) return
+  memMenu.value = null
+  removeMemory(cur.id)
 }
 async function removeMemory(id: string) {
   // 删记忆是不可逆操作，和其它删除一样先二次确认
@@ -3374,9 +3481,9 @@ async function removeMemory(id: string) {
     danger: true
   })
   if (!ok) return
-  memories.value = memories.value.filter(m => m.id !== id)
-  // 必须走 writeMemories 同步 profile 键 + v2 作用域：只写 profile 键会让对话页继续用旧记忆（删了还提）
-  writeMemories(currentPetId.value || 'legacy', memories.value as any)
+  // 走 deleteMemory：同步 profile 键 + v2 作用域，并清 watching 映射（只写 profile 键会让对话页继续用旧记忆）
+  deleteMemory(currentPetId.value || 'legacy', id)
+  reloadMemories()
   showToast(say('toast.t081'))
 }
 
@@ -3846,7 +3953,17 @@ onShow(() => {
 .address-tip { display: block; margin-top: 12rpx; font: 400 max(22rpx, 11px)/1.4 var(--serif); color: var(--muted); opacity: .8; }
 
 /* 它记得的事 */
+.mem-filters { display: flex; flex-wrap: wrap; gap: 12rpx; margin: 6rpx 0 12rpx; }
+.mem-chip { min-height: 56rpx; box-sizing: border-box; padding: 0 22rpx; border-radius: var(--r-pill); display: inline-flex; align-items: center; background: rgba(33, 30, 26, .04); border: 2rpx solid var(--line); }
+.mem-chip text { font: 500 var(--fs-micro)/1 var(--sans); color: var(--muted); }
+.mem-chip.on { background: var(--rust-soft); border-color: rgba(169, 80, 47, .38); }
+.mem-chip.on text { color: var(--rust-deep); font-weight: 600; }
 .mem-list, .rem-list { display: flex; flex-direction: column; }
+.mem-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4rpx; }
+.mem-meta { font: 400 max(21rpx, 11px)/1.45 var(--sans); color: var(--muted); word-break: break-all; }
+.mem-row.wrong .mem-text { color: var(--muted); text-decoration: line-through; }
+.mem-row.wrong .mem-dot { color: var(--muted); }
+.mem-menu-title { word-break: break-word; }
 .mem-row {
   display: flex;
   align-items: center;
@@ -3858,11 +3975,11 @@ onShow(() => {
 .mem-row:last-child { border-bottom: none; }
 .mem-dot { flex: none; font-size: var(--fs-micro); line-height: 1; color: var(--rust); }
 .mem-text {
-  flex: 1;
   min-width: 0;
   font: 500 var(--fs-body)/1.5 var(--serif);
   letter-spacing: 1rpx;
   color: var(--ink);
+  word-break: break-word;
 }
 .kind {
   flex: none;

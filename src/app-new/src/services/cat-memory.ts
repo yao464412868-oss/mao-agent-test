@@ -25,7 +25,20 @@ export type MemoryKind = 'preference' | 'event' | 'emotion' | 'promise' | 'watch
  * 猫口吻的 text 适合直接进 prompt，但台词库想汇总"全家谁在盯什么"时，
  * 需要一句不带头尾客套的短语 —— 老数据没有这个字段，用 text 兜底即可。
  */
-export type MemoryFact = { id: string; text: string; kind: MemoryKind; at?: number; subject?: string }
+export type MemoryFact = {
+  id: string
+  text: string
+  kind: MemoryKind
+  at?: number
+  subject?: string
+  /** 原话：记下这条时主人说的那一句（≤80 字）；老数据没有也为空，不补造 */
+  src?: string
+  /** 标了「记错了」的时间戳：存在即不再进 prompt、不再被检索，记忆册单独列出可恢复 */
+  wrongAt?: number
+  /** 主人亲手改过措辞 */
+  edited?: boolean
+}
+export type ExtractFact = { owner: boolean; petId?: string; text: string; kind: MemoryKind; explicit?: boolean }
 
 const LEGACY_KEY = 'cat_memories_v1'
 const V2_KEY = 'cat_memories_v2'
@@ -221,17 +234,82 @@ export function isSameFact(a: string, b: string): boolean {
   return hit / Math.min(ag.length, bg.length) > 0.72
 }
 
-/** 记一件事到某只猫名下；重复的自动跳过，返回 null 表示没记 */
-export function remember(petId: string, text: string, kind: MemoryKind = 'event'): MemoryFact | null {
+/* ==================== 「记错了」降权（存在条目自身上，不另开存储 key） ==================== */
+
+/** 这句事实是不是被主人标过「记错了」——同类自动抽取不再写 */
+export function isFactSuppressed(petId: string, text: string): boolean {
+  if (!petId || !text) return false
+  return readMemories(petId).some(m => !!m.wrongAt && isSameFact(m.text, text))
+}
+
+/** 标「记错了」：不再进 prompt/检索/邻居摘要；同类句子以后不自动写。可恢复。watching 绑着提醒，不支持标错 */
+export function markMemoryWrong(petId: string, id: string): boolean {
+  if (!petId || !id) return false
+  const list = readMemories(petId)
+  const hit = list.find(m => m.id === id)
+  if (!hit || hit.kind === 'watching') return false
+  if (hit.wrongAt) return true
+  writeMemories(petId, list.map(m => m.id === id ? { ...m, wrongAt: Date.now() } : m))
+  return true
+}
+
+/** 恢复一条被标错的记忆（重新参与检索与 prompt） */
+export function restoreMemory(petId: string, id: string): boolean {
+  if (!petId || !id) return false
+  const list = readMemories(petId)
+  const hit = list.find(m => m.id === id)
+  if (!hit) return false
+  writeMemories(petId, list.map(m => m.id === id ? { ...m, wrongAt: undefined } : m))
+  return true
+}
+
+/** 主人亲手改措辞：清掉「记错了」标记；改成空或与别条重复则拒绝（返回 false，列表不变） */
+export function editMemory(petId: string, id: string, text: string): boolean {
+  if (!petId || !id) return false
+  const clean = normalizeFact(text)
+  if (clean.length < 2) return false
+  const list = readMemories(petId)
+  const hit = list.find(m => m.id === id)
+  if (!hit) return false
+  if (list.some(m => m.id !== id && isSameFact(m.text, clean))) return false
+  writeMemories(petId, list.map(m => m.id === id ? { ...m, text: clean, wrongAt: undefined, edited: true } : m))
+  return true
+}
+
+/** 删除一条记忆（watching 连带清掉「盯着」的提醒映射，提醒本身不动） */
+export function deleteMemory(petId: string, id: string): boolean {
+  if (!petId || !id) return false
+  const list = readMemories(petId)
+  if (!list.some(m => m.id === id)) return false
+  writeMemories(petId, list.filter(m => m.id !== id))
+  try {
+    const key = 'cat_watching_v1_' + petId
+    const map: Record<string, string> = JSON.parse(rawGet(key) || '{}') || {}
+    if (map[id]) { delete map[id]; rawSet(key, JSON.stringify(map)) }
+  } catch { /* 映射清理失败不影响删除 */ }
+  return true
+}
+
+/** 记一件事到某只猫名下；重复的自动跳过，返回 null 表示没记。
+ *  src 传主人原话（截 80 字）；如果同一条曾标过「记错了」又被重新说出，则复活 */
+export function remember(petId: string, text: string, kind: MemoryKind = 'event', src?: string): MemoryFact | null {
   const t = normalizeFact(text)
   if (!petId || t.length < 2) return null
+  const cleanSrc = String(src || '').replace(/\s+/g, ' ').trim().slice(0, 80)
   const list = readMemories(petId)
-  if (list.some(m => isSameFact(m.text, t))) return null
+  const dup = list.find(m => isSameFact(m.text, t))
+  if (dup) {
+    if (!dup.wrongAt) return null
+    const revived: MemoryFact = { ...dup, wrongAt: undefined, at: Date.now(), ...(cleanSrc ? { src: cleanSrc } : {}) }
+    writeMemories(petId, list.map(m => m.id === dup.id ? revived : m))
+    return revived
+  }
   const fact: MemoryFact = {
     id: 'm_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6),
     text: t,
     kind,
-    at: Date.now()
+    at: Date.now(),
+    ...(cleanSrc ? { src: cleanSrc } : {})
   }
   writeMemories(petId, [fact, ...list].slice(0, CAP_PER_CAT))
   return fact
@@ -303,14 +381,16 @@ export function readOwnerMemories(): MemoryFact[] {
   return parseArr(rawGet(OWNER_KEY))
 }
 
-export function rememberOwner(text: string, kind: MemoryKind = 'event'): MemoryFact | null {
+export function rememberOwner(text: string, kind: MemoryKind = 'event', src?: string): MemoryFact | null {
   const t = normalizeFact(text)
   if (t.length < 2) return null
   const list = readOwnerMemories()
   if (list.some(m => isSameFact(m.text, t))) return null
+  const cleanSrc = String(src || '').replace(/\s+/g, ' ').trim().slice(0, 80)
   const fact: MemoryFact = {
     id: 'o_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6),
-    text: t, kind, at: Date.now()
+    text: t, kind, at: Date.now(),
+    ...(cleanSrc ? { src: cleanSrc } : {})
   }
   rawSet(OWNER_KEY, JSON.stringify([fact, ...list].slice(0, CAP_OWNER)))
   return fact
@@ -337,7 +417,7 @@ function score(query: string, text: string): number {
 }
 
 export function searchMemories(petId: string, query: string, limit = 4): string[] {
-  const list = readMemories(petId)
+  const list = readMemories(petId).filter(m => !m.wrongAt)
   // watching（正在替主人盯着的事）不参与相关度筛选，始终带进 prompt。
   // 原因：用户问法千变万化（「我明天有什么安排」「那件事呢」「待会儿干嘛」），
   // 和实际记录的词往往没有字面重合，bigram 打分会把它们全部漏掉。
@@ -393,7 +473,7 @@ export function housematesOf(petId: string, perCat = 3): Housemate[] {
   const others = idx.pets.filter(p => p.id !== petId && !p.deletedAt)
   const out: Housemate[] = []
   for (const p of others) {
-    const mems = readMemories(p.id)
+    const mems = readMemories(p.id).filter(m => !m.wrongAt)
     const facts = mems
       .filter(m => m.kind === 'preference' || /爱|喜欢|怕|讨厌|不吃|吃|罐头/.test(m.text))
       .slice(0, perCat)
@@ -464,12 +544,12 @@ function looksLikeQuestion(text: string): boolean {
 export function extractFacts(
   text: string,
   opts: { petId: string; pets: { id: string; name: string }[] }
-): { owner: boolean; petId?: string; text: string; kind: MemoryKind }[] {
+): ExtractFact[] {
   const raw = String(text || '').trim()
   if (!raw || raw.length > 60) return []
   if (looksLikeQuestion(raw)) return []
 
-  const out: { owner: boolean; petId?: string; text: string; kind: MemoryKind }[] = []
+  const out: ExtractFact[] = []
 
   // 显式「记住 xx」优先：主人明说要记，主体按猫名判断，没有猫名就记给正在说话的这只
   const memo = raw.match(/(?:记住|记一下|记着|别忘了)[，,:：\s]*(.+)/)
@@ -480,11 +560,11 @@ export function extractFacts(
       if (named) {
         // 「记住，香肠怕打雷」→ 存「怕打雷」，名字只是归属信号，不该进事实正文
         const clean = normalizeFact(body.replace(named.name, ''))
-        out.push({ owner: false, petId: named.id, text: clean || body, kind: 'event' })
+        out.push({ owner: false, petId: named.id, text: clean || body, kind: 'event', explicit: true })
       } else if (/^我/.test(body)) {
-        out.push({ owner: true, text: body.replace(/^我/, '主人'), kind: 'event' })
+        out.push({ owner: true, text: body.replace(/^我/, '主人'), kind: 'event', explicit: true })
       } else {
-        out.push({ owner: false, petId: opts.petId, text: body, kind: 'event' })
+        out.push({ owner: false, petId: opts.petId, text: body, kind: 'event', explicit: true })
       }
     }
     return out
@@ -513,17 +593,40 @@ export function extractFacts(
   return out
 }
 
+/** 把已抽出的事实落库（原话整句记为 src）；标过「记错了」的同类自动事实跳过，显式「记住」不受限 */
+export function learnFacts(facts: ExtractFact[], src?: string): { n: number; ids: string[] } {
+  let n = 0
+  const ids: string[] = []
+  const cleanSrc = String(src || '').replace(/\s+/g, ' ').trim().slice(0, 80)
+  for (const f of facts) {
+    if (f.owner) {
+      const r = rememberOwner(f.text, f.kind, cleanSrc)
+      if (r) { n++; ids.push(r.id) }
+    } else if (f.petId) {
+      if (!f.explicit && isFactSuppressed(f.petId, f.text)) continue
+      const r = remember(f.petId, f.text, f.kind, cleanSrc)
+      if (r) { n++; ids.push(r.id) }
+    }
+  }
+  return { n, ids }
+}
+
 /** 把抽到的事实落库；返回真正记下的条数（供测试/调试） */
 export function learnFromText(
   text: string,
   opts: { petId: string; pets: { id: string; name: string }[] }
 ): number {
-  let n = 0
-  for (const f of extractFacts(text, opts)) {
-    if (f.owner) { if (rememberOwner(f.text, f.kind)) n++ }
-    else if (f.petId) { if (remember(f.petId, f.text, f.kind)) n++ }
-  }
-  return n
+  return learnFacts(extractFacts(text, opts), text).n
+}
+
+/** 撤销刚记下的几条（按 id 批量删，供草稿卡「撤销」用） */
+export function removeMemories(petId: string, ids: string[]): number {
+  if (!petId || !ids.length) return 0
+  const list = readMemories(petId)
+  const next = list.filter(m => !ids.includes(m.id))
+  if (next.length === list.length) return 0
+  writeMemories(petId, next)
+  return list.length - next.length
 }
 
 /* ==================== 偏好回答（不连模型也要答对"你爱吃X吗"） ==================== */

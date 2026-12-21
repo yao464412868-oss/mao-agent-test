@@ -167,7 +167,7 @@
                 <text class="exp-hint-t">{{ m.todoUndone ? $t('toast.t050') : $t('chat.todoUndo') }}</text>
               </view>
               <!-- 医嘱引导的次级出口：只记个喂药提醒（不记剂量、不入处方卡） -->
-              <view v-if="m.rxAt && !m.rxReminded" class="exp-hint" @tap.stop="makeRxOnlyReminder(m)" role="button">
+              <view v-if="m.rxAt && !m.rxReminded && !hasDrafted(m.id) && !rxDraftedFor(m)" class="exp-hint" @tap.stop="makeRxOnlyReminder(m)" role="button">
                 <text class="exp-hint-t">{{ $t('chat.rxOnlyDo') }}</text>
               </view>
               <!-- 到点提醒：三个玻璃操作胶囊（好了 / 明天吧 / 知道了） -->
@@ -195,15 +195,25 @@
                    旧消息（内存里没有草稿）仍走原来的 💰 胶囊，不破坏历史。 -->
               <view v-for="d in draftsOfMsg(m.id)" :key="d.id" class="draft-card">
                 <text class="draft-t">{{ draftTitle(d) }}</text>
-                <view class="draft-acts">
+                <!-- 多猫未点名/轮内无主题：不猜「它」是哪只，先在卡里选猫（选中后下方按钮才出现） -->
+                <view v-if="!d.petId" class="draft-pick">
+                  <text class="draft-pick-t">{{ $t('chat.draftPickPet') }}</text>
+                  <view class="draft-pick-row">
+                    <view v-for="c in groupCats" :key="c.id" class="draft-cat" @tap.stop="pickDraftPet(d, c.id)" role="button"><text>{{ c.name }}</text></view>
+                  </view>
+                  <view class="draft-acts">
+                    <view class="draft-btn ghost" @tap.stop="skipDraft(d)" role="button"><text>{{ $t('chat.draftSkip') }}</text></view>
+                  </view>
+                </view>
+                <view v-else class="draft-acts">
                   <template v-if="d.state !== 'saved'">
                     <view class="draft-btn primary" @tap.stop="confirmDraft(d)" role="button"><text>{{ $t('chat.draftSave') }}</text></view>
-                    <view class="draft-btn" @tap.stop="editDraft(d)" role="button"><text>{{ $t('chat.draftEdit') }}</text></view>
+                    <view v-if="d.kind === 'expense' || d.kind === 'health'" class="draft-btn" @tap.stop="editDraft(d)" role="button"><text>{{ $t('chat.draftEdit') }}</text></view>
                     <view class="draft-btn ghost" @tap.stop="skipDraft(d)" role="button"><text>{{ $t('chat.draftSkip') }}</text></view>
                   </template>
                   <template v-else>
                     <text class="draft-saved">{{ $t('chat.draftSaved') }}</text>
-                    <view class="draft-btn ghost" @tap.stop="undoDraft(d)" role="button"><text>{{ $t('chat.draftUndo') }}</text></view>
+                    <view v-if="d.kind !== 'facts' || (d.savedFactIds && d.savedFactIds.length)" class="draft-btn ghost" @tap.stop="undoDraft(d)" role="button"><text>{{ $t('chat.draftUndo') }}</text></view>
                   </template>
                 </view>
               </view>
@@ -463,8 +473,9 @@ import {
   searchMemories, searchOwnerMemories, readOwnerMemories, housematesOf, learnFromText,
   extractFacts, probePreference, readMemories, isLegacyPet,
   rememberWatching, resolveWatching, detectPetInText, petNameOf,
-  writeMemories, normalizeFact
+  writeMemories, normalizeFact, learnFacts, removeMemories
 } from '../../services/cat-memory'
+import { resolveSubject } from '../../services/subject-resolve'
 import { watchingText, mateWatchingText } from '../../services/watching-language'
 import { isHealthTopic, healthAnswerText } from '../../services/health-language'
 import { healthBriefForCat, listEvents, addEvent, removeEvent, type SymptomKind } from '../../services/health-event'
@@ -587,10 +598,12 @@ function useExpenseHint(m: Msg) {
 }
 
 /* ===== B1 草稿卡：一句话 → 写好字段的卡 → 点「记下」才落库（可撤销） ===== */
+type DraftFact = { text: string; kind: string; explicit?: boolean }
 type Draft = {
   id: string
   msgId: number
-  kind: 'expense' | 'health'
+  kind: 'expense' | 'health' | 'rx' | 'facts'
+  /** 空串 = 待选猫（多猫未点名）：卡里先让用户点一只，点「记下」前必须有归属 */
   petId: string
   at: number
   state: 'open' | 'busy' | 'saved' | 'skip'
@@ -598,9 +611,40 @@ type Draft = {
   cat?: ExpenseCat
   symptom?: SymptomKind
   savedId?: string
+  /** 医嘱草稿卡：解析到的提醒时间（只记提醒，不记剂量、不挂 rxId） */
+  rxAt?: number
+  rxTimeText?: string
+  savedReminderId?: string
+  /** 记忆草稿卡：待入库的事实（多猫待选/或用户主动记） */
+  facts?: DraftFact[]
+  savedFactIds?: string[]
   raw: string
 }
 const drafts = ref<Draft[]>([])
+
+/* ===== B1 指代与澄清：多猫家庭不猜「它」是哪只；轮内主题继承只认上一句点名/选卡 ===== */
+const topicPetId = ref('')
+const topicTurn = ref(-99)
+const userTurn = ref(0)
+function setTopic(petId: string): void {
+  if (!petId) return
+  topicPetId.value = petId
+  topicTurn.value = userTurn.value
+}
+function resetTopic(): void {
+  topicPetId.value = ''
+  topicTurn.value = -99
+}
+function subjectOf(text: string, recordLike = true) {
+  return resolveSubject(text, {
+    pets: groupCats.value.map(c => ({ id: c.id, name: c.name })),
+    activeId: activePetId() || '',
+    focusPetId: topicPetId.value,
+    focusTurn: topicTurn.value,
+    turn: userTurn.value,
+    recordLike
+  })
+}
 const draftedIds = ref<number[]>([])
 const EXP_CAT_KEY: Record<ExpenseCat, string> = {
   food: 'expense.catFood', medical: 'expense.catMedical', supply: 'expense.catSupply',
@@ -626,23 +670,33 @@ function symptomShort(sym?: string): string {
 }
 function draftTitle(d: Draft): string {
   if (d.kind === 'expense') return t('chat.draftExp', [formatMoney(d.cents || 0), expCatLabel(d.cat)])
-  return t('chat.draftHealth', [symptomLabel(d.symptom)])
+  if (d.kind === 'health') return t('chat.draftHealth', [symptomLabel(d.symptom)])
+  if (d.kind === 'rx') return t('chat.draftRx', [d.rxTimeText || formatAt(d.rxAt || d.at)])
+  return t('chat.draftFact', [(d.facts || []).map(f => f.text).join('、')])
 }
 function draftsOfMsg(msgId: number): Draft[] { return drafts.value.filter(d => d.msgId === msgId && d.state !== 'skip') }
 function hasDrafted(msgId: number): boolean { return draftedIds.value.includes(msgId) }
+/** 这条猫气泡对应的医嘱句是否已有草稿卡（卡挂在前面那条用户消息上）→ 压掉旧的「只记个提醒」胶囊，避免双出口 */
+function rxDraftedFor(m: Msg): boolean {
+  return drafts.value.some(d => d.kind === 'rx' && d.rxAt === m.rxAt && d.msgId < m.id)
+}
 /** 发送一句话后调用：只生成卡片（写内存），不动回复链路；急症/医嘱指令在调用前已排除 */
-function attachDrafts(msgId: number, text: string, petId: string): void {
+function attachDrafts(msgId: number, text: string, _petId?: string): void {
   try {
     let added = false
     const now = Date.now()
+    // B1：归属由 resolveSubject 决定（单猫原行为 / 多猫点名 / 轮内继承 / 否则待选猫），不再用轮值发言猫
+    const subj = subjectOf(text, true)
+    const pid = subj.mode === 'pet' && subj.petId ? subj.petId : ''
+    if (subj.by === 'named' && pid) setTopic(pid)
     const exp = guessExpenseLoose(text)
     if (exp) {
-      drafts.value.push({ id: 'd_' + now.toString(36) + Math.random().toString(36).slice(2, 5), msgId, kind: 'expense', petId, at: now, state: 'open', cents: exp.cents, cat: exp.cat, raw: text })
+      drafts.value.push({ id: 'd_' + now.toString(36) + Math.random().toString(36).slice(2, 5), msgId, kind: 'expense', petId: pid, at: now, state: 'open', cents: exp.cents, cat: exp.cat, raw: text })
       added = true
     }
     const sym = draftHealthOf(text, groupCats.value.map(c => c.name))
     if (sym) {
-      drafts.value.push({ id: 'd_' + now.toString(36) + Math.random().toString(36).slice(2, 5), msgId, kind: 'health', petId, at: now, state: 'open', symptom: sym, raw: text })
+      drafts.value.push({ id: 'd_' + now.toString(36) + Math.random().toString(36).slice(2, 5), msgId, kind: 'health', petId: pid, at: now, state: 'open', symptom: sym, raw: text })
       added = true
     }
     if (added) {
@@ -651,28 +705,111 @@ function attachDrafts(msgId: number, text: string, petId: string): void {
     }
   } catch { /* 识别失败不出卡，不影响聊天 */ }
 }
+/** 医嘱草稿卡：只记提醒，不记剂量、不挂 rxId；无未来时间不出卡（不猜时间） */
+function attachRxDraft(msgId: number, rxAt: number, rxTimeText: string, raw: string): void {
+  try {
+    if (!rxAt || rxAt <= Date.now()) return
+    const subj = subjectOf(raw, true)
+    const pid = subj.mode === 'pet' && subj.petId ? subj.petId : ''
+    if (subj.by === 'named' && pid) setTopic(pid)
+    drafts.value.push({ id: 'd_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), msgId, kind: 'rx', petId: pid, at: Date.now(), state: 'open', rxAt, rxTimeText: rxTimeText || formatAt(rxAt), raw })
+    if (!draftedIds.value.includes(msgId)) draftedIds.value = draftedIds.value.concat(msgId)
+    nextTick(() => { try { scrollToBottom() } catch { /* 忽略 */ } })
+  } catch { /* 忽略 */ }
+}
+/** 记忆草稿卡：多猫未点名时不出正文「记着了」，让用户先在卡里选猫 */
+function attachFactsDraft(msgId: number, facts: DraftFact[], raw: string): void {
+  try {
+    if (!msgId || !facts.length) return
+    drafts.value.push({ id: 'd_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), msgId, kind: 'facts', petId: '', at: Date.now(), state: 'open', facts, raw })
+    if (!draftedIds.value.includes(msgId)) draftedIds.value = draftedIds.value.concat(msgId)
+    nextTick(() => { try { scrollToBottom() } catch { /* 忽略 */ } })
+  } catch { /* 忽略 */ }
+}
+/** 卡上选猫：写归属 + 记为轮内主题（下一句「它…」可继承） */
+function pickDraftPet(d: Draft, petId: string): void {
+  if (!petId || d.state === 'saved') return
+  d.petId = petId
+  setTopic(petId)
+}
 function confirmDraft(d: Draft): void {
   if (d.state !== 'open') return
+  // 待选猫：点「记下」不生效，先在卡里点一只
+  if (!d.petId) return
   d.state = 'busy'
   try {
     if (d.kind === 'expense') {
       const r = addExpense({ cents: d.cents || 0, cat: d.cat || 'other', at: d.at }, d.petId)
       if (r.ok) { d.savedId = r.item.id; d.state = 'saved' } else { d.state = 'open'; showToast(t('chat.saveErr')) }
-    } else {
+    } else if (d.kind === 'health') {
       const ev = addEvent({ kind: 'symptom', symptom: d.symptom!, count: 1, at: d.at }, d.petId)
       // 写盘可能静默失败：回读确认真的进去了才算 saved
       if (listEvents(d.petId).some(e => e.id === ev.id)) { d.savedId = ev.id; d.state = 'saved' } else { d.state = 'open'; showToast(t('chat.saveErr')) }
+    } else if (d.kind === 'rx') {
+      const when = d.rxAt || 0
+      const title = say('chat.rxOnlyTitle')
+      const list = loadReminders()
+      let r = list.find(x => x.title === title && x.status === 'pending' && Math.abs((x.remindAt || 0) - when) < 60000 && (x.petId || '') === d.petId)
+      if (!r) {
+        r = {
+          id: 'r_' + Date.now() + '_' + Math.floor(Math.random() * 10000),
+          title, originalText: '', timeText: formatAt(when), remindAt: when, createdAt: Date.now(),
+          status: 'pending', repeat: 'none', category: 'medicine', important: false, source: 'manual', petId: d.petId
+        }
+        list.push(r)
+        saveReminders(list)
+        scheduleReminder(r).catch(() => {})
+      }
+      // 回读确认提醒真的在库才 saved（写盘可能静默失败）
+      if (loadReminders().some(x => x.id === r!.id)) {
+        d.savedReminderId = r.id
+        d.state = 'saved'
+        const mm = messages.value.find(x => x.id === d.msgId)
+        if (mm) mm.rxReminded = true
+      } else { d.state = 'open'; showToast(t('chat.saveErr')) }
+    } else if (d.kind === 'facts') {
+      const list = (d.facts || []).map(f => ({ owner: false, petId: d.petId, text: f.text, kind: f.kind as any, explicit: !!f.explicit }))
+      const r = learnFacts(list, d.raw)
+      if (r.ids.length) {
+        const have = new Set(readMemories(d.petId).map(m => m.id))
+        if (r.ids.every(id => have.has(id))) { d.savedFactIds = r.ids; d.state = 'saved' } else { d.state = 'open'; showToast(t('chat.saveErr')) }
+      } else {
+        // 已经记过同一件事：视作已记下（不重复写，也不给撤销）
+        d.savedFactIds = []
+        d.state = 'saved'
+      }
     }
   } catch { d.state = 'open'; showToast(t('chat.saveErr')) }
 }
 function undoDraft(d: Draft): void {
-  if (d.state !== 'saved' || !d.savedId) return
+  if (d.state !== 'saved') return
   try {
     if (d.kind === 'expense') {
+      if (!d.savedId) return
       if (removeExpense(d.savedId, d.petId)) { d.state = 'open'; d.savedId = '' } else showToast(t('chat.saveErr'))
-    } else {
+    } else if (d.kind === 'health') {
+      if (!d.savedId) return
       removeEvent(d.savedId)
       if (!listEvents(d.petId).some(e => e.id === d.savedId)) { d.state = 'open'; d.savedId = '' } else showToast(t('chat.saveErr'))
+    } else if (d.kind === 'rx') {
+      const rid = d.savedReminderId || ''
+      if (!rid) return
+      const list = loadReminders()
+      const hit = list.find(x => x.id === rid)
+      if (hit && hit.notifyId) cancelReminder(hit.notifyId).catch(() => {})
+      saveReminders(list.filter(x => x.id !== rid))
+      if (loadReminders().some(x => x.id === rid)) { showToast(t('chat.saveErr')); return }
+      d.savedReminderId = ''
+      d.state = 'open'
+      const mm = messages.value.find(x => x.id === d.msgId)
+      if (mm) mm.rxReminded = false
+    } else if (d.kind === 'facts') {
+      const ids = d.savedFactIds || []
+      if (!ids.length) { d.state = 'skip'; return }
+      removeMemories(d.petId, ids)
+      if (readMemories(d.petId).some(m => ids.includes(m.id))) { showToast(t('chat.saveErr')); return }
+      d.savedFactIds = []
+      d.state = 'open'
     }
   } catch { showToast(t('chat.saveErr')) }
 }
@@ -683,7 +820,7 @@ function editDraft(d: Draft): void {
       uni.setStorageSync(EXPENSE_GOTO_KEY, '1')
       d.state = 'skip'
       uni.switchTab({ url: '/pages/profile/profile' })
-    } else {
+    } else if (d.kind === 'health') {
       uni.setStorageSync('cat_health_prefill_v1', String(d.raw || '').slice(0, 180))
       d.state = 'skip'
       uni.navigateTo({ url: '/pages/health/health' })
@@ -2413,6 +2550,7 @@ async function clearChat() {
   try { localStorage.removeItem('cat_chat_summary_v1') } catch { /* 忽略 */ }
   drafts.value = []
   draftedIds.value = []
+  resetTopic()
   showToast(say('toast.t042'))
 }
 
@@ -2618,7 +2756,7 @@ function sendText() {
   activePanel.value = null
   // 强制记忆优先：用户明确说「你记住X」，就别等 AI 从对话里猜
   const forced = extractForceMemory(t)
-  if (forced) saveForcedMemory(forced)
+  if (forced) saveForcedMemory(forced, t)
   respond(t)
 }
 
@@ -2641,9 +2779,15 @@ function extractForceMemory(text: string): string | null {
   if (/[吗呢？?]$/.test(body)) return null
   return body
 }
-function saveForcedMemory(body: string) {
+function saveForcedMemory(body: string, rawText?: string) {
   try {
-    const pid = activePetId() || 'legacy'
+    const full = rawText || body
+    // 急症/剂量指令不是记忆；多猫未点名不猜归属（本轮草稿卡会让用户选猫后再记）
+    if (classifyRxIntent(full).intercepted) return
+    const subj = subjectOf(full, true)
+    if (subj.mode !== 'pet' || !subj.petId) return
+    const pid = subj.petId
+    if (subj.by === 'named') setTopic(pid)
     const list = readMemories(pid)
     const key = normalizeFact(body)
     if (list.some(f => normalizeFact(f.text) === key)) {
@@ -2656,6 +2800,7 @@ function saveForcedMemory(body: string) {
       kind: 'preference',
       at: Date.now(),
       subject: 'user',
+      src: String(full || '').replace(/\s+/g, ' ').trim().slice(0, 80),
     })
     writeMemories(pid, list)
     showToast(say('memory.saved'))
@@ -2681,16 +2826,24 @@ function respond(userText: string) {
   messages.value.push({ id, type: 'me', text: userText, time: now() })
   setLife(id, 'in')
   setTimeout(() => setLife(id, null), 700)
+  // 轮次 +1：轮内主题继承只认上一句点名/选卡（见 subject-resolve）
+  userTurn.value++
   // 情绪要在待办识别之前算好：detectTodo 要靠它跳过"倾诉被当待办"的误判
   turnOwnerMood = detectOwnerMood(userText)
   markMsgAt()   // 主动层靠它判断"多久没说话了"
   const turn = detectTodo(userText)
-  // 草稿卡：本地识别要记的（花费/健康），写在聊天里点「记下」才落库；急症/医嘱指令不出卡
+      // 草稿卡：本地识别要记的（花费/健康/医嘱提醒），写在聊天里点「记下」才落库；急症指令不出任何卡
+  // 医嘱草稿卡挂在用户那条消息上；猫气泡下的旧「只记个提醒」胶囊由 rxDraftedFor 压掉
   try {
-    const sp = pickSpeaker(userText)
-    if (!classifyRxIntent(userText).intercepted && !turn.rxGuide) attachDrafts(id, userText, sp.id)
+    if (!classifyRxIntent(userText).intercepted) {
+      if (turn.rxGuide) {
+        if (turn.rxAt && turn.rxAt > Date.now()) attachRxDraft(id, turn.rxAt, turn.rxTimeText || '', userText)
+      } else {
+        attachDrafts(id, userText)
+      }
+    }
   } catch { /* 忽略 */ }
-  triggerReply(userText, turn)
+  triggerReply(userText, turn, id)
 }
 
 /* ============ P0：待办识别 → 本地调度 → 到点主动气泡 ============ */
@@ -3637,7 +3790,7 @@ function updateCatLine(id: number, text: string, engine: 'ai' | 'local', degrade
   }, 520)
 }
 
-async function triggerReply(userText = '', turn: TodoTurn = {}) {
+async function triggerReply(userText = '', turn: TodoTurn = {}, msgId = 0) {
   const t0 = Date.now()
   const mySeq = ++genSeq
   settlePending()
@@ -3651,6 +3804,9 @@ async function triggerReply(userText = '', turn: TodoTurn = {}) {
   const rxGuide = turn.rxGuide || ''
   // 本轮是不是「猫状态不对」→ 引导去记观察（detectTodo 刚判的）
   const healthGuide = turn.healthGuide || ''
+  // 医嘱安全层提前判一次：急症/剂量调整句绝不入库成记忆（原来先记再判，会把急症句记成事实）
+  const earlyGuard = classifyRxIntent(userText)
+  const skipLearn = earlyGuard.intercepted || !!rxGuide
   // 本轮主人情绪定一次，群聊接话全程沿用（不让第二只猫把倾诉当玩笑）
   turnOwnerMood = detectOwnerMood(userText)
   // 首唤醒判断要在模型加载之前问：一旦 generateOnDevice 跑了 load，原生就 ready 了
@@ -3691,24 +3847,36 @@ async function triggerReply(userText = '', turn: TodoTurn = {}) {
   let justKept = ''
   /** 主人又提了一件已经记过的事：不是"新记下"，而是"记着呢" */
   let alreadyKnown = ''
-  if (userText && !hardBlocked) {
+  if (userText && !hardBlocked && !skipLearn) {
     try {
-      const learned = extractFacts(userText, {
-        petId: speaker.id,
-        pets: groupCats.value.map(c => ({ id: c.id, name: c.name }))
-      })
-      const n = learnFromText(userText, {
-        petId: speaker.id,
-        pets: groupCats.value.map(c => ({ id: c.id, name: c.name }))
-      })
-      const own = learned.filter(f => f.owner).map(f => f.text.replace(/^主人/, '').trim())
-      if (n > 0) {
+      const memPets = groupCats.value.map(c => ({ id: c.id, name: c.name }))
+      // 只抽一次（原来 extractFacts + learnFromText 各抽一次，双份浪费且容易误判"早就记过"）
+      const facts = extractFacts(userText, { petId: speaker.id, pets: memPets })
+      const ownerFacts = facts.filter(f => f.owner)
+      const petFacts = facts.filter(f => !f.owner)
+      const ownerRes = ownerFacts.length ? learnFacts(ownerFacts, userText) : { n: 0, ids: [] as string[] }
+      let petN = 0
+      let deferred: DraftFact[] = []
+      if (petFacts.length) {
+        const subj = subjectOf(userText, true)
+        if (subj.mode === 'pet' && subj.petId) {
+          const mapped = petFacts.map(f => ({ ...f, petId: subj.by === 'named' ? (f.petId || subj.petId) : subj.petId }))
+          petN = learnFacts(mapped, userText).n
+          if (subj.by === 'named') setTopic(subj.petId)
+        } else if (subj.mode === 'ask' && msgId) {
+          // 多猫未点名/轮内无主题：不猜归属，出卡让用户选猫后再记
+          deferred = petFacts.map(f => ({ text: f.text, kind: f.kind, explicit: !!f.explicit }))
+        }
+      }
+      const own = ownerFacts.map(f => f.text.replace(/^主人/, '').trim())
+      if (ownerRes.n + petN > 0) {
         // 只挑短的：长句塞进台词会读起来别扭
         justKept = own.find(t => t.length >= 2 && t.length <= 14) || ''
-      } else if (own.length) {
+      } else if (own.length && !deferred.length) {
         // 入库 0 条但抽到了主人事实 → 说明这句早就记过了
         alreadyKnown = own.find(t => t.length >= 2 && t.length <= 14) || ''
       }
+      if (deferred.length) attachFactsDraft(msgId, deferred, userText)
     } catch { /* 记忆写入失败不影响聊天 */ }
   }
 
@@ -3742,7 +3910,7 @@ async function triggerReply(userText = '', turn: TodoTurn = {}) {
     } catch { /* 懒加载失败：放行原逻辑 */ }
     return false
   }
-  const guard = classifyRxIntent(userText)
+  const guard = earlyGuard
   /* ②.3 本地查询（账本/症状记录/护理到期/体重/提醒）：放在百科之前。
      不然「最近体重多少」「驱虫什么时候到期」会被百科的泛科普抢走（实测）；急症 guard 仍排最前。 */
   const tryLocalQuery = (): boolean => {
@@ -5516,6 +5684,12 @@ onUnmounted(() => {
 .draft-btn.ghost text { color: var(--muted); }
 .draft-btn:active { opacity: .74; }
 .draft-saved { font: 500 max(23rpx, 11px)/1.2 var(--sans); color: var(--muted); }
+.draft-pick { margin-top: 10rpx; display: flex; flex-direction: column; gap: 10rpx; }
+.draft-pick-t { display: block; font: 500 max(23rpx, 11px)/1.3 var(--sans); color: var(--muted); }
+.draft-pick-row { display: flex; flex-wrap: wrap; gap: 10rpx; }
+.draft-cat { min-height: 64rpx; box-sizing: border-box; padding: 0 24rpx; border-radius: var(--r-pill); display: inline-flex; align-items: center; background: var(--rust-soft); border: 2rpx solid rgba(169, 80, 47, .32); }
+.draft-cat text { font: 600 max(24rpx, 12px)/1 var(--sans); color: var(--rust-deep); }
+.draft-cat:active { opacity: .74; }
 /* B1 跟进卡（输入区上方） */
 /* position+z-index 必须给：.cam 是 absolute z-index:0 的装饰层，静态定位的卡片会被它盖住（DOM 在、屏上不见） */
 .follow-card { position: relative; z-index: 14; flex: none; margin: 0 28rpx 6rpx; padding: 18rpx 22rpx; border-radius: 22rpx; background: rgba(255, 255, 255, .9); border: 2rpx solid rgba(169, 80, 47, .28); box-shadow: 0 8rpx 22rpx rgba(33, 30, 26, .06); }

@@ -578,6 +578,11 @@ export function purgePetScoped(id: string): void {
     } catch { /* 损坏就不动 */ }
   }
 
+  // 记忆：profile 侧 key（cat_memories_v1_<id>）与「盯着」映射不在分域表里，删猫必须一起清
+  // （readMemories 优先读 profile 键；不清就会留下「猫走了、记忆还在」的孤儿数据）
+  rawRemove0('cat_memories_v1_' + id)
+  rawRemove0('cat_watching_v1_' + id)
+
   const idx = readPetIndex()
   if (idx) patchPetIndex({ pets: idx.pets.filter(p => p.id !== id) })
 }
