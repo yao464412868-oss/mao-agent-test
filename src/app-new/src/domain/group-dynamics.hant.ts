@@ -76,3 +76,4 @@ export const CHIME_TOPIC_HANT: Record<string, string[]> = {
   p007: ['{k}？說來聽聽。', '{k}這事兒，我懂。', '喲，{k}。'],
   p008: ['{k}啊，我聽著呢。', '嗯，{k}，你說。', '{k}呀……慢慢說。']
 }
+
