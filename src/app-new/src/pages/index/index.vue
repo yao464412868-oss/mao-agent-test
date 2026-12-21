@@ -2385,7 +2385,7 @@ function onReminderAction(m: Msg, action: ReminderAction) {
  * "哪句是我说的、哪句是别的猫说的" —— 否则它会把自己当成 B，
  * 接着 B 的话往下说，这正是"串味"的另一半原因。
  */
-/** 超出上下文窗口的旧对话：滚动压缩摘要（localStorage 持久化；只存最近 12 短句 ≤600 字） */
+/** 超出上下文窗口的旧对话：滚动压缩摘要（localStorage 持久化；只存最近 20 短句 ≤1000 字） */
 const CHAT_SUMMARY_KEY = 'cat_chat_summary_v1'
 type RollingSummary = { lines: string[]; uptoId: number }
 function readRollingSummary(): RollingSummary {
@@ -2464,11 +2464,11 @@ function buildHistory(): { turns: { user: string; cat: string; catName?: string 
     if (fresh.length) {
       const add = fresh.slice(-8).map(t => digestTurnForSummary(t)).filter(Boolean)
       lines = lines.concat(add)
-      if (lines.length > 12) lines = lines.slice(-12)
+      if (lines.length > 20) lines = lines.slice(-20)
       writeRollingSummary({ lines, uptoId: Math.max(saved.uptoId, ...fresh.map(t => t.endId)) })
     }
-    summary = lines.slice(-12).join('；')
-    if (summary.length > 600) summary = summary.slice(-600)
+    summary = lines.slice(-20).join('；')
+    if (summary.length > 1000) summary = summary.slice(-1000)
   } catch { summary = '' }
   return { turns: kept, summary }
 }

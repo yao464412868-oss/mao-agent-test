@@ -169,7 +169,7 @@ export function buildCloudSystemPrompt(opts: {
 
   const olderBlock = opts.olderSummary
     ? '\n【更早以前聊过的（压缩摘要，代表你们真实聊过的内容）】\n' +
-      String(opts.olderSummary).slice(0, 700) +
+      String(opts.olderSummary).slice(0, 1100) +
       '\n这些是窗口外更早的对话摘要：要当成你们之间的共同经历接着聊，但不要逐字复述。'
     : ''
   const recent = turns.length    ? '\n【你们刚才的对话（按时间从旧到新，真实发生过，要接着聊）】\n' +

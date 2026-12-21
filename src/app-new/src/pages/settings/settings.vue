@@ -1830,7 +1830,7 @@ type ApiProvider = { id: string; name: string; base: string; model: string; site
 const API_PROVIDERS = computed<ApiProvider[]>(() => [
   { id: 'deepseek', name: 'DeepSeek', base: 'https://api.deepseek.com/v1', model: 'deepseek-chat', site: 'https://platform.deepseek.com' },
   { id: 'qwen', name: t('engineFix.providerQwen'), base: 'https://dashscope.aliyuncs.com/compatible-mode/v1', model: 'qwen-plus', site: 'https://bailian.console.aliyun.com' },
-  { id: 'kimi', name: 'Kimi', base: 'https://api.moonshot.cn/v1', model: 'moonshot-v1-8k', site: 'https://platform.moonshot.cn' },
+  { id: 'kimi', name: 'Kimi', base: 'https://api.moonshot.cn/v1', model: 'moonshot-v1-32k', site: 'https://platform.moonshot.cn' },
   { id: 'openai', name: 'OpenAI', base: 'https://api.openai.com/v1', model: 'gpt-4o-mini', site: 'https://platform.openai.com' }
 ])
 
