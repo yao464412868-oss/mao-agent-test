@@ -125,4 +125,4 @@ export const PROACTIVE_HANT: Record<ProactiveKind, Record<string, string[]>> = {
 /**
  * 熬夜成了习惯时，催睡的话会带一点「我早就知道了」的意思。
  * 这是印象唯一被"說出口"的地方 —— 其它时候它只影响语气，不播报。
- */
+ */
