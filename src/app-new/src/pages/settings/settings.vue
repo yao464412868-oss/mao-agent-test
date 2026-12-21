@@ -147,7 +147,7 @@
           <text class="adv-arrow">›</text>
         </view>
 
-        <view v-else class="api-box">
+        <view v-else id="api-key-box" class="api-box">
           <view class="adv-head">
             <text class="api-label">{{$t('settings.t14')}}</text>
             <text class="adv-close" @tap="disableAdvanced">{{$t('settings.t15')}}</text>
@@ -164,7 +164,7 @@
             <text class="adv-arrow">›</text>
           </view>
 
-          <input v-model="apiKey" class="input" type="password" :placeholder="$t('settings.t95')" @blur="saveEngineCfg" />
+          <input id="api-key-input" v-model="apiKey" class="input" :class="{ arrive: apiArrive }" type="password" :focus="apiFocus" :placeholder="$t('settings.t95')" @blur="onApiKeyBlur" />
           <!-- 原来只写"Key 不上传"，读起来像整个功能都不联网。
                事实是：开启后对话正文会发给这个服务商，选 OpenAI 就是发到境外。
                隐私政策里也写了同一条，两处必须一致。 -->
@@ -1557,6 +1557,11 @@ function applyEngine() {
 }
 
 function saveEngineCfg() { applyEngine() }
+/** Key 输入框失焦：保存 + 复位 focus（否则再次从百科跳来 focus 属性一直是 true 不再触发） */
+function onApiKeyBlur() {
+  apiFocus.value = false
+  saveEngineCfg()
+}
 function chooseEngine(id: string) {
   engine.value = id as EngineId
   applyEngine()
@@ -1956,6 +1961,10 @@ const curVoice = computed(() => VOICES.find(v => v.id === voiceId.value) || VOIC
  * 折叠后首屏能看到全部区块标题。
  */
 const engineOpen = ref(false)
+/* 从百科「去设置云端 AI」一步跳到 API Key 输入框：到达时输入框脉冲高亮 + 自动聚焦弹键盘 */
+const apiArrive = ref(false)
+const apiFocus = ref(false)
+let apiArriveTimer: any = null
 const voiceOpen = ref(false)
 const curEngineName = computed(() => {
   const e = engines.value.find(x => x.id === engine.value)
@@ -2495,13 +2504,27 @@ onShow(() => {
       scrollInto.value = ''
       nextTick(() => { scrollInto.value = 'card-backup' })
     }
-    // 从百科「去设置云端 AI」跳来：展开引擎卡 + 进阶，并滚到引擎
+    // 从百科「去设置云端 AI」跳来：一步到位——
+    // 展开引擎卡 + 进阶 → 自动选「云端」（没 Key 时不再弹教学弹层挡路）→
+    // 滚到 API Key 输入框并聚焦弹键盘，让用户直接粘贴 Key。
     if (localStorage.getItem('cat_open_engine_v1')) {
       localStorage.removeItem('cat_open_engine_v1')
       engineOpen.value = true
       advanced.value = true
+      guideShownForCloud = true
+      if (engine.value !== 'cloud') chooseEngine('cloud')
+      apiArrive.value = true
+      if (apiArriveTimer) clearTimeout(apiArriveTimer)
+      apiArriveTimer = setTimeout(() => { apiArrive.value = false }, 2400)
       scrollInto.value = ''
-      nextTick(() => { scrollInto.value = 'card-engine' })
+      nextTick(() => {
+        // 等 tab 切换的过渡与展开后的 DOM 落定，再滚（否则 scroll-into-view 可能被忽略）
+        setTimeout(() => {
+          scrollInto.value = 'api-key-box'
+          setTimeout(() => { apiFocus.value = true }, 520)
+          if (apiKey.value.trim() && connState.value === 'idle') void testCloud()
+        }, 80)
+      })
     }
   } catch { /* 忽略 */ }
 })
@@ -2926,6 +2949,19 @@ onShow(() => {
   background: rgba(255, 255, 255, .66);
   border: 2rpx solid var(--line);
   box-shadow: inset 0 2rpx 0 rgba(255, 255, 255, .9);
+}
+/* 聚焦态：一眼看出「就填这里」（H5 的 uni-input 是外壳，真正聚焦的是里面的 input，用 :focus-within 才命中） */
+.input:focus,
+.input:focus-within {
+  border-color: var(--rust);
+  background: #fff;
+  box-shadow: inset 0 2rpx 0 rgba(255, 255, 255, .9), 0 0 0 4rpx rgba(181, 100, 60, .14);
+}
+/* 从百科「去设置云端 AI」到达：输入框外扩两圈脉冲，随后自然消退 */
+.input.arrive { border-color: var(--rust); animation: keyPulse 1.1s ease-out 2; }
+@keyframes keyPulse {
+  0% { box-shadow: 0 0 0 0 rgba(181, 100, 60, .5), inset 0 2rpx 0 rgba(255, 255, 255, .9); }
+  100% { box-shadow: 0 0 0 18rpx rgba(181, 100, 60, 0), inset 0 2rpx 0 rgba(255, 255, 255, .9); }
 }
 .note {
   display: block;

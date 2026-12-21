@@ -1,5 +1,5 @@
 /**
- * 原生桥类型声明（Android 壳通过 addJavascriptInterface 挂到 window 上）
+ * 原生桥类型声明（Android / 鸿蒙 / iOS 壳通过 JS 注入挂到 window 上的同名对象）
  *
  * 为什么要有这一份：这些对象在 TS 眼里不存在，所以全项目以前统一写成
  * `(globalThis as any).NativeVoice`，等于把整条调用链的类型保护关掉 ——
@@ -7,14 +7,16 @@
  *
  * 这里用 `declare var` 声明到全局，于是 `globalThis.NativeVoice` 直接可用：
  *   · 方法名 / 参数 / 返回值都有类型，写错立刻红
- *   · 仍然是 `| undefined`，因为纯台词库版 APK 不注入 NativeLLM
+ *   · 仍然是 `| undefined`，因为瘦身包不注入 NativeLLM、鸿蒙/iOS 没有 NativeCam/NativeNearby
  *
- * 契约来源（改这里必须同步改它们）：
- *   android-shell/java/com/maoyan/maoyu/VoiceBridge.java    → NativeVoice
- *   android-shell/java/com/maoyan/maoyu/SaveBridge.java     → NativeSave
- *   android-shell/java/com/maoyan/maoyu/BackupStore.java    → NativeBackup
- *   android-shell/java/com/maoyan/maoyu/MainActivity.java   → NativeCam
- *   android-shell/java/com/maoyan/maoyu/LlamaBridge.java    → NativeLLM
+ * 契约来源（改这里必须同步改它们；审计脚本：bridge_contract.cjs）：
+ *   android-shell/java/com/maoyan/maoyu/*.java
+ *   harmony/entry/src/main/ets/bridge/*.ets + pages/Index.ets（methodList）
+ *   ios/AImaoji/*.swift（BridgeRouter def()）
+ *
+ * 三端共有：NativeVoice / NativeSave / NativeBackup
+ * 仅 Android：NativeCam / NativeNearby（鸿蒙/iOS 无对象，H5 自动回退）
+ * 仅 Android 正式包：NativeLLM（无 libmaollm.so 时不注入）
  */
 
 /** 系统朗读（TextToSpeech）。全部方法都是同步返回字符串状态。 */
@@ -28,36 +30,114 @@ interface NativeVoiceApi {
   info(): string
 }
 
-/** 落盘：相册存图 + 剪贴板 */
+/** 落盘：相册存图/存视频 + 文本文件 + 剪贴板（三端同名同参） */
 interface NativeSaveApi {
-  /** 返回 content uri 或空串（空串=失败） */
+  /** 存图到相册。Android 返回 content:// URI；鸿蒙/iOS 返回 'album' 或临时文件路径；空串/'fail'=失败 */
   savePng(dataUrl: string, name: string): string
-  /** 返回 'ok' 表示已经写进系统剪贴板 */
+  /** 存视频到相册（mp4），返回值语义同 savePng */
+  saveVideo(dataUrl: string, name: string): string
+  /** 写系统剪贴板：'ok' 成功，空串/'fail' 失败 */
   copyText(text: string): string
+  /** 存成文本文件（.csv / .json）。返回 uri/路径；空串=失败（调用方退回复制） */
+  saveText(text: string, name: string): string
+  /** 尝试直达系统相册；false=不支持/失败（调用方改成文字提示，不假装跳过去了） */
+  openGallery(): boolean
 }
 
-/** 整份 localStorage 备份到公共文档目录；返回 { ok, count, msg } 的 JSON 串 */
+/**
+ * 整份备份通道（localStorage JSON + 照片 zip 导出/导入）。
+ * 三端同名同参；H5 调用前普遍判 typeof，平台缺的方法用 `?` 标出。
+ */
 interface NativeBackupApi {
-  backup(): string
-  restore(): string
-  list(): string
+  /** 写主备份 JSON，返回 'ok' 或错误串 */
+  save(json: string): string
+  /** 写滚动版本备份（'before' 等），返回 'ok' 或错误串 */
+  saveVersioned(json: string, tag: string): string
+  /** 写「下载/AI猫记/自动备份.json」（MediaStore / 沙箱），返回路径或错误串 */
+  saveAutoText(json: string): string
+  /** 读主备份 JSON；没有返回 '' */
+  load(): string
+  /** 读滚动版本备份（仅鸿蒙/iOS；Android 走 load） */
+  read?(): string
+  /** 是否运行在沙箱/私有目录（仅鸿蒙/iOS；Android 无法判断，调用方判 typeof） */
+  isSandbox?(): boolean
+  /** 用户是否已用系统文件选择器授权备份目录（SAF tree） */
+  treeReady(): boolean
+  /** 拉起目录授权选择器（结果经回调事件回传） */
+  pickTree(): void
+  /** 下载目录是否可写（Android MediaStore.Downloads） */
+  downloadReady(): boolean
+  /** 读回一份完整备份包（picker/最近一次导出的 zip 解出信封 JSON）；无则 '' */
+  loadPackage(): string
+  /** 当前完整备份 zip 里的照片条目名，JSON 数组串 */
+  photoNames(): string
+  /** 按偏移读照片条目的一部分（base64），分块 384KB */
+  photoChunk(name: string, offset: number, len: number): string
+  /** 拉起系统文件选择器挑一个备份包（zip/json）并导入，结果经回调事件回传 */
+  pickAndLoad(): void
+  /** 开始写 zip：入参为备份信封 JSON（不含照片），返回 'ok' 或错误串（Android 返回 void） */
+  zipBegin(json: string): string | void
+  /** 声明 zip 内下一个条目，返回 'ok' 或错误串 */
+  zipEntryBegin(name: string): string
+  /** 追加一个 base64 分块，last=true 表示该条目结束；返回 'ok' 或错误串 */
+  zipEntryChunk(b64: string, last: boolean): string
+  /** 收尾写中央目录并落盘，返回 'ok' 或错误串 */
+  zipFinish(): string
+  /** 中止并丢弃未完成的 zip */
+  zipAbort(): void
+  /** 拉起系统分享/另存面板导出当前 zip；'none'=还没有 zip，'ok'=已拉起，'unsupported'=失败 */
+  shareZip(): string
+  /** 当前是否已有完整 zip */
+  hasZip(): boolean
+  /** 当前 zip 文件名 */
+  zipName(): string
+  /** 清空备份相关文件，返回清理条目数 */
+  clearAll(): number
 }
 
-/** 端侧推理（llama.cpp）。没有 libmaollm.so 时不注入。 */
+/** 端侧推理（llama.cpp，仅 Android 正式包注入）。流式输出经 window.__onLLM 回调 */
 interface NativeLLMApi {
-  ready(): string
-  load(path: string): string
-  generate(prompt: string, systemPrompt: string, maxTokens?: number): string
-  stop(): string
+  /** 查找内置/已下载模型文件路径；没有返回 '' */
+  findModel(): string
+  /** 后台解压/准备模型 */
+  prepare(): void
+  /** 'idle' | 'preparing' | 'prepared' | 'loading' | 'loaded' | 'failed' … 状态串 */
+  status(): string
+  /** 加载模型（path 为 findModel 的返回值；ctx=上下文 token 数；threads=线程数） */
+  load(path: string, ctx: number, threads: number): void
+  /** 发起一次推理；结果分块经 window.__onLLM 回传，id 由调用方生成用于区分请求 */
+  chat(id: string, prompt: string, maxTokens: number, temp: number): void
+  /** 卸载模型、释放内存 */
+  release(): void
 }
 
-/** 原生相机（前置，用于「和猫同框」） */
+/** 原生相机（仅 Android 壳注入；H5 自动回退 uni.chooseMedia / 相册） */
 interface NativeCamApi {
-  selfie(): string
-  video(): string
+  /** 打开系统相机拍照（默认入口）；true=已拉起 */
+  open(): boolean
+  /** 带提示语的拍照入口（相册/相机不可用时给引导）；true=已拉起 */
+  openWithHint(hint: string): boolean
+  /** 权限状态：0 未授 / 1 已授 / 2 被拒（kind: 'camera' | 'record_audio' …） */
+  permState(kind: string): number
+  /** 跳系统应用权限设置页 */
+  openSettings(): void
+  /** 打开 App 内录像页（需求：录像收音）；true=已拉起 */
+  openVideo(): boolean
+  /** 设置系统相机是否作为默认拍照/录像入口 */
+  setSystemCam(photoOn: boolean, videoOn: boolean): void
+  /** 系统相机是否可用 */
+  sysCameraOk(): boolean
+  /** 取走系统相机回传结果（JSON 串），取过即清空 */
+  takeCamResult(): string
+  /** 取消后是否还有可恢复的占位数据：'' 无 / 'photo' / 'video' */
+  camRecoverKind(): string
+  /** 保留取消后拍到的占位数据（mode=类型，kindArg=占位类型） */
+  keepCamUnsaved(mode: string, kindArg: string): void
+  /** 丢弃取消后拍到的占位数据 */
+  dropCamUnsaved(): void
 }
 
-/** 面对面传备份（同 Wi-Fi 下 UDP 发现 + TCP 加密传 zip）。状态经 window.__nearbyEvent 回调 */
+/** 面对面传备份（仅 Android，同 Wi-Fi 下 UDP 发现 + TCP 加密传 zip）。状态经 window.__nearbyEvent 回调 */
 interface NativeNearbyApi {
   available(): boolean
   /** 'wifi' | 'cell' | 'none' */
