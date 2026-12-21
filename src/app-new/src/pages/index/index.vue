@@ -2387,17 +2387,125 @@ function onReminderAction(m: Msg, action: ReminderAction) {
  */
 /** 超出上下文窗口的旧对话：滚动压缩摘要（localStorage 持久化；只存最近 20 短句 ≤1000 字） */
 const CHAT_SUMMARY_KEY = 'cat_chat_summary_v1'
-type RollingSummary = { lines: string[]; uptoId: number }
+type RollingSummary = { lines: string[]; uptoId: number; blob?: string }
 function readRollingSummary(): RollingSummary {
   try {
     const raw = localStorage.getItem(CHAT_SUMMARY_KEY)
-    if (!raw) return { lines: [], uptoId: 0 }
+    if (!raw) return { lines: [], uptoId: 0, blob: '' }
     const j = JSON.parse(raw)
-    return { lines: Array.isArray(j?.lines) ? j.lines.map((x: any) => String(x)).filter(Boolean) : [], uptoId: Number(j?.uptoId) || 0 }
-  } catch { return { lines: [], uptoId: 0 } }
+    return {
+      lines: Array.isArray(j?.lines) ? j.lines.map((x: any) => String(x)).filter(Boolean) : [],
+      uptoId: Number(j?.uptoId) || 0,
+      blob: typeof j?.blob === 'string' ? j.blob : ''
+    }
+  } catch { return { lines: [], uptoId: 0, blob: '' } }
 }
 function writeRollingSummary(v: RollingSummary) {
-  try { localStorage.setItem(CHAT_SUMMARY_KEY, JSON.stringify(v)) } catch { /* 隐私模式忽略 */ }
+  try { localStorage.setItem(CHAT_SUMMARY_KEY, JSON.stringify({ lines: v.lines, uptoId: v.uptoId, blob: v.blob || '' })) } catch { /* 隐私模式忽略 */ }
+}
+/** 拼成进 prompt 的旧摘要文本：更早的 blob 在前，最近 8 行细节在后；总长 ≤1000 字（先裁 blob，保最新） */
+function rollingSummaryText(st: RollingSummary): string {
+  const lines = st.lines || []
+  const l = lines.join('；')
+  const b0 = String(st.blob || '').trim()
+  let out = b0 ? '〔更早〕' + b0 + '；' + l : l
+  if (out.length > 1000) {
+    const room = Math.max(0, 1000 - l.length - 5)
+    const b = b0.slice(-room)
+    out = (b ? '〔更早〕' + b + '；' : '') + l
+    if (out.length > 1000) out = out.slice(-1000)
+  }
+  return out
+}
+function currentSummaryText(): string {
+  try { return rollingSummaryText(readRollingSummary()) } catch { return '' }
+}
+
+/* ---------- 2) 摘要再压缩：超 18 行时把最旧的若干行并进 blob（云端廉价调用；失败走规则兜底） ---------- */
+let summaryCompacting = false
+async function compactRollingSummary(): Promise<void> {
+  if (summaryCompacting) return
+  const st = readRollingSummary()
+  if (st.lines.length <= 18) return
+  const keep = 8
+  const cut = st.lines.length - keep
+  const oldest = st.lines.slice(0, cut)
+  const tail = st.lines.slice(cut)
+  const blob0 = String(st.blob || '').trim()
+  let nextBlob = ''
+  try {
+    const ec = loadEngine()
+    if (ec.engine === 'cloud' && ec.apiKey) {
+      summaryCompacting = true
+      try {
+        const sys = '你是聊天摘要压缩器。把「已有摘要」和「新增旧对话摘要」合并成一段不超过 160 字的中文摘要。' +
+          '必须保留：主人和猫之间重要的事实、约定、偏好、健康或生活事件、没做完的事；用第三人称平实叙述；' +
+          '不要编造；只输出摘要正文，不要标题、引号、列表。'
+        const user = '已有摘要：' + (blob0 || '（无）') + '\n新增旧对话摘要：\n' + oldest.join('\n')
+        const out = await generate({
+          userText: user, petName: '摘要', addressName: '', persona: '', mood: '', intimacy: 0, history: [],
+          systemPrompt: sys
+        }, 260, 'cloud')
+        const t = String(out || '').replace(/\s+/g, ' ').trim().replace(/^["“「]|["”」]$/g, '')
+        if (t && /[\u4e00-\u9fa5]/.test(t)) nextBlob = t.slice(0, 220)
+      } finally { summaryCompacting = false }
+    }
+  } catch { /* 网络/超时/解析失败 → 下面规则兜底 */ }
+  if (!nextBlob) {
+    const raw = (blob0 ? blob0 + '；' : '') + oldest.join('；')
+    nextBlob = raw.length > 420 ? raw.slice(-420) : raw
+  }
+  // 等待期间若又有新行写进来（并发/群聊）：保留它们，只摘掉本次处理掉的 cut 行
+  const now = readRollingSummary()
+  const dropN = Math.min(now.lines.length, cut)
+  const remain = now.lines.slice(dropN)
+  // 严格保证：本次 keep 的最新行不会因 dropN 偏差被误删（now.lines 末尾至少保留 tail）
+  const safeRemain = remain.length >= Math.min(tail.length, now.lines.length) ? remain : now.lines.slice(now.lines.length - Math.min(tail.length, now.lines.length))
+  writeRollingSummary({ lines: safeRemain, uptoId: now.uptoId, blob: nextBlob })
+}
+
+/* ---------- 3) 历史相关召回：从窗口外旧轮次里找和当前话头相关的 3 条 ---------- */
+const RECALL_STOP = '的了呢吗吧啊呀哦嗯是在有没就都很也还又把这那哪个些么什怎怎样会能可以要我想说你他她它们咱'
+const RECALL_GENERIC = ['今天', '明天', '昨天', '现在', '时候', '刚才', '真的', '可以', '知道', '觉得', '喜欢', '一个', '这个', '那个']
+function recallTerms(q: string): string[] {
+  const out = new Set<string>()
+  const s = String(q || '').toLowerCase()
+  for (const w of s.match(/[a-z0-9]{2,}/g) || []) out.add(w)
+  for (const run of s.match(/[\u4e00-\u9fff]+/g) || []) {
+    for (let i = 0; i + 1 < run.length; i++) {
+      const a = run[i], b = run[i + 1]
+      if (RECALL_STOP.includes(a) || RECALL_STOP.includes(b)) continue
+      out.add(a + b)
+    }
+  }
+  return [...out].slice(0, 24)
+}
+function recallOldTurns(oldTurns: Array<{ user: string; cat: string; catName?: string }>, query: string): string[] {
+  const q = String(query || '').trim()
+  if (!q || q.length < 2 || !oldTurns.length) return []
+  const terms = recallTerms(q)
+  if (!terms.length) return []
+  const strong = terms.filter(t => !RECALL_GENERIC.includes(t))
+  const use = strong.length ? strong : terms
+  const need = use.length >= 2 ? 2 : 1
+  const pool = oldTurns.slice(-400)
+  const scored: Array<{ s: number; i: number }> = []
+  for (let i = 0; i < pool.length; i++) {
+    const t = pool[i]
+    const blob = (String(t.user || '') + ' ' + String(t.cat || '')).toLowerCase()
+    if (!blob.trim()) continue
+    let sc = 0
+    for (const term of use) if (blob.includes(term)) sc++
+    if (sc >= need) scored.push({ s: sc, i })
+  }
+  scored.sort((a, b) => b.s - a.s || b.i - a.i)
+  return scored.slice(0, 3).map(x => {
+    const t = pool[x.i]
+    const u = String(t.user || '').replace(/\s+/g, ' ').trim().slice(0, 60)
+    const c = String(t.cat || '').replace(/\s+/g, ' ').trim().slice(0, 90)
+    const who = t.catName ? '「' + t.catName + '」说' : '你回'
+    return '主人说「' + (u || '…') + '」，' + who + '「' + (c || '…') + '」'
+  })
 }
 /** 一轮旧对话压成一行短摘要（主人 26 字 + 猫 34 字，去掉换行） */
 function digestTurnForSummary(t: { user: string; cat: string }): string {
@@ -2407,11 +2515,11 @@ function digestTurnForSummary(t: { user: string; cat: string }): string {
   return '主人：' + (u || '…') + ' → 猫：' + (c || '…')
 }
 
-function buildHistory(): { turns: { user: string; cat: string; catName?: string }[]; summary: string } {
-  const lim = getContextLimits()
-  type FullTurn = { user: string; cat: string; catName?: string; endId: number }
-  const turnsAll: FullTurn[] = []
-  let cur: FullTurn = { user: '', cat: '', catName: '', endId: 0 }
+type ChatTurn = { user: string; cat: string; catName?: string; endId: number }
+/** 把 messages 归并成「主人一句 + 猫回一句」的轮次（群聊多猫串接成同一轮，保留说话人） */
+function collectAllTurns(): ChatTurn[] {
+  const turnsAll: ChatTurn[] = []
+  let cur: ChatTurn = { user: '', cat: '', catName: '', endId: 0 }
   for (const m of messages.value) {
     if (m.type !== 'me' && m.type !== 'cat') continue
     if (m.type === 'me') {
@@ -2432,6 +2540,12 @@ function buildHistory(): { turns: { user: string; cat: string; catName?: string 
     cur.endId = m.id
   }
   if (cur.user || cur.cat) turnsAll.push(cur)
+  return turnsAll
+}
+
+function buildHistory(userText?: string): { turns: { user: string; cat: string; catName?: string }[]; summary: string; recalled: string[] } {
+  const lim = getContextLimits()
+  const turnsAll = collectAllTurns()
 
   // 统一口径（services/chat-limits.ts，设置页可切 标准/深聊/极致）：
   // 最近 lim.rounds 轮 + 单轮字数上限 + 总字数 / token 双预算；从最新一轮往前装，超了丢最旧。
@@ -2454,23 +2568,29 @@ function buildHistory(): { turns: { user: string; cat: string; catName?: string 
     tokens += tk
     firstKeptIdx = i
   }
+  const droppedTurns = turnsAll.slice(0, firstKeptIdx)
 
   // 滚动摘要：把被窗口丢掉的旧轮次压成短句持久化（已经压过的 uptoId 之前的轮次不再重复）
   let summary = ''
+  let blob = ''
+  let lines: string[] = []
   try {
     const saved = readRollingSummary()
-    const fresh = turnsAll.slice(0, firstKeptIdx).filter(t => t.endId > saved.uptoId)
-    let lines = saved.lines.slice()
+    lines = saved.lines.slice()
+    blob = String(saved.blob || '')
+    const fresh = droppedTurns.filter(t => t.endId > saved.uptoId)
     if (fresh.length) {
       const add = fresh.slice(-8).map(t => digestTurnForSummary(t)).filter(Boolean)
       lines = lines.concat(add)
       if (lines.length > 20) lines = lines.slice(-20)
-      writeRollingSummary({ lines, uptoId: Math.max(saved.uptoId, ...fresh.map(t => t.endId)) })
+      writeRollingSummary({ lines, uptoId: Math.max(saved.uptoId, ...fresh.map(t => t.endId)), blob })
     }
-    summary = lines.slice(-20).join('；')
-    if (summary.length > 1000) summary = summary.slice(-1000)
+    summary = rollingSummaryText({ lines, uptoId: saved.uptoId, blob })
   } catch { summary = '' }
-  return { turns: kept, summary }
+
+  // 历史相关召回：窗口外的旧轮次里，有和当前这句相关的事就捞 1-3 条带上（只作参考，别硬提）
+  const recalled = recallOldTurns(droppedTurns, userText || '')
+  return { turns: kept, summary, recalled }
 }
 
 /**
@@ -2533,7 +2653,13 @@ async function generateLineWithAI(
     ? (userText ? '主人刚才说「' + userText + '」。' : '')
       + peer.name + '接着说「' + peer.line + '」。' + (hint || '你接它一句。')
     : userText
-  const histBuilt = buildHistory()
+  let histBuilt = buildHistory(promptText)
+  // 旧摘要满 18 行以上：先用一次很便宜的云端调用把最旧的几行并进「更早」摘要（无 Key/失败走规则兜底），
+  // 再把压缩后的摘要带进本轮 prompt —— 这样聊得再久，旧事也不会被直接挤掉。
+  if (readRollingSummary().lines.length > 18) {
+    try { await compactRollingSummary() } catch { /* 压缩失败不拦本轮回复 */ }
+    histBuilt = { ...histBuilt, summary: currentSummaryText() }
+  }
   const history = histBuilt.turns
   const historySummary = histBuilt.summary
   // 云端引擎：历史已经通过标准 messages（user/assistant）带进去了，systemPrompt 里不再重复塞一份，
@@ -2575,6 +2701,7 @@ async function generateLineWithAI(
       addressName: readAddressName(),
       history: promptHistory,
       olderSummary: historySummary,
+      recalled: histBuilt.recalled,
       memories,
       ownerFacts,
       housemates,
