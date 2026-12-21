@@ -191,10 +191,25 @@
                 <text v-if="m.text">{{ m.text }}</text>
                 <text v-else-if="m.voice" class="voice-note">{{ $t('chatIn.t103', [m.dur || 0]) }}</text>
               </view>
-              <!-- 这句话里带了金额（有"元/块/¥"才算）→ 给一个记账入口。
-                   点一下直达预填好的记账页，不打断对话。 -->
+              <!-- B1 草稿卡：一句话 → 写好字段的卡 → 点「记下」才落库（可撤销）。
+                   旧消息（内存里没有草稿）仍走原来的 💰 胶囊，不破坏历史。 -->
+              <view v-for="d in draftsOfMsg(m.id)" :key="d.id" class="draft-card">
+                <text class="draft-t">{{ draftTitle(d) }}</text>
+                <view class="draft-acts">
+                  <template v-if="d.state !== 'saved'">
+                    <view class="draft-btn primary" @tap.stop="confirmDraft(d)" role="button"><text>{{ $t('chat.draftSave') }}</text></view>
+                    <view class="draft-btn" @tap.stop="editDraft(d)" role="button"><text>{{ $t('chat.draftEdit') }}</text></view>
+                    <view class="draft-btn ghost" @tap.stop="skipDraft(d)" role="button"><text>{{ $t('chat.draftSkip') }}</text></view>
+                  </template>
+                  <template v-else>
+                    <text class="draft-saved">{{ $t('chat.draftSaved') }}</text>
+                    <view class="draft-btn ghost" @tap.stop="undoDraft(d)" role="button"><text>{{ $t('chat.draftUndo') }}</text></view>
+                  </template>
+                </view>
+              </view>
+              <!-- 旧入口：这句话带了金额（有"元/块/¥"）且没有为新消息出过草稿 → 直达记账页预填 -->
               <view
-                v-if="suggestOf(m)" class="exp-hint"
+                v-if="!hasDrafted(m.id) && suggestOf(m)" class="exp-hint"
                 @tap="useExpenseHint(m)" role="button"
                 :aria-label="$t('expense.title') + ' ' + suggestText(m)"
               >
@@ -250,6 +265,25 @@
     <!-- 上翻历史提示 / 回到最新（仅在历史模式出现） -->
     <view class="hismode glass" :class="{ on: historyMode }" aria-live="polite"><text>{{$t('chat.t15')}}</text></view>
     <view class="jump glass" :class="{ on: historyMode }" @tap="scrollToBottom"><text>{{$t('chat.t16')}}</text></view>
+
+    <!-- B1 跟进闭环：昨天说过症状，今天在这里问一句。不写进消息流、不占提醒/主动配额 -->
+    <view v-if="followUp && !kbOpen && !needConsent && !needWizard" class="follow-card">
+      <view v-if="followUpWorse" class="follow-head">
+        <text class="follow-t">{{ $t('chat.followWorseTip') }}</text>
+        <text class="follow-x" @tap.stop="dismissFollowWorse" role="button" :aria-label="$t('chat.followKnow')">✓</text>
+      </view>
+      <template v-else>
+        <view class="follow-head">
+          <text class="follow-t">{{ $t('chat.followQ', [followDayWord(followUp.at), symptomShort(followUp.symptom)]) }}</text>
+          <text class="follow-x" @tap.stop="closeFollowUp" role="button" :aria-label="$t('chat.followClose')">✕</text>
+        </view>
+        <view class="follow-acts">
+          <view class="f-btn" @tap.stop="answerFollowUp('better')" role="button"><text>{{ $t('chat.followBetter') }}</text></view>
+          <view class="f-btn" @tap.stop="answerFollowUp('same')" role="button"><text>{{ $t('chat.followSame') }}</text></view>
+          <view class="f-btn warn" @tap.stop="answerFollowUp('worse')" role="button"><text>{{ $t('chat.followWorse') }}</text></view>
+        </view>
+      </template>
+    </view>
 
     <!-- ============ 输入区（「按住说话」已整体移除：系统识别在华为/国产安卓上只有空壳，统一走打字） ============ -->
     <view class="composer">
@@ -381,7 +415,7 @@
 
 <script setup lang="ts">
 import { applyChrome, currentLocale, say, t } from '../../locale'
-import { guessExpense, formatMoney, type ExpenseCat } from '../../services/expense'
+import { guessExpense, guessExpenseLoose, formatMoney, addExpense, removeExpense, type ExpenseCat } from '../../services/expense'
 import { useToast } from '../../composables/useToast'
 import { useBubbleMenu } from '../../composables/useBubbleMenu'
 import { useCamera } from '../../composables/useCamera'
@@ -417,6 +451,7 @@ import {
 } from '../../services/impression'
 import {
   activePetId, setActivePet, listPets, PET_PERSONAS, renamePet as renamePetInStore,
+  rawGet as readStore, rawSet as writeStore,
   type Pet, type PetPersonaId
 } from '../../services/store'
 import {
@@ -432,7 +467,8 @@ import {
 } from '../../services/cat-memory'
 import { watchingText, mateWatchingText } from '../../services/watching-language'
 import { isHealthTopic, healthAnswerText } from '../../services/health-language'
-import { healthBriefForCat } from '../../services/health-event'
+import { healthBriefForCat, listEvents, addEvent, removeEvent, type SymptomKind } from '../../services/health-event'
+import { draftHealthOf } from '../../services/draft-rules'
 import {
   detectIntent, fallbackLine, pickLine, PREF_ANSWER, fillPref, KEEP_ACK, KNOWN_ACK, softenLine
 } from '../../domain/lines'
@@ -549,6 +585,172 @@ function useExpenseHint(m: Msg) {
   } catch { /* 忽略 */ }
   uni.switchTab({ url: '/pages/profile/profile' })
 }
+
+/* ===== B1 草稿卡：一句话 → 写好字段的卡 → 点「记下」才落库（可撤销） ===== */
+type Draft = {
+  id: string
+  msgId: number
+  kind: 'expense' | 'health'
+  petId: string
+  at: number
+  state: 'open' | 'busy' | 'saved' | 'skip'
+  cents?: number
+  cat?: ExpenseCat
+  symptom?: SymptomKind
+  savedId?: string
+  raw: string
+}
+const drafts = ref<Draft[]>([])
+const draftedIds = ref<number[]>([])
+const EXP_CAT_KEY: Record<ExpenseCat, string> = {
+  food: 'expense.catFood', medical: 'expense.catMedical', supply: 'expense.catSupply',
+  vaccine: 'expense.catVaccine', grooming: 'expense.catGrooming', other: 'expense.catOther'
+}
+const SYM_LABEL_KEY: Record<string, string> = {
+  vomit: 'health.sym.vomit', diarrhea: 'health.sym.diarrhea', not_eating: 'health.sym.notEating',
+  lethargy: 'health.sym.lethargy', urine: 'health.sym.urine', scratch: 'health.sym.scratch',
+  hairball: 'health.sym.hairball', sneeze: 'health.sym.sneeze'
+}
+function expCatLabel(cat?: ExpenseCat): string { return t(EXP_CAT_KEY[(cat || 'other') as ExpenseCat] || 'expense.catOther') }
+function symptomLabel(sym?: string): string { return t(SYM_LABEL_KEY[String(sym || '')] || 'health.sym.vomit') }
+/* 跟进卡问句要短：「昨天说软便」不是「昨天说软便腹泻」 */
+const SYM_SHORT: Record<string, [string, string]> = {
+  vomit: ['吐', '吐'], diarrhea: ['软便', '軟便'], not_eating: ['不吃东西', '不吃東西'],
+  lethargy: ['没精神', '沒精神'], urine: ['排尿不对', '排尿不對'], scratch: ['抓挠', '抓癢'],
+  hairball: ['吐毛球', '吐毛球'], sneeze: ['打喷嚏', '打噴嚏']
+}
+function symptomShort(sym?: string): string {
+  const p = SYM_SHORT[String(sym || '')]
+  if (!p) return symptomLabel(sym)
+  return currentLocale() === 'zh-Hant' ? p[1] : p[0]
+}
+function draftTitle(d: Draft): string {
+  if (d.kind === 'expense') return t('chat.draftExp', [formatMoney(d.cents || 0), expCatLabel(d.cat)])
+  return t('chat.draftHealth', [symptomLabel(d.symptom)])
+}
+function draftsOfMsg(msgId: number): Draft[] { return drafts.value.filter(d => d.msgId === msgId && d.state !== 'skip') }
+function hasDrafted(msgId: number): boolean { return draftedIds.value.includes(msgId) }
+/** 发送一句话后调用：只生成卡片（写内存），不动回复链路；急症/医嘱指令在调用前已排除 */
+function attachDrafts(msgId: number, text: string, petId: string): void {
+  try {
+    let added = false
+    const now = Date.now()
+    const exp = guessExpenseLoose(text)
+    if (exp) {
+      drafts.value.push({ id: 'd_' + now.toString(36) + Math.random().toString(36).slice(2, 5), msgId, kind: 'expense', petId, at: now, state: 'open', cents: exp.cents, cat: exp.cat, raw: text })
+      added = true
+    }
+    const sym = draftHealthOf(text, groupCats.value.map(c => c.name))
+    if (sym) {
+      drafts.value.push({ id: 'd_' + now.toString(36) + Math.random().toString(36).slice(2, 5), msgId, kind: 'health', petId, at: now, state: 'open', symptom: sym, raw: text })
+      added = true
+    }
+    if (added) {
+      if (!draftedIds.value.includes(msgId)) draftedIds.value = draftedIds.value.concat(msgId)
+      nextTick(() => { try { scrollToBottom() } catch { /* 忽略 */ } })
+    }
+  } catch { /* 识别失败不出卡，不影响聊天 */ }
+}
+function confirmDraft(d: Draft): void {
+  if (d.state !== 'open') return
+  d.state = 'busy'
+  try {
+    if (d.kind === 'expense') {
+      const r = addExpense({ cents: d.cents || 0, cat: d.cat || 'other', at: d.at }, d.petId)
+      if (r.ok) { d.savedId = r.item.id; d.state = 'saved' } else { d.state = 'open'; showToast(t('chat.saveErr')) }
+    } else {
+      const ev = addEvent({ kind: 'symptom', symptom: d.symptom!, count: 1, at: d.at }, d.petId)
+      // 写盘可能静默失败：回读确认真的进去了才算 saved
+      if (listEvents(d.petId).some(e => e.id === ev.id)) { d.savedId = ev.id; d.state = 'saved' } else { d.state = 'open'; showToast(t('chat.saveErr')) }
+    }
+  } catch { d.state = 'open'; showToast(t('chat.saveErr')) }
+}
+function undoDraft(d: Draft): void {
+  if (d.state !== 'saved' || !d.savedId) return
+  try {
+    if (d.kind === 'expense') {
+      if (removeExpense(d.savedId, d.petId)) { d.state = 'open'; d.savedId = '' } else showToast(t('chat.saveErr'))
+    } else {
+      removeEvent(d.savedId)
+      if (!listEvents(d.petId).some(e => e.id === d.savedId)) { d.state = 'open'; d.savedId = '' } else showToast(t('chat.saveErr'))
+    }
+  } catch { showToast(t('chat.saveErr')) }
+}
+function editDraft(d: Draft): void {
+  try {
+    if (d.kind === 'expense') {
+      uni.setStorageSync('cat_expense_prefill_v1', JSON.stringify({ cents: d.cents, cat: d.cat }))
+      uni.setStorageSync(EXPENSE_GOTO_KEY, '1')
+      d.state = 'skip'
+      uni.switchTab({ url: '/pages/profile/profile' })
+    } else {
+      uni.setStorageSync('cat_health_prefill_v1', String(d.raw || '').slice(0, 180))
+      d.state = 'skip'
+      uni.navigateTo({ url: '/pages/health/health' })
+    }
+  } catch { /* 忽略 */ }
+}
+function skipDraft(d: Draft): void { d.state = 'skip' }
+
+/* ===== B1 跟进闭环（v1）：昨天说过症状 → 今天问一句，点了回写一条备注事件 ===== */
+const FOLLOWUP_KEY = 'cat_health_followup_v1'
+type FollowUpInfo = { eventId: string; petId: string; petName: string; symptom: SymptomKind; at: number }
+const followUp = ref<FollowUpInfo | null>(null)
+const followUpWorse = ref(false)
+function readFollowDone(): Record<string, { a: string; at: number }> {
+  try { const j = JSON.parse(readStore(FOLLOWUP_KEY) || '{}'); return (j && j.done) || {} } catch { return {} }
+}
+function writeFollowDone(done: Record<string, { a: string; at: number }>): void {
+  try { writeStore(FOLLOWUP_KEY, JSON.stringify({ v: 1, done })) } catch { /* 忽略 */ }
+}
+/** 12–48 小时内的最近一条症状事件、且没跟进过 → 出卡；按当前猫，切猫/回页时重算 */
+function refreshFollowUp(): void {
+  try {
+    followUpWorse.value = false
+    const pid = activePetId() || 'legacy'
+    const list = listEvents(pid)
+      .filter(e => e.kind === 'symptom' && !!e.symptom)
+      .filter(e => { const age = Date.now() - e.at; return age >= 12 * 3600000 && age <= 48 * 3600000 })
+      .sort((a, b) => b.at - a.at)
+    if (!list.length) { followUp.value = null; return }
+    const done = readFollowDone()
+    const ev = list.find(e => !done[e.id])
+    if (!ev) { followUp.value = null; return }
+    followUp.value = { eventId: ev.id, petId: pid, petName: petName.value || '', symptom: ev.symptom!, at: ev.at }
+  } catch { followUp.value = null }
+}
+function followDayWord(at: number): string {
+  const d = new Date(at)
+  const day0 = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
+  const nw = new Date()
+  const now0 = new Date(nw.getFullYear(), nw.getMonth(), nw.getDate()).getTime()
+  const n = Math.round((now0 - day0) / 86400000)
+  if (n <= 0) return t('chat.followToday')
+  if (n === 1) return t('chat.followYesterday')
+  return t('chat.followDayBefore')
+}
+function answerFollowUp(a: 'better' | 'same' | 'worse'): void {
+  const f = followUp.value
+  if (!f) return
+  try {
+    // 写 note 而不是 symptom：不进 detectDanger 的 24 小时计数，只当一条随访备注
+    const note = t(a === 'better' ? 'chat.followNoteBetter' : a === 'same' ? 'chat.followNoteSame' : 'chat.followNoteWorse', [symptomShort(f.symptom)])
+    addEvent({ kind: 'note', note, at: Date.now() }, f.petId)
+    const done = readFollowDone()
+    done[f.eventId] = { a, at: Date.now() }
+    writeFollowDone(done)
+    if (a === 'worse') { followUpWorse.value = true; return }
+    followUp.value = null
+    showToast(t('chat.followSaved'))
+  } catch { showToast(t('chat.saveErr')) }
+}
+function closeFollowUp(): void {
+  const f = followUp.value
+  if (f) { try { const done = readFollowDone(); done[f.eventId] = { a: 'closed', at: Date.now() }; writeFollowDone(done) } catch { /* 忽略 */ } }
+  followUp.value = null
+  followUpWorse.value = false
+}
+function dismissFollowWorse(): void { followUp.value = null; followUpWorse.value = false }
 
 /* 6 个工具，分两组：
  *   前 3 个「对猫」—— 召唤、录音、换猫，只在对话场景有意义
@@ -1969,6 +2171,7 @@ function doSwitchPet(id: string) {
   const p = switchPets.value.find(x => x.id === id)
   petName.value = readPetName()
   refreshGroup()
+  refreshFollowUp()
   try { refreshAvatars() } catch { /* 忽略 */ }
   showToast(say('toast.t109', [p ? p.name : petName.value]))
 }
@@ -2208,6 +2411,8 @@ async function clearChat() {
   seq = 0
   column = 0
   try { localStorage.removeItem('cat_chat_summary_v1') } catch { /* 忽略 */ }
+  drafts.value = []
+  draftedIds.value = []
   showToast(say('toast.t042'))
 }
 
@@ -2480,6 +2685,11 @@ function respond(userText: string) {
   turnOwnerMood = detectOwnerMood(userText)
   markMsgAt()   // 主动层靠它判断"多久没说话了"
   const turn = detectTodo(userText)
+  // 草稿卡：本地识别要记的（花费/健康），写在聊天里点「记下」才落库；急症/医嘱指令不出卡
+  try {
+    const sp = pickSpeaker(userText)
+    if (!classifyRxIntent(userText).intercepted && !turn.rxGuide) attachDrafts(id, userText, sp.id)
+  } catch { /* 忽略 */ }
   triggerReply(userText, turn)
 }
 
@@ -4370,6 +4580,8 @@ onShow(() => {
   refreshTransferHint()
   // 系统相机期间进程被回收后回来：把原生暂存的结果补录进瞬间（有才取，没有是空操作）
   void applyLateCamResult()
+  // 跟进闭环：昨天说过症状、今天还没回过 → 输入区上方出卡（切猫/从健康页回来都重算）
+  refreshFollowUp()
   // 从别的页面回来时，聊天流要停在最新一条（布局可能已变，滚动位置会被重置）
   scrollToBottom()
 })
@@ -5292,6 +5504,30 @@ onUnmounted(() => {
 .fed-chip:active { opacity: .72; }
 .fed-ic { font-size: 22rpx; line-height: 1; opacity: .85; }
 .fed-t { font: 500 max(22rpx, 11px)/1.2 var(--sans); color: var(--muted); }
+/* B1 草稿卡（用户消息下） */
+.draft-card { margin-top: 10rpx; padding: 18rpx 20rpx; border-radius: 20rpx; background: rgba(255, 255, 255, .78); border: 2rpx solid var(--line); box-sizing: border-box; max-width: 100%; min-width: 480rpx; }
+.draft-t { display: block; font: 600 max(24rpx, 12px)/1.45 var(--sans); color: var(--ink); }
+.draft-acts { display: flex; align-items: center; flex-wrap: wrap; gap: 10rpx; margin-top: 14rpx; }
+.draft-btn { min-height: 68rpx; box-sizing: border-box; padding: 0 20rpx; border-radius: var(--r-pill); display: inline-flex; align-items: center; justify-content: center; background: rgba(169, 80, 47, .08); border: 2rpx solid rgba(169, 80, 47, .24); }
+.draft-btn text { font: 600 max(23rpx, 11px)/1 var(--sans); color: var(--rust-deep); }
+.draft-btn.primary { background: linear-gradient(180deg, #b45a37, var(--rust-deep)); border-color: transparent; }
+.draft-btn.primary text { color: var(--paper); }
+.draft-btn.ghost { background: transparent; border-color: var(--line); }
+.draft-btn.ghost text { color: var(--muted); }
+.draft-btn:active { opacity: .74; }
+.draft-saved { font: 500 max(23rpx, 11px)/1.2 var(--sans); color: var(--muted); }
+/* B1 跟进卡（输入区上方） */
+/* position+z-index 必须给：.cam 是 absolute z-index:0 的装饰层，静态定位的卡片会被它盖住（DOM 在、屏上不见） */
+.follow-card { position: relative; z-index: 14; flex: none; margin: 0 28rpx 6rpx; padding: 18rpx 22rpx; border-radius: 22rpx; background: rgba(255, 255, 255, .9); border: 2rpx solid rgba(169, 80, 47, .28); box-shadow: 0 8rpx 22rpx rgba(33, 30, 26, .06); }
+.follow-head { display: flex; align-items: flex-start; gap: 12rpx; }
+.follow-t { flex: 1; min-width: 0; font: 500 max(24rpx, 12px)/1.5 var(--sans); color: var(--ink); }
+.follow-x { flex: none; padding: 2rpx 8rpx; font-size: 26rpx; line-height: 1.2; color: var(--muted); }
+.follow-acts { display: flex; gap: 12rpx; margin-top: 14rpx; }
+.f-btn { flex: 1 1 0; min-width: 0; min-height: 72rpx; box-sizing: border-box; padding: 0 10rpx; display: flex; align-items: center; justify-content: center; border-radius: 18rpx; background: rgba(243, 238, 228, .92); border: 2rpx solid var(--line); }
+.f-btn text { font: 600 max(24rpx, 12px)/1.2 var(--sans); color: var(--ink); white-space: nowrap; }
+.f-btn.warn { background: rgba(181, 53, 42, .08); border-color: rgba(181, 53, 42, .3); }
+.f-btn.warn text { color: #8e2a20; }
+.f-btn:active { opacity: .74; }
 .exp-hint {
   align-self: flex-end;
   min-height: 44px; display: inline-flex; align-items: center;

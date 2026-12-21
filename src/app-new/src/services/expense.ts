@@ -394,3 +394,30 @@ export function guessExpense(text: string): { cents: number; cat: ExpenseCat } |
   for (const h of CAT_HINTS) { if (h.re.test(t)) { cat = h.cat; break } }
   return { cents, cat }
 }
+
+/**
+ * 草稿卡用的宽松版：在 guessExpense 严格版（必须有 元/块/¥）之外，
+ * 再认「花了/付了/支出 + 数字」的口语句 —— 例如「今天花了 89 买猫粮」。
+ * 只做草稿建议（点「记下」才落库）；反例从严：
+ *   · 问句/比价/计划（多少、贵不贵、明天、打算…）不认；
+ *   · 数字后跟 个/只/袋/斤/克/片/岁/天/次/小时… 不认（那是数量不是钱）；
+ *   · 必须有明确的「已花」动词（花了/花掉/付了/支付了/消费了/支出），「买了 2 袋猫粮」不猜。
+ */
+export function guessExpenseLoose(text: string): { cents: number; cat: ExpenseCat } | null {
+  const t = (text || '').trim()
+  if (!t || t.length > 80) return null
+  // 计划/问价句先挡掉：严格版只看货币单位，会把「明天打算花 200 元买猫粮」当成已花
+  if (/[?？]|吗|嗎|呢|多少|贵不贵|貴不貴|值不值|要不要|预算|預算|打算|准备|準備|想买|想買|要买|要買|会花|會花|大概|明天|後天|后天|下周|下週|周末|週末|上周|上週|昨天|前天/.test(t)) return null
+  const strict = guessExpense(text)
+  if (strict) return strict
+  if (!/(?:花(?:了|掉)?|付了|支付了|消费了|消費了|支出)/.test(t)) return null
+  const m = t.match(/\d{1,6}(?:\.\d{1,2})?/)
+  if (!m || m.index == null) return null
+  const after = t.slice(m.index + m[0].length).trimStart().slice(0, 2)
+  if (/^(个|個|只|隻|袋|罐|斤|克|公斤|kg|g|ml|毫升|片|粒|岁|歲|天|次|月|年|小|分|%|折)/.test(after)) return null
+  const cents = parseYuan(m[0])
+  if (!cents) return null
+  let cat: ExpenseCat = 'other'
+  for (const h of CAT_HINTS) { if (h.re.test(t)) { cat = h.cat; break } }
+  return { cents, cat }
+}
