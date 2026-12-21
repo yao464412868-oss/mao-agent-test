@@ -217,6 +217,23 @@ function multiPrefix(ctx: LocalQueryCtx): string {
   return (ctx.pets && ctx.pets.length > 1 && ctx.petName) ? ctx.petName + '：' : ''
 }
 
+/** 多猫时，在当前猫的回答后追加一句全家合计（只列有账的猫；单猫返回空串） */
+function familyTail(ctx: LocalQueryCtx, mk: string, cat?: ExpenseCat): string {
+  const pets = ctx.pets || []
+  if (pets.length <= 1) return ''
+  let total = 0
+  const parts: string[] = []
+  for (const c of pets) {
+    const list = listExpenses(c.id)
+    const s = cat
+      ? expensesOfMonth(list, mk).filter(e => e.cat === cat).reduce((a, e) => a + e.cents, 0)
+      : sumOfMonth(list, mk)
+    if (s > 0) { total += s; parts.push(`${c.name || L('这只', '這隻')} ${formatMoney(s)}`) }
+  }
+  if (total <= 0) return ''
+  return `${L('，', '，')}${pets.length}${L('只猫合计', '隻貓合計')}${formatMoney(total)}（${parts.join(L('、', '、'))}）`
+}
+
 function answerMonthTotal(d: Extract<Desc, { intent: 'month_total' }>, ctx: LocalQueryCtx, now: number): LocalQueryHit {
   const prefix = multiPrefix(ctx)
   const monthWord = d.prev ? L('上个月', '上個月') : L('这个月', '這個月')
@@ -229,8 +246,7 @@ function answerMonthTotal(d: Extract<Desc, { intent: 'month_total' }>, ctx: Loca
     for (const c of cats) {
       const list = listExpenses(c.id)
       const s = sumOfMonth(list, mk)
-      total += s
-      parts.push(`${c.name || L('这只', '這隻')} ${formatMoney(s)}`)
+      if (s > 0) { total += s; parts.push(`${c.name || L('这只', '這隻')} ${formatMoney(s)}`) }
     }
     if (total <= 0) {
       return { intent: 'month_total', text: `${monthWord}${L('所有猫都还没记过账', '所有貓都還沒記過帳')}`, facts: { total: 0, month: mk } }
@@ -256,7 +272,7 @@ function answerMonthTotal(d: Extract<Desc, { intent: 'month_total' }>, ctx: Loca
       out += `，${L('比上月', '比上月')}${cmp.diff > 0 ? L('多', '多') : L('少', '少')}${formatMoney(Math.abs(cmp.diff))}`
     }
   }
-  out += '。'
+  out += familyTail(ctx, mk) + '。'
   return { intent: 'month_total', text: out, facts: { total: sum, count: rows.length, month: mk } }
 }
 
@@ -294,7 +310,7 @@ function answerCatSpend(d: Extract<Desc, { intent: 'cat_spend' }>, ctx: LocalQue
   const total = sumOfMonth(list, mk)
   const pct = total > 0 ? Math.round((sum * 100) / total) : 0
   const out = `${prefix}${monthWord}${label}${L('花了', '花了')}${formatMoney(sum)}，${rows.length}${L('笔', '筆')}` +
-    (pct > 0 ? L(`，占本月${pct}%`, `，占本月${pct}%`) : '') + '。'
+    (pct > 0 ? L(`，占本月${pct}%`, `，占本月${pct}%`) : '') + familyTail(ctx, mk, d.cat) + '。'
   return { intent: 'cat_spend', text: out, facts: { total: sum, count: rows.length, month: mk, cat: d.cat, percent: pct } }
 }
 

@@ -17,6 +17,19 @@
         <text class="exp-title">{{ titleText }}</text>
       </view>
 
+      <!-- 记给谁：只有多猫的全家视图才出现。默认当前猫，可改；编辑时固定（不搬猫） -->
+      <view v-if="showPetPick && (pets ? pets.length : 0) > 1" class="exp-pets">
+        <text class="exp-pets-l">{{ $t('expense.recordFor') }}</text>
+        <text v-if="editItem" class="exp-pet on">{{ editPetName }}</text>
+        <template v-else>
+          <view
+            v-for="p in pets" :key="p.id"
+            class="exp-pet" :class="{ on: targetPet === p.id }"
+            @tap="targetPet = p.id" role="radio" :aria-checked="targetPet === p.id"
+          >{{ p.name }}</view>
+        </template>
+      </view>
+
       <!-- 金额：直接用手机数字键盘（type="digit" 带小数点）。
            原来是自己画了个 12 键键盘，问题是：
              · 占掉屏幕下半截，备注和保存都被挤到下面
@@ -125,6 +138,7 @@
  */
 import { computed, ref, watch } from 'vue'
 import { EXPENSE_CATS, parseYuan, formatMoney, formatCents, addExpense, updateExpense, monthKeyOf, type Expense, type ExpenseCat } from '../../services/expense'
+import { activePetId } from '../../services/store'
 import { say } from '../../locale'
 import WheelPicker from '../wheel-picker/wheel-picker.vue'
 
@@ -139,12 +153,17 @@ const props = defineProps<{
    * 用户点 1 号就是想给 1 号记一笔，不该让他再走一遍「选日期 → 滚轮」。
    */
   prefillDate?: string
+  /** 记到哪只猫（默认当前猫）。全家视图里由「记给」选择 */
+  petId?: string
+  /** 多猫时显示「记给」选择器 */
+  pets?: { id: string; name: string }[]
+  showPetPick?: boolean
 }>()
 const emit = defineEmits<{
   (e: 'update:open', v: boolean): void
   /** 带上刚保存的条目：父页据此判断要不要切月份。
    *  不带的话父页只能拿 listExpenses()[0] 猜，补记较早日期时会切错月。 */
-  (e: 'saved', item?: Expense): void
+  (e: 'saved', item?: Expense, petId?: string): void
   (e: 'deleted'): void
   (e: 'confirm-discard'): void
   (e: 'error', msg: string): void
@@ -195,6 +214,14 @@ const cats: { key: ExpenseCat; lk: string }[] = [
   { key: 'other', lk: 'expense.catOther' },
 ]
 
+/** 记给谁（多猫全家视图可选；缺省 = 父页传入或当前猫） */
+const targetPet = ref('')
+const editPetName = computed(() => {
+  const id = props.petId || targetPet.value
+  const p = (props.pets || []).find(x => x.id === id)
+  return p ? p.name : ''
+})
+
 const amountText = ref('')
 /**
  * 分类**默认不选中**。
@@ -237,6 +264,7 @@ const titleText = computed(() => {
 watch(() => props.open, (v) => {
   autoFocus.value = false
   if (!v) return
+  targetPet.value = props.petId || activePetId() || ''
   setTimeout(() => { autoFocus.value = true }, 320)
   // 改一笔：把原值全部填回去
   if (props.editItem) {
@@ -364,12 +392,15 @@ function save() {
   const c = cat.value
   lastCat.value = c
 
+  // 记到哪只猫：全家视图里由「记给」选；其余情况 = 父页指定的猫 / 当前猫
+  const pid = targetPet.value || props.petId || activePetId() || undefined
+
   // 改一笔：走 updateExpense，改完就关。日期也能改 —— 记错日子是常见手误
   if (props.editItem) {
     const at = resolveAt()
-    const ok = updateExpense(props.editItem.id, { cents: cents.value, cat: c, at, note: note.value })
+    const ok = updateExpense(props.editItem.id, { cents: cents.value, cat: c, at, note: note.value }, pid)
     if (ok) {
-      emit('saved', { ...props.editItem, at, cents: cents.value, cat: c, monthKey: monthKeyOf(at) })
+      emit('saved', { ...props.editItem, at, cents: cents.value, cat: c, monthKey: monthKeyOf(at) }, pid)
       close()
     } else emit('error', 'expense.storageFail')
     return
@@ -377,9 +408,9 @@ function save() {
 
   // 按所选日期落库：at 决定 monthKey，补记上月账会正确归到上月
   const at = resolveAt()
-  const r = addExpense({ cents: cents.value, cat: c, at, note: note.value })
+  const r = addExpense({ cents: cents.value, cat: c, at, note: note.value }, pid)
   if (r.ok) {
-    emit('saved', r.item)
+    emit('saved', r.item, pid)
     // **保存后不关闭**：清空金额和备注、保留分类，方便连续记两三笔。
     // 想退出点右上角 ×。原来记一笔就关一次，连记三笔要开三次弹层。
     amountText.value = ''
@@ -467,6 +498,15 @@ function deleteThis() {
   font: 700 var(--fs-card)/1.2 var(--serif);
   letter-spacing: 4rpx; color: var(--ink); margin-top: 8rpx;
 }
+/* 记给谁（多猫全家视图） */
+.exp-pets { display: flex; align-items: center; flex-wrap: wrap; gap: 10rpx; margin-top: 16rpx; }
+.exp-pets-l { font: 500 max(22rpx,11px)/1 var(--sans); color: var(--faint); }
+.exp-pet {
+  min-height: 38px; padding: 0 22rpx; display: inline-flex; align-items: center;
+  border-radius: var(--r-pill); border: 2rpx solid var(--line); background: rgba(255, 255, 255, .6);
+  font: 500 max(24rpx,11px)/1 var(--sans); color: var(--muted); box-sizing: border-box;
+}
+.exp-pet.on { border-color: var(--rust); background: var(--rust-soft); color: var(--rust-deep); font-weight: 600; }
 
 .exp-amount {
   display: flex; align-items: baseline; gap: 8rpx;

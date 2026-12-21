@@ -899,9 +899,23 @@
           </view>
         </view>
 
+        <!-- 账单范围：多猫才有。默认全家（0 步看到总数），点猫名切到单猫 -->
+        <view v-if="cats.length > 1" class="bill-scope" role="tablist" :aria-label="$t('expense.scopeA11y')">
+          <view class="bs-chip" :class="{ on: billAll }" @tap="setBillScope('all')" role="tab" :aria-selected="billAll">{{ $t('expense.scopeAll') }}</view>
+          <view
+            v-for="c in cats" :key="c.id" class="bs-chip"
+            :class="{ on: !billAll && billScope === c.id, cur: c.id === currentPetId }"
+            @tap="setBillScope(c.id)" role="tab" :aria-selected="!billAll && billScope === c.id"
+          >{{ c.name }}</view>
+        </view>
+
         <!-- 本月总额。等宽字体，数字对齐是财务可读性的硬要求 -->
         <view class="cost-total">
-          <text class="cost-num">{{ monthMoney }}</text>
+          <view class="cost-total-main">
+            <text v-if="billAll" class="cost-scope-sub">{{ $t('expense.familyTotal', [cats.length]) }}</text>
+            <text v-if="!(billAll && monthCents <= 0)" class="cost-num">{{ monthMoney }}</text>
+            <text v-else class="cost-num-empty">{{ $t('expense.petEmptyMonth') }}</text>
+          </view>
           <view class="cost-total-side">
             <!-- 月份切换：原来只能看本月，用户想知道"上个月花了多少"完全做不到 -->
             <view class="cost-month">
@@ -917,9 +931,22 @@
           </view>
         </view>
 
+        <!-- 全家视图：每只猫小计并列（0 笔写「本月还没记过」，不显示 ¥0）；点行进该猫 -->
+        <view v-if="billAll && perCatRows.length" class="bill-cats">
+          <view
+            v-for="r in perCatRows" :key="r.petId" class="bill-cat-row" :class="{ cur: r.petId === currentPetId }"
+            @tap="setBillScope(r.petId)" role="button" :aria-label="r.name"
+          >
+            <text class="bill-cat-name">{{ r.name }}</text>
+            <text v-if="r.count > 0" class="bill-cat-amt">{{ fmtMoney(r.cents) }} · {{ r.count }}{{ $t('expense.nItems') }}</text>
+            <text v-else class="bill-cat-empty">{{ $t('expense.petEmptyMonth') }}</text>
+            <text class="bill-cat-arrow">›</text>
+          </view>
+        </view>
+
         <!-- 预算进度：整块可点。原来只有「设个预算」那 4 个字可点，
              实测热区 48×12dp —— 远低于 48dp 下限，基本点不到。 -->
-        <view class="cost-budget" @tap="openBudget" role="button">
+        <view v-if="!billAll" class="cost-budget" @tap="openBudget()" role="button">
           <view v-if="budgetCents > 0" class="cost-bar">
             <view class="cost-bar-fill" :class="budgetLevel" :style="{ width: budgetPct + '%' }"></view>
           </view>
@@ -928,6 +955,24 @@
             <text class="cost-budget-set">
               {{ budgetCents > 0 ? $t('expense.budgetEdit') : $t('expense.setBudget') }}
             </text>
+          </view>
+        </view>
+        <!-- 全家视图：预算逐猫列，不合并成「家庭预算%」（各猫预算是各自的钱，合起来会误报超支） -->
+        <view v-else class="cost-budget cost-budget-family">
+          <template v-if="budgetCats.length">
+            <view v-for="b in budgetCats" :key="b.petId" class="cost-brow" @tap="openBudget(b.petId)" role="button">
+              <view class="cost-bar">
+                <view class="cost-bar-fill" :class="b.level" :style="{ width: Math.min(100, Math.round(b.ratio * 100)) + '%' }"></view>
+              </view>
+              <view class="cost-budget-row">
+                <text class="cost-budget-t">{{ b.level === 'over' ? $t('expense.budgetPetOver', [b.name, fmtMoney(b.spent - b.budget)]) : $t('expense.budgetPetLeft', [b.name, Math.round(b.ratio * 100) + '%', fmtMoney(Math.max(0, b.budget - b.spent))]) }}</text>
+                <text class="cost-budget-set">{{ $t('expense.budgetEdit') }}</text>
+              </view>
+            </view>
+          </template>
+          <view v-else class="cost-budget-row" @tap="openBudget()" role="button">
+            <text class="cost-budget-t">{{ $t('expense.budgetNoneFamily') }}</text>
+            <text class="cost-budget-set">{{ $t('expense.setBudget') }}</text>
           </view>
         </view>
 
@@ -976,7 +1021,9 @@
         <view v-if="!shownExpenses.length" class="cost-empty">
           <text>{{ monthExpenses.length
             ? $t('expense.noMatch')
-            : (isCurMonth ? $t('expense.empty') : $t('expense.emptyMonth', [monthLabel(viewMonth)])) }}</text>
+            : (billAll
+              ? (isCurMonth ? $t('expense.familyEmpty', [cats.length]) : $t('expense.familyEmptyMonth', [monthLabel(viewMonth), cats.length]))
+              : (isCurMonth ? $t('expense.empty') : $t('expense.emptyMonth', [monthLabel(viewMonth)]))) }}</text>
           <view v-if="!monthExpenses.length" class="cost-empty-btn" @tap="openAddExpense" role="button">{{ $t('expense.firstOne') }}</view>
         </view>
         <!-- 分类构成：移到日历下方。
@@ -1008,7 +1055,7 @@
              否则用户会以为数字算错了，连带怀疑整个功能。 -->
         <view v-if="totalAll > 0" class="cost-foot">
           <view class="cost-foot-l">
-            <text class="cost-foot-t">{{ $t('expense.lifetime') }}</text>
+            <text class="cost-foot-t">{{ billAll ? $t('expense.lifetimeFamily') : $t('expense.lifetime') }}</text>
             <text v-if="totalAll > monthCents" class="cost-foot-hint">{{ $t('expense.lifetimeHint') }}</text>
           </view>
           <text class="cost-foot-n">{{ fmtMoney(totalAll) }}</text>
@@ -1169,6 +1216,7 @@
             @tap="editFromDay(e)" role="button"
             :aria-label="catLabel(e.cat) + ' ' + fmtMoney(e.cents)"
           >
+            <text v-if="e.petName" class="day-pet">{{ e.petName }}</text>
             <text class="day-cat">{{ catLabel(e.cat) }}</text>
             <text class="day-note">{{ e.note || '' }}</text>
             <text class="day-amt">{{ fmtMoney(e.cents) }}</text>
@@ -1232,6 +1280,7 @@
     <ExpenseForm
       v-model:open="expOpen" :prefill="expPrefill" :edit-item="editItem"
       :prefill-date="expDate"
+      :pet-id="expTargetPet" :pets="cats.map(c => ({ id: c.id, name: c.name }))" :show-pet-pick="billAll"
       @saved="onExpenseSaved" @deleted="onExpenseDeleted"
       @confirm-discard="onExpenseDiscard" @error="onExpenseError"
     />
@@ -1316,6 +1365,7 @@ import ExpenseForm from '../../components/expense-form/expense-form.vue'
 import {
   listExpenses, expensesOfMonth, byCategory, compareWithPrev, budgetProgress,
   budgetOf, hasOwnBudget, setBudget, removeExpense, restoreExpense, parseYuan, formatMoney, formatCents, currentMonthKey,
+  readFamilyExpenses, perPetMonth,
   type Expense, type ExpenseCat
 } from '../../services/expense'
 
@@ -1342,7 +1392,8 @@ function goDiary(): void {
 }
 function goCards(): void {
   try { refreshDiary(currentPetId.value || 'legacy') } catch { /* 忽略 */ }
-  uni.navigateTo({ url: '/pages/cards/cards' })
+  // 全家视图进分享卡：月账单卡按全家口径生成；单猫/某只猫视图维持原样
+  uni.navigateTo({ url: '/pages/cards/cards' + (billAll.value ? '?scope=all' : '') })
 }
 const isLegacyPet = (id: string) => {
   const p = cats.value.find(x => x.id === id)
@@ -1418,6 +1469,8 @@ function switchToCatIndex(i: number): boolean {
   // 已经是这只猫：只同步索引，不重复 reload、不重复 toast
   if (c.id === currentPetId.value) return false
   if (!setActivePet(c.id)) { showToast(say('toast.t011')); return false }
+  // 正在看「某只猫」的账单时切猫 → 账单跟着换到新猫；全家视图切猫不改口径
+  if (billScope.value !== 'all') billScope.value = c.id
 
   reloadForCurrentPet()
   // 切猫的因果要能被身体感知：轻震一下 + 刊头名字闪一次
@@ -1549,6 +1602,8 @@ async function doPurge(c: Pet) {
 function reloadForCurrentPet() {
   currentPetId.value = activePetId()
   cats.value = listPets()
+  // 账单范围指向的猫被删了 → 回退全家（单猫时恒为 all）
+  if (billScope.value !== 'all' && !cats.value.some(c => c.id === billScope.value)) billScope.value = 'all'
   // 换猫后账单要立刻跟着换。
   // 账目的 computed 依赖 expRev，不 ++ 就会继续显示上一只猫的总额与列表。
   expRev.value++
@@ -1645,28 +1700,51 @@ const costSegIndex = SEGMENTS.findIndex(x => x.key === 'cost')
  * 用一个版本号 expRev 手动触发，写完账就 ++ 一次。
  * （项目里 compare.vue 的 rev 是同一个套路） */
 const expRev = ref(0)
+/* 账单作用域：'all' = 全家（多猫默认，打开就能看到总花费），或某只猫的 id。
+   单猫家庭永远走原路径，不渲染切换。 */
+const billScope = ref<'all' | string>('all')
+const billAll = computed(() => cats.value.length > 1 && billScope.value === 'all')
+const familyExp = computed(() => {
+  void expRev.value
+  return readFamilyExpenses(cats.value.map(c => ({ id: c.id, name: c.name })))
+})
+/** 单猫口径下取哪只猫的账：当前作用域指定的猫；单猫家庭 = 当前猫 */
+const scopePid = computed(() => {
+  if (billAll.value) return ''
+  if (billScope.value !== 'all') return billScope.value
+  return activePetId() || ''
+})
 const expOpen = ref(false)
 /** 从对话页带过来的预填（金额 + 分类），一次性 */
 const expPrefill = ref<{ cents: number; cat: ExpenseCat } | null>(null)
 /** 非空 = 编辑模式 */
 const editItem = ref<Expense | null>(null)
+/** 编辑的那一笔属于哪只猫（全家视图里改/删别猫的账必须显式带，不能落到当前猫） */
+const editPetId = ref('')
 /** 点日历某天进来时带的目标日期（'YYYY-MM-DD'），一次性 */
 const expDate = ref<string>('')
+/** 记账弹层「记给」的默认目标：编辑时 = 原猫；全家新增 = 当前猫；单猫口径 = 该口径的猫 */
+const expTargetPet = computed(() => {
+  if (editItem.value) return editPetId.value || scopePid.value || activePetId() || ''
+  if (billAll.value) return activePetId() || (cats.value[0] && cats.value[0].id) || ''
+  return scopePid.value || activePetId() || ''
+})
 /* 删除撤销：删完给 4 秒后悔期。
  * 记账场景误删一笔会让人烦躁，而 restoreExpense 本来就有，
  * 只是之前 UI 没接 —— 确认框挡不住手滑，撤销才是真兜底。 */
 /* 记账撤销条也走统一的 useUndo（与打卡撤销同一种时长/状态机） */
-const { item: undoItem, offer: offerUndo, take: takeUndo } = useUndo<Expense>()
-function doDeleteExpense(e: Expense) {
-  const ok = removeExpense(e.id)
+const { item: undoItem, offer: offerUndo, take: takeUndo } = useUndo<{ e: Expense; petId: string }>()
+function doDeleteExpense(e: Expense, petId?: string) {
+  const pid = petId || scopePid.value || undefined
+  const ok = removeExpense(e.id, pid)
   if (!ok) { showToast(say('expense.storageFail')); return }
   expRev.value++
-  offerUndo(e)
+  offerUndo({ e, petId: pid || '' })
 }
 function undoDeleteExpense() {
-  const it = takeUndo()
-  if (!it) return
-  if (restoreExpense(it)) { expRev.value++; showToast(say('expense.undo')) }
+  const w = takeUndo()
+  if (!w) return
+  if (restoreExpense(w.e, w.petId || undefined)) { expRev.value++; showToast(say('expense.undo')) }
 }
 
 const CAT_KEYS: Record<ExpenseCat, string> = {
@@ -1680,7 +1758,11 @@ function dayLabel(ts: number): string {
   return `${d.getMonth() + 1}月${d.getDate()}日`
 }
 
-const allExpenses = computed(() => { void expRev.value; return listExpenses() })
+const allExpenses = computed(() => {
+  void expRev.value
+  if (billAll.value) return familyExp.value.rows
+  return listExpenses(scopePid.value || undefined)
+})
 /* 「现在」的版本号。
  * monthKey 原来是 computed(() => currentMonthKey())，没有任何响应式依赖 ——
  * 结果就是 App 一直开着、跨过零点到新月份时，账单还停在上个月，
@@ -1695,6 +1777,11 @@ onUnmounted(() => { clearInterval(monthTick) })
  * 完全做不到，这是账单功能最大的缺口。 */
 const viewMonth = ref(currentMonthKey())
 const isCurMonth = computed(() => viewMonth.value === monthKey.value)
+/** 全家视图：每只猫本月小计（0 笔的猫也在，界面写「本月还没记过」） */
+const perCatRows = computed(() => {
+  if (!billAll.value) return []
+  return perPetMonth(familyExp.value.byPet, cats.value.map(c => ({ id: c.id, name: c.name })), viewMonth.value)
+})
 function shiftMonth(delta: number) {
   const [y, m] = viewMonth.value.split('-').map(Number)
   const d = new Date(y, m - 1 + delta, 1)
@@ -1730,12 +1817,25 @@ const vsPrevText = computed(() => {
    所以这里只要问"这个月（含沿用）的预算是多少"即可。 */
 const budgetCents = computed(() => {
   void expRev.value
-  return budgetOf(viewMonth.value)
+  if (billAll.value) return 0   // 全家视图不合并预算；逐猫进度走 budgetCats
+  return budgetOf(viewMonth.value, scopePid.value || undefined)
 })
 /** 这个月是否自己单独设过（而不是沿用的） */
 const budgetOwn = computed(() => {
   void expRev.value
-  return hasOwnBudget(viewMonth.value)
+  if (billAll.value) return false
+  return hasOwnBudget(viewMonth.value, scopePid.value || undefined)
+})
+/** 全家视图：逐猫预算进度（只列设过预算的猫；绝不合并成「家庭预算%」） */
+const budgetCats = computed(() => {
+  void expRev.value
+  if (!billAll.value) return []
+  return cats.value.map(c => {
+    const list = familyExp.value.byPet[c.id] || []
+    const b = budgetOf(viewMonth.value, c.id)
+    const pr = budgetProgress(list, viewMonth.value, b)
+    return { petId: c.id, name: c.name, budget: b, spent: pr.spent, ratio: pr.ratio, level: pr.level }
+  }).filter(x => x.budget > 0)
 })
 const prog = computed(() => budgetProgress(allExpenses.value, viewMonth.value, budgetCents.value))
 const budgetPct = computed(() => Math.min(100, Math.round(prog.value.ratio * 100)))
@@ -1768,6 +1868,20 @@ function toggleSearch() {
   searchOpen.value = !searchOpen.value
   // 收起时清掉关键词，否则日历还停在过滤态而输入框已消失，用户找不到原因
   if (!searchOpen.value) searchQ.value = ''
+}
+/** 切换账单范围：全家 / 某只猫。切范围时收起当天明细、分类筛选与搜索，避免旧筛选套到新范围上 */
+function setBillScope(v: string) {
+  if (cats.value.length <= 1) { billScope.value = 'all'; return }
+  if (billScope.value === v) return
+  billScope.value = v
+  dayDetail.value = null
+  filterCat.value = null
+  searchOpen.value = false
+  searchQ.value = ''
+  // 选某只猫的账单 = 切到那只猫：上方猫卡与其他段一起跟过去，避免「猫卡是汤圆、账单是黑豆」的错位
+  if (v !== 'all' && v !== activePetId()) {
+    if (setActivePet(v)) reloadForCurrentPet()
+  }
 }
 const shownExpenses = computed(() => {
   let list = filterCat.value
@@ -1805,6 +1919,7 @@ const monthGroups = computed(() => {
  * 列表换成日历：一眼看出哪天花得多，点某天弹当天明细。
  * 参考支付宝/微信账单都是这个形态 —— 账单是"按天分布"的数据，
  * 长列表把最重要的分布信息压平了。 */
+type CostDayItem = Expense & { petName?: string }
 type CostDay = {
   key: string
   day: number
@@ -1812,7 +1927,7 @@ type CostDay = {
   today: boolean
   cents: number
   count: number
-  items: Expense[]
+  items: CostDayItem[]
 }
 
 const costCalendar = computed<CostDay[]>(() => {
@@ -1820,7 +1935,7 @@ const costCalendar = computed<CostDay[]>(() => {
   const total = new Date(y, m, 0).getDate()
   const lead = (new Date(y, m - 1, 1).getDay() + 6) % 7   // 周一为一周起始
   // 按"日"归集。expensesOfMonth 已保证都在 viewMonth 里，取 getDate() 就够
-  const byDay = new Map<number, Expense[]>()
+  const byDay = new Map<number, CostDayItem[]>()
   for (const e of shownExpenses.value) {
     const d = new Date(e.at).getDate()
     if (!byDay.has(d)) byDay.set(d, [])
@@ -1869,6 +1984,7 @@ function openDayDetail(d: CostDay) {
 /** 给指定日期开记账弹层（'YYYY-MM-DD'） */
 function openAddExpenseAt(dateKey: string) {
   editItem.value = null
+  editPetId.value = ''
   expDate.value = dateKey
   expOpen.value = true
 }
@@ -1881,7 +1997,8 @@ function addMoreOnDay() {
 /** 从当天明细里点某笔 → 先收弹层再开编辑，避免两层叠着 */
 function editFromDay(e: Expense) {
   dayDetail.value = null
-  setTimeout(() => openEditExpense(e), 200)
+  const pid = (e as any).petId || ''
+  setTimeout(() => openEditExpense(e, pid), 200)
 }
 
 /* ---------- 当天明细弹层的下滑关闭 ---------- */
@@ -1947,7 +2064,8 @@ function onExpenseSaved(item?: Expense) {
   // 记完账让猫说一句：1.5 秒浮层，**不写进聊天记录**。
   // 落进 messages 会污染对话，用户回翻会看到一堆"又买东西了"。
   const lines = ['expense.catThanks1', 'expense.catThanks2']
-  const pick = prog.value.level === 'over'
+  const over = billAll.value ? budgetCats.value.some(b => b.level === 'over') : prog.value.level === 'over'
+  const pick = over
     ? 'expense.catThanks3'
     : lines[Math.floor(Math.random() * lines.length)]
   showToast(say(pick))
@@ -1968,7 +2086,7 @@ async function onExpenseDiscard() {
   if (ok) expOpen.value = false
 }
 
-async function askDeleteExpense(e: Expense) {
+async function askDeleteExpense(e: Expense, petId?: string) {
   const ok = await dlg.value?.ask({
     title: say('expense.deleteConfirm'),
     content: `${catLabel(e.cat)} ${formatMoney(e.cents)}`,
@@ -1977,33 +2095,45 @@ async function askDeleteExpense(e: Expense) {
     danger: true,
   })
   if (!ok) return
-  doDeleteExpense(e)
+  doDeleteExpense(e, petId)
 }
 
 /** 点一行 → 打开编辑。记错了要能改，删了重记太粗鲁 */
-function openEditExpense(e: Expense) {
+function openEditExpense(e: Expense, petId?: string) {
   editItem.value = e
+  editPetId.value = petId || ''
   expDate.value = ''
   expOpen.value = true
 }
 /** 新增：确保不带编辑态、不带指定日期 */
 function openAddExpense() {
   editItem.value = null
+  editPetId.value = ''
   expDate.value = ''
   expOpen.value = true
 }
 function onExpenseDeleted() {
   const it = editItem.value
+  const pid = editPetId.value
   editItem.value = null
-  if (it) doDeleteExpense(it)
+  editPetId.value = ''
+  if (it) doDeleteExpense(it, pid || undefined)
 }
 
-async function openBudget() {
+async function openBudget(pid?: string) {
   // 用项目自绘的 prompt，不用 uni.showModal —— 系统弹窗是灰白底 + 系统蓝按钮，
   // 和这套米纸 + 锈红完全不是一套。
-  const cur = budgetCents.value > 0 ? formatCents(budgetCents.value) : ''
+  const target = pid || scopePid.value || activePetId() || ''
+  const targetName = (billAll.value || pid)
+    ? ((cats.value.find(c => c.id === target) || ({} as any)).name || '')
+    : ''
+  const bCents = target ? budgetOf(viewMonth.value, target) : budgetCents.value
+  const bOwn = target ? hasOwnBudget(viewMonth.value, target) : budgetOwn.value
+  const cur = bCents > 0 ? formatCents(bCents) : ''
   const v = await dlg.value?.prompt({
-    title: say('expense.budgetTitleFor', [monthLabel(viewMonth.value)]),
+    title: targetName
+      ? say('expense.budgetTitlePet', [targetName, monthLabel(viewMonth.value)])
+      : say('expense.budgetTitleFor', [monthLabel(viewMonth.value)]),
     value: cur,
     placeholder: say('expense.budgetHint'),
     prefix: t('expense.cur'),
@@ -2011,9 +2141,9 @@ async function openBudget() {
     // 否则用户会担心"改了这个月，上个月的账会不会算错"。
     // 三种情况分开说：自己设过 / 在用沿用值 / 完全没有预算
     // （最后一种别写成"用的是沿用值"——那个月根本没有值可沿用）。
-    hint: budgetOwn.value
+    hint: bOwn
       ? say('expense.budgetOwnHint')
-      : (budgetCents.value > 0
+      : (bCents > 0
         ? say('expense.budgetInheritHint')
         : say('expense.budgetFirstHint')),
     confirmText: say('expense.saveBudget'),
@@ -2023,7 +2153,7 @@ async function openBudget() {
   if (v == null) return
   const cents = parseYuan(v)
   if (!cents) return
-  if (setBudget(cents, viewMonth.value)) { expRev.value++; showToast(say('expense.budgetSaved')) }
+  if (setBudget(cents, viewMonth.value, target || undefined)) { expRev.value++; showToast(say('expense.budgetSaved')) }
   else showToast(say('expense.storageFail'))
 }
 function resetPageScroll() {
@@ -4145,7 +4275,30 @@ onShow(() => {
 }
 .cost-add:active { opacity: .7; }
 
+/* 账单范围切换（多猫）：全家 / 猫A / 猫B；200% 字号可换行不截断 */
+.bill-scope { display: flex; flex-wrap: wrap; gap: 10rpx; margin: 14rpx 0 0; }
+.bs-chip {
+  min-height: 44px; padding: 0 24rpx; display: inline-flex; align-items: center;
+  border-radius: var(--r-pill); border: 2rpx solid var(--line); background: rgba(255, 255, 255, .6);
+  font: 500 max(24rpx,11px)/1.2 var(--sans); color: var(--muted); box-sizing: border-box;
+}
+.bs-chip.on { border-color: rgba(169, 80, 47, .55); background: var(--rust-soft); color: var(--rust-deep); font-weight: 600; }
+.bs-chip.cur::after { content: ''; width: 10rpx; height: 10rpx; border-radius: 50%; background: var(--rust); margin-left: 10rpx; flex: none; }
+/* 全家视图：每只猫本月小计行 */
+.bill-cats { margin: 2rpx 0 14rpx; border-top: 2rpx solid var(--line); }
+.bill-cat-row { min-height: 48px; display: flex; align-items: center; gap: 12rpx; border-bottom: 2rpx solid var(--line); }
+.bill-cat-row:last-child { border-bottom: none; }
+.bill-cat-row:active { opacity: .68; }
+.bill-cat-name { font: 500 max(26rpx,12px)/1.2 var(--sans); color: var(--ink); }
+.bill-cat-row.cur .bill-cat-name { font-weight: 700; }
+.bill-cat-amt { margin-left: auto; font: 600 max(26rpx,12px)/1.2 var(--mono); color: var(--rust-deep); }
+.bill-cat-empty { margin-left: auto; font: 400 max(22rpx,11px)/1.2 var(--sans); color: var(--faint); }
+.bill-cat-arrow { font: 500 max(26rpx,12px)/1 var(--sans); color: var(--faint); flex: none; }
+
 .cost-total { display: flex; align-items: flex-end; gap: 16rpx; margin: 24rpx 0 16rpx; }
+.cost-total-main { display: flex; flex-direction: column; gap: 6rpx; min-width: 0; }
+.cost-scope-sub { font: 500 max(20rpx,11px)/1 var(--mono); letter-spacing: 1rpx; color: var(--faint); }
+.cost-num-empty { font: 600 max(30rpx,13px)/1.2 var(--sans); color: var(--faint); padding-bottom: 8rpx; }
 .cost-num { font: 700 72rpx/1 var(--mono); letter-spacing: 1rpx; color: var(--ink); }
 .cost-total-side { display: flex; flex-direction: column; gap: 4rpx; padding-bottom: 8rpx; }
 .cost-cap { font: 500 max(20rpx,11px)/1 var(--mono); letter-spacing: 2rpx; color: var(--faint); }
@@ -4190,6 +4343,9 @@ onShow(() => {
 .cost-bar-fill.warn { background: #c98a4b; }
 .cost-bar-fill.over { background: #b04a2a; }
 .cost-budget-row { display: flex; align-items: center; justify-content: space-between; }
+.cost-brow { margin-bottom: 12rpx; }
+.cost-brow:last-child { margin-bottom: 0; }
+.cost-budget-family { justify-content: flex-start; gap: 0; }
 .cost-budget-t { font: 500 max(22rpx,11px)/1 var(--mono); color: var(--faint); }
 .cost-budget-set { font: 600 max(22rpx,11px)/1 var(--sans); color: var(--rust); }
 
@@ -4444,6 +4600,7 @@ onShow(() => {
 }
 .day-row:active { opacity: .65; }
 .day-cat { font: 500 max(26rpx,11px)/1 var(--sans); color: var(--ink); flex: none; }
+.day-pet { flex: none; padding: 2rpx 10rpx; border-radius: 6rpx; background: var(--rust-soft); color: var(--rust-deep); font: 600 max(20rpx,11px)/1.2 var(--sans); }
 .day-note{
   flex: 1; font: 400 max(24rpx,11px)/1.4 var(--sans); color: var(--faint);
     white-space: normal; overflow-wrap: anywhere;

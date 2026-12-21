@@ -78,12 +78,19 @@ function buildWeek(petId: string, petName: string, now: number): ShareCard {
   }
 }
 
-function buildBill(petId: string, petName: string, now: number): ShareCard {
+export type ShareFamily = { pets: { id: string; name: string }[]; byPet: Record<string, Expense[]> }
+
+function buildBill(petId: string, petName: string, now: number, family?: ShareFamily): ShareCard {
   const mk = monthKeyOf(now)
   const d = new Date(now)
   const monthLabel = t('diary.billMonthFmt', [String(d.getFullYear()), String(d.getMonth() + 1)])
+  const fam = !!(family && family.pets && family.pets.length > 1)
   let list: Expense[] = []
-  try { list = listExpenses(petId) } catch { list = [] }
+  if (fam) {
+    for (const p of family!.pets) for (const e of (family!.byPet[p.id] || [])) list.push(e)
+  } else {
+    try { list = listExpenses(petId) } catch { list = [] }
+  }
   const rowsOf = expensesOfMonth(list, mk)
   const total = sumOfMonth(list, mk)
   const cats = byCategory(list, mk)
@@ -94,23 +101,44 @@ function buildBill(petId: string, petName: string, now: number): ShareCard {
     const elapsed = Math.max(1, d.getDate())
     lines.push(t('diary.billDayAvg', [formatMoney(Math.round(total / elapsed)), String(elapsed)]))
     if (cats.length) lines.push(t('diary.billTop', [catWord(cats[0].cat), formatMoney(cats[0].cents), String(cats[0].percent)]))
-    let budget = 0
-    try { budget = budgetOf(mk, petId) } catch { budget = 0 }
-    if (budget > 0) {
-      const bp = budgetProgress(list, mk, budget)
-      if (bp.level === 'over') lines.push(t('diary.billOver', [formatMoney(budget), String(Math.max(0, Math.round((bp.ratio - 1) * 100)))]))
-      else lines.push(t('diary.billBudget', [formatMoney(budget), String(Math.round(bp.ratio * 100))]))
+    if (fam) {
+      // 各猫小计（只列有账的猫；0 笔不写「¥0」）
+      for (const p of family!.pets) {
+        const pl = family!.byPet[p.id] || []
+        const pc = sumOfMonth(pl, mk)
+        if (pc > 0) lines.push(t('diary.billPerPet', [p.name, formatMoney(pc), String(expensesOfMonth(pl, mk).length)]))
+      }
+      // 预算逐猫列，不合并
+      for (const p of family!.pets) {
+        let b = 0
+        try { b = budgetOf(mk, p.id) } catch { b = 0 }
+        if (b > 0) {
+          const bp = budgetProgress(family!.byPet[p.id] || [], mk, b)
+          if (bp.level === 'over') lines.push(t('diary.billOverPet', [p.name, formatMoney(b), String(Math.max(0, Math.round((bp.ratio - 1) * 100)))]))
+          else lines.push(t('diary.billBudgetPet', [p.name, formatMoney(b), String(Math.round(bp.ratio * 100))]))
+        }
+      }
+    } else {
+      let budget = 0
+      try { budget = budgetOf(mk, petId) } catch { budget = 0 }
+      if (budget > 0) {
+        const bp = budgetProgress(list, mk, budget)
+        if (bp.level === 'over') lines.push(t('diary.billOver', [formatMoney(budget), String(Math.max(0, Math.round((bp.ratio - 1) * 100)))]))
+        else lines.push(t('diary.billBudget', [formatMoney(budget), String(Math.round(bp.ratio * 100))]))
+      }
     }
     for (const c of cats.slice(0, 4)) rows.push({ l: catWord(c.cat), r: formatMoney(c.cents) + ' · ' + c.percent + '%' })
   }
   return {
     key: 'bill',
-    title: t('diary.billTitle'),
-    subtitle: t('diary.billSub', [petName, monthLabel]),
+    title: fam ? t('diary.billTitleFamily') : t('diary.billTitle'),
+    subtitle: fam
+      ? t('diary.billSubFamily', [String(family!.pets.length), monthLabel])
+      : t('diary.billSub', [petName, monthLabel]),
     lines,
     rows,
     available: total > 0,
-    why: t('diary.billNone'),
+    why: fam ? t('diary.billNoneFamily') : t('diary.billNone'),
     foot: t('diary.cardFoot'),
     brand: t('diary.cardBrand'),
   }
@@ -158,8 +186,8 @@ function buildCompare(petId: string, petName: string, now: number): ShareCard {
   }
 }
 
-export function buildShareCards(petId: string, petName: string, now = Date.now()): ShareCard[] {
-  return [buildWeek(petId, petName, now), buildBill(petId, petName, now), buildCompare(petId, petName, now)]
+export function buildShareCards(petId: string, petName: string, now = Date.now(), opts?: { family?: ShareFamily }): ShareCard[] {
+  return [buildWeek(petId, petName, now), buildBill(petId, petName, now, opts && opts.family), buildCompare(petId, petName, now)]
 }
 
 /** 复制/分享用的纯文本版 */

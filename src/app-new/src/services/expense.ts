@@ -357,6 +357,57 @@ export function readAllExpenses(): Record<string, Expense[]> {
   return st.status === 'ok' ? st.byPet : {}
 }
 
+/* ==================== 多猫全家口径（只读聚合，不改存储） ==================== */
+
+/** 带归属猫信息的账目（全家视图 / 跨猫统计用） */
+export type PetExpense = Expense & { petId: string; petName: string }
+
+export type FamilyExpenses = {
+  status: 'ok' | 'empty' | 'corrupt' | 'legacy-mode'
+  /** 只含「当前还活着的猫」（pets 白名单）的账目，按时间倒序 */
+  rows: PetExpense[]
+  byPet: Record<string, Expense[]>
+}
+
+/**
+ * 读全家账目：只认传入的 pets 白名单。
+ * 已删猫/孤儿 key 不进合计；损坏如实返回 corrupt，不当成「还没记过」。
+ */
+export function readFamilyExpenses(pets: { id: string; name: string }[]): FamilyExpenses {
+  const st = readScope<Expense>('expenses')
+  if (st.status === 'legacy-mode') return { status: 'legacy-mode', rows: [], byPet: {} }
+  if (st.status === 'corrupt') return { status: 'corrupt', rows: [], byPet: {} }
+  if (st.status === 'empty') return { status: 'empty', rows: [], byPet: {} }
+  const byPet: Record<string, Expense[]> = {}
+  const rows: PetExpense[] = []
+  for (const p of pets || []) {
+    const list = Array.isArray(st.byPet[p.id]) ? st.byPet[p.id] : []
+    byPet[p.id] = list
+    for (const e of list) rows.push({ ...e, petId: p.id, petName: p.name })
+  }
+  rows.sort((a, b) => b.at - a.at)
+  return { status: 'ok', rows, byPet }
+}
+
+export type PetMonthRow = { petId: string; name: string; cents: number; count: number }
+
+/** 全家每只猫某月的合计与笔数（0 笔的猫也返回，cents=0 count=0，界面写「本月还没记过」） */
+export function perPetMonth(
+  byPet: Record<string, Expense[]>,
+  pets: { id: string; name: string }[],
+  monthKey: string
+): PetMonthRow[] {
+  return (pets || []).map(p => {
+    const rows = (byPet[p.id] || []).filter(e => e && e.monthKey === monthKey)
+    return { petId: p.id, name: p.name, cents: rows.reduce((s, e) => s + (Number(e.cents) || 0), 0), count: rows.length }
+  })
+}
+
+/** 一组账目的合计（整数分，不经过浮点） */
+export function sumCents(rows: Expense[]): number {
+  return (rows || []).reduce((s, e) => s + (Number(e && e.cents) || 0), 0)
+}
+
 /* ==================== 从对话里猜金额（只建议，不自动入账）==================== */
 
 /**

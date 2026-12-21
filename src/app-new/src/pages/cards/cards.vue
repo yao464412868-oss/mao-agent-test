@@ -42,6 +42,7 @@ import { ref } from 'vue'
 import { onLoad, onShow } from '@dcloudio/uni-app'
 import { applyChrome, t, say } from '../../locale'
 import { activePetId, listPets } from '../../services/store'
+import { readFamilyExpenses } from '../../services/expense'
 import { useToast } from '../../composables/useToast'
 import { buildShareCards, cardPlainText, type ShareCard } from '../../services/share-cards'
 import { renderInfoCard, saveDiaryCard, shareDiaryCard } from '../../services/diary-card'
@@ -52,13 +53,27 @@ const petName = ref('')
 const cards = ref<ShareCard[]>([])
 const urls = ref<Record<string, string>>({})
 const savingKey = ref('')
+/** 从账单「全家」视图进来时带 ?scope=all：只有月账单卡切到全家口径，周记/对比仍是当前猫 */
+const scopeAll = ref(false)
 
 function refresh(): void {
   const pid = activePetId() || 'legacy'
-  try { petName.value = (listPets().find(p => p.id === pid) || ({} as any)).name || t('engineFix.defaultPetName') } catch { petName.value = '' }
+  let pets: { id: string; name: string }[] = []
+  try { pets = listPets().map(p => ({ id: p.id, name: p.name })) } catch { pets = [] }
+  const cur = pets.find(p => p.id === pid)
+  const curName = (cur && cur.name) || t('engineFix.defaultPetName')
+  const fam = scopeAll.value && pets.length > 1
+  try { petName.value = fam ? say('cards.familyHead', [String(pets.length)]) : curName } catch { petName.value = curName }
   const now = Date.now()
   let list: ShareCard[] = []
-  try { list = buildShareCards(pid, petName.value, now) } catch { list = [] }
+  try {
+    if (fam) {
+      const fe = readFamilyExpenses(pets)
+      list = buildShareCards(pid, curName, now, { family: { pets, byPet: fe.byPet } })
+    } else {
+      list = buildShareCards(pid, curName, now)
+    }
+  } catch { list = [] }
   cards.value = list
   const u: Record<string, string> = {}
   for (const c of list) {
@@ -74,7 +89,10 @@ function refresh(): void {
   try { applyChrome('/pages/cards/cards') } catch { /* 忽略 */ }
 }
 
-onLoad(() => { refresh() })
+onLoad((opts: any) => {
+  scopeAll.value = !!(opts && opts.scope === 'all')
+  refresh()
+})
 onShow(() => { refresh() })
 
 async function saveCard(c: ShareCard): Promise<void> {
